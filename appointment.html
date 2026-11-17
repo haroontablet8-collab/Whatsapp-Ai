@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" href="assets/images/favicon.png" type="image/png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Book an Appointment | Consultants Clinic Lahore</title>
+  <meta name="description" content="Book an appointment online with senior consultants and professors at Consultants Clinic on Main Canal Road, Lahore. Immediate scheduling confirmation via WhatsApp." />
+  <link rel="canonical" href="https://www.consultantsclinic.pk/appointment" />
+
+  <!-- Fonts & Tailwind -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="assets/css/site.min.css" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="js/main.js" defer></script>
+</head>
+
+<body class="bg-background text-primary font-sans antialiased bg-medical-grid pb-14 md:pb-0">
+
+  <!-- Top Announcement Bar -->
+  <div class="bg-primary text-secondary text-xs sm:text-sm py-2 px-4 border-b border-primary-light/40">
+    <div class="container mx-auto flex flex-wrap justify-between items-center gap-2">
+      <div class="flex items-center space-x-6">
+        <span class="inline-flex items-center text-white font-medium">
+          <svg class="h-3.5 w-3.5 mr-1.5 text-accent animate-pulse" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Online Scheduling &bull; Immediate WhatsApp Confirmation
+        </span>
+        <a href="mailto:consultantsclinicinfo@gmail.com" class="hidden sm:inline-flex items-center hover:text-accent transition-colors">
+          consultantsclinicinfo@gmail.com
+        </a>
+      </div>
+      <div class="flex items-center space-x-3">
+        <span class="text-xs text-secondary/80">Main Canal Road, Union Living, Lahore</span>
+        <a href="https://wa.me/923210420707" target="_blank" rel="noopener noreferrer" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-0.5 rounded-full text-xs font-bold transition-all">WhatsApp 24/7</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Navbar -->
+  <nav class="bg-white/95 backdrop-blur-md sticky top-0 z-50 border-b border-secondary/60 shadow-sm">
+    <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-16 md:h-20">
+        <a href="index.html" class="flex items-center space-x-3">
+          <img src="assets/images/logo_circle.png" alt="Consultants Clinic" class="h-11 w-11 md:h-14 md:w-14 rounded-full border-2 border-primary/20 object-contain bg-white shadow-sm" />
+          <div class="flex flex-col">
+            <span class="font-serif text-xl md:text-2xl font-bold text-primary">Consultants Clinic</span>
+            <span class="text-[10px] md:text-xs text-accent font-bold tracking-widest uppercase">Specialized Medical Center</span>
+          </div>
+        </a>
+
+        <!-- Desktop Menu -->
+        <div class="hidden md:flex space-x-8 items-center">
+          <a href="index.html" class="text-sm font-semibold transition-colors hover:text-accent text-primary/90">Home</a>
+          <a href="about.html" class="text-sm font-semibold transition-colors hover:text-accent text-primary/90">About</a>
+          <a href="services.html" class="text-sm font-semibold transition-colors hover:text-accent text-primary/90">Services</a>
+          <a href="doctors.html" class="text-sm font-semibold transition-colors hover:text-accent text-primary/90">Consultants</a>
+          <a href="contact.html" class="text-sm font-semibold transition-colors hover:text-accent text-primary/90">Contact &amp; Map</a>
+          <a href="appointment.html" class="bg-primary text-white px-6 py-2.5 rounded-full text-sm font-bold shadow-md">
+            Book Appointment
+          </a>
+        </div>
+
+        <!-- Mobile Menu Button -->
+        <div class="md:hidden flex items-center">
+          <button type="button" data-menu-toggle class="text-primary hover:text-accent p-2" aria-label="Toggle Menu" aria-expanded="false">
+            <span data-menu-open class="hidden"><svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></span>
+            <span data-menu-closed><svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile Dropdown -->
+    <div id="mobile-menu" class="hidden md:hidden bg-white border-b border-secondary/60 absolute w-full shadow-2xl">
+      <div class="px-4 pt-3 pb-6 space-y-2">
+        <a href="index.html" class="block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20">Home</a>
+        <a href="about.html" class="block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20">About</a>
+        <a href="services.html" class="block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20">Services</a>
+        <a href="doctors.html" class="block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20">Consultants</a>
+        <a href="contact.html" class="block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20">Contact</a>
+        <div class="pt-3">
+          <a href="appointment.html" class="block w-full text-center bg-primary text-white px-6 py-3.5 rounded-xl text-base font-bold">Book Appointment</a>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Header -->
+  <section class="bg-gradient-to-b from-secondary/30 via-background to-background py-12 md:py-20 border-b border-secondary/40 text-center">
+    <div class="container mx-auto px-4 max-w-3xl">
+      <span class="badge-specialty mb-3">
+        Online Scheduling &bull; Immediate Confirmation
+      </span>
+      <h1 class="text-3xl sm:text-5xl font-serif font-bold text-primary mb-4">
+        Book a Medical Consultation
+      </h1>
+      <p class="text-primary/75 text-base md:text-lg">
+        Schedule your visit with our senior clinical professors and surgeons. Receive immediate confirmation via WhatsApp and SMS.
+      </p>
+    </div>
+  </section>
+
+  <!-- Appointment Form Container -->
+  <section class="py-16 md:py-24 bg-background">
+    <div class="container mx-auto px-4 sm:px-6 lg:px-8 max-w-4xl">
+      <div class="medical-card p-8 sm:p-12">
+        
+        <div class="mb-8 pb-6 border-b border-secondary/40">
+          <div class="flex items-center gap-2 mb-1">
+            <span class="pulse-available"></span>
+            <span class="text-xs uppercase font-bold text-accent tracking-wider">Patient Triage Portal</span>
+          </div>
+          <h2 class="font-serif font-bold text-2xl md:text-3xl text-primary">Patient &amp; Consultant Selection</h2>
+          <p class="text-sm text-primary/70 mt-1">Please fill out your details below. Our reception desk coordinates directly with you via WhatsApp for immediate confirmation.</p>
+        </div>
+
+        <form id="appointment-form" class="space-y-6">
+          <!-- Step 1: Doctor & Department -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div>
+              <label class="block text-xs font-bold text-primary uppercase tracking-wider mb-2">Select Consultant *</label>
+              <select name="selected_doctor" required class="w-full px-4 py-3.5 rounded-xl bg-background border border-secondary text-sm focus:outline-none focus:ring-2 focus:ring-accent font-medium">
+                <option value="">-- Choose Consultant --</option>
+                <option value="Dr. Rashid Mehmood (General Surgeon)">Dr. Rashid Mehmood – Consultant General Surgeon (14+ Yrs Exp)</option>
+                <option value="Dr. Malik Muhammad Ayub Naich (Gastroenterologist)">Dr. M. Ayub Naich – Gastroenterologist &amp; Hepatologist (Head FJMU / Ganga Ram)</option>
+                <option value="Dr. Safia Ashraf (Radiologist)">Dr. Safia Ashraf – Diagnostic Radiology &amp; Ultrasounds (Asst. Prof LGH / PGMI)</option>
+                <option value="Dr. Amina Inayat (Gynaecologist)">Dr. Amina Inayat – Gynaecologist &amp; Gynae Oncologist (KEMU)</option>
+                <option value="Prof. Dr. Saqib Bajwa (Psychiatrist)">Prof. Dr. Saqib Bajwa – Professor of Psychiatry (Head Unit C PIMH)</option>
+                <option value="Dr. Suleman Amin (Cardiologist)">Dr. Suleman Amin – Cardiologist &amp; Diabetologist (PIC)</option>
+                <option value="Dr. Arooj Anam (Gynaecologist)">Dr. Arooj Anam – Consultant Gynaecologist (Asst. Prof LGH)</option>
+                <option value="Dr. Iqra Shakoor (Psychiatrist)">Dr. Iqra Shakoor – Senior Registrar Psychiatry (PIMH)</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-primary uppercase tracking-wider mb-2">Clinical Service *</label>
+              <select name="selected_service" required class="w-full px-4 py-3.5 rounded-xl bg-background border border-secondary text-sm focus:outline-none focus:ring-2 focus:ring-accent font-medium">
+                <option value="General & Laparoscopic Surgery">General &amp; Laparoscopic Surgery</option>
+                <option value="Gastroenterology & Liver">Gastroenterology &amp; Hepatology (Endoscopy / ERCP)</option>
+                <option value="Ultrasound & Radiology">Diagnostic Radiology &amp; Ultrasounds (Daily 7-9 PM)</option>
+                <option value="Obstetrics & Gynaecology">Obstetrics &amp; Gynae Oncology</option>
+                <option value="Psychiatry & Behavioral Health">Psychiatry &amp; Mental Health</option>
+                <option value="Cardiology & Diabetes">Cardiology &amp; Diabetology</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Step 2: Date & Automated Time System -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div>
+              <label class="block text-xs font-bold text-primary uppercase tracking-wider mb-2">Consultation Date *</label>
+              <input type="date" name="appointment_date" required class="w-full px-4 py-3.5 rounded-xl bg-background border border-secondary text-sm focus:outline-none focus:ring-2 focus:ring-accent font-medium" />
+            </div>
+
+            <div class="flex items-center">
+              <div class="w-full bg-secondary/30 border border-secondary rounded-xl p-3.5 flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-accent/15 text-accent flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </div>
+                <div>
+                  <p class="text-xs font-bold text-primary leading-tight">Automated Slot Allocation</p>
+                  <p class="text-[11px] text-primary/70 leading-normal mt-0.5">The system will assign the earliest available free slot from the doctor. Your exact time will be confirmed immediately.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 3: Patient Info -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div>
+              <label class="block text-xs font-bold text-primary uppercase tracking-wider mb-2">Patient's Full Name *</label>
+              <input type="text" name="patient_name" required placeholder="e.g. Tariq Mehmood" class="w-full px-4 py-3.5 rounded-xl bg-background border border-secondary text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-primary uppercase tracking-wider mb-2">Phone / WhatsApp Number *</label>
+              <input type="tel" name="patient_phone" required placeholder="0321 0000000" class="w-full px-4 py-3.5 rounded-xl bg-background border border-secondary text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-primary uppercase tracking-wider mb-2">Reason for Consultation / Symptoms (Optional)</label>
+            <textarea name="notes" rows="3" placeholder="Briefly describe your medical concerns, previous reports or symptoms..." class="w-full px-4 py-3 rounded-xl bg-background border border-secondary text-sm focus:outline-none focus:ring-2 focus:ring-accent"></textarea>
+          </div>
+
+          <!-- Submit Button -->
+          <div class="pt-4">
+            <button type="submit" class="w-full py-4 bg-accent hover:bg-accent-dark text-white font-bold rounded-2xl transition-all shadow-lg text-base flex items-center justify-center gap-2">
+              <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              Confirm &amp; Send Appointment via WhatsApp
+            </button>
+            <p class="text-center text-xs text-primary/60 mt-2">You will also receive a direct WhatsApp message to finalize your exact slot.</p>
+          </div>
+        </form>
+
+      </div>
+
+      <!-- Quick Contact Help Box -->
+      <div class="mt-8 bg-white rounded-3xl p-6 border border-secondary/60 flex flex-col sm:flex-row justify-between items-center gap-4 text-center sm:text-left shadow-xs">
+        <div>
+          <h4 class="font-serif font-bold text-primary text-base">Need instant scheduling assistance?</h4>
+          <p class="text-xs text-primary/70">Our reception desk is active on WhatsApp to assist and coordinate your consultation time.</p>
+        </div>
+        <div class="flex gap-3">
+          <a href="https://wa.me/923210420707" target="_blank" rel="noopener noreferrer" class="px-6 py-2.5 bg-emerald-600 text-white text-xs font-bold rounded-full hover:bg-emerald-700 transition-colors flex items-center gap-1.5 shadow">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.664-.698c.969.584 1.961.949 3.018.949 3.203 0 5.768-2.587 5.768-5.767 0-3.18-2.565-5.767-5.768-5.767zm7.534 5.766c0 4.159-3.384 7.542-7.534 7.542-1.288 0-2.496-.327-3.568-.9l-4.463 1.171 1.191-4.354c-.66-1.127-1.042-2.439-1.042-3.834 0-4.159 3.384-7.542 7.534-7.542 4.15 0 7.534 3.383 7.534 7.542z"/></svg>
+            Chat on WhatsApp
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Mobile Sticky Bottom Quick-Action Dock -->
+  <div class="mobile-bottom-dock md:hidden flex items-center justify-between gap-2">
+    <a href="doctors.html" class="flex-1 py-2.5 bg-primary text-white rounded-xl text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow">
+      <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+      Consultants
+    </a>
+    <a href="https://wa.me/923210420707" target="_blank" rel="noopener noreferrer" class="flex-1 py-2.5 bg-emerald-600 text-white rounded-xl text-xs font-bold text-center flex items-center justify-center gap-1.5 shadow">
+      <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.664-.698c.969.584 1.961.949 3.018.949 3.203 0 5.768-2.587 5.768-5.767 0-3.18-2.565-5.767-5.768-5.767zm7.534 5.766c0 4.159-3.384 7.542-7.534 7.542-1.288 0-2.496-.327-3.568-.9l-4.463 1.171 1.191-4.354c-.66-1.127-1.042-2.439-1.042-3.834 0-4.159 3.384-7.542 7.534-7.542 4.15 0 7.534 3.383 7.534 7.542z"/></svg>
+      WhatsApp
+    </a>
+    <a href="#appointment-form" class="flex-1 py-2.5 bg-accent text-white rounded-xl text-xs font-bold text-center flex items-center justify-center gap-1 shadow">
+      Book Now
+    </a>
+  </div>
+
+  <!-- Appointment Success Modal (Native <dialog>) -->
+  <dialog id="appointment-success-modal" class="p-0 rounded-3xl overflow-hidden max-w-lg w-full" aria-labelledby="confirm-modal-title">
+    <div class="bg-white p-8 text-center flex flex-col items-center">
+      <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4">
+        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+      </div>
+      <h3 id="confirm-modal-title" class="font-serif font-bold text-2xl text-primary mb-2">Appointment Confirmed!</h3>
+      <p class="text-sm text-primary/70 mb-4">
+        Thank you <strong id="confirm-patient-name" class="text-primary"></strong>. Your consultation booking with <strong id="confirm-doctor-name" class="text-primary"></strong> on <span id="confirm-date" class="font-bold text-accent"></span> has been confirmed.
+      </p>
+
+      <div class="w-full bg-emerald-50 border border-emerald-200 rounded-2xl p-4 mb-6 text-center">
+        <span class="text-xs uppercase font-bold text-emerald-800 tracking-wider">Your Allocated Consultation Time</span>
+        <div id="confirm-allocated-time" class="text-2xl font-extrabold text-emerald-700 mt-1">--:-- --</div>
+      </div>
+
+      <div class="w-full space-y-3">
+        <a id="send-wa-confirm-btn" href="" target="_blank" rel="noopener noreferrer" class="block w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition-all text-sm shadow">
+          Send Directly to Clinic WhatsApp &rarr;
+        </a>
+        <form method="dialog" class="w-full">
+          <button type="submit" class="w-full py-3 bg-secondary/30 hover:bg-secondary/50 text-primary font-semibold rounded-xl text-sm transition-colors">
+            Done / Close
+          </button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Footer -->
+  <footer class="bg-primary text-background pt-12 md:pt-16 pb-8">
+    <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 md:gap-12 mb-8">
+        <div class="space-y-4">
+          <div class="flex items-center space-x-3">
+            <img src="assets/images/logo_circle.png" alt="Consultants Clinic" class="h-11 w-11 rounded-full bg-white object-contain p-0.5" />
+            <span class="font-serif text-xl font-bold text-white">Consultants Clinic</span>
+          </div>
+          <p class="text-secondary/80 text-sm leading-relaxed">Providing compassionate, professor-level specialized healthcare on Main Canal Road, Lahore.</p>
+        </div>
+        <div>
+          <h3 class="font-serif text-lg font-semibold mb-4 text-secondary">Quick Links</h3>
+          <ul class="space-y-2 text-sm text-secondary/80">
+            <li><a href="index.html" class="hover:text-accent">Home</a></li>
+            <li><a href="about.html" class="hover:text-accent">About Us</a></li>
+            <li><a href="services.html" class="hover:text-accent">Services</a></li>
+            <li><a href="doctors.html" class="hover:text-accent">Consultants</a></li>
+            <li><a href="appointment.html" class="hover:text-accent">Book Appointment</a></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="font-serif text-lg font-semibold mb-4 text-secondary">Contact</h3>
+          <p class="text-sm text-secondary/80 mb-2"><a href="https://maps.app.goo.gl/Wyk4Y7DJ3qxSgpru7" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors">Basement Building No. R-6 Plaza, Main Canal Road, Union Living, Lahore</a></p>
+          <p class="text-sm text-secondary/80">Email: consultantsclinicinfo@gmail.com</p>
+        </div>
+        <div>
+          <h3 class="font-serif text-lg font-semibold mb-4 text-secondary">Need Help?</h3>
+          <p class="text-xs text-secondary/80 mb-3">Our team is available round the clock for scheduling assistance.</p>
+          <a href="https://wa.me/923210420707" target="_blank" rel="noopener noreferrer" class="block text-center bg-emerald-600 text-white px-6 py-3 rounded-full font-bold hover:bg-emerald-700 transition-all text-sm">WhatsApp Assistance</a>
+        </div>
+      </div>
+      <div class="border-t border-secondary/20 pt-6 text-center text-xs text-secondary/60">
+        &copy; 2026 Consultants Clinic (www.consultantsclinic.pk). All rights reserved.
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

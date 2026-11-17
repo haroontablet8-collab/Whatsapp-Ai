@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Offline · Prof. Dr. Saqib Bajwa Clinical Portal</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: #0f172a;
+      color: #f1f5f9;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .card {
+      max-width: 440px;
+      width: 100%;
+      background: rgba(30, 41, 59, 0.95);
+      border: 1px solid rgba(51, 65, 85, 0.8);
+      border-radius: 24px;
+      padding: 32px 24px;
+      text-align: center;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    }
+    .icon-badge {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 20px;
+      border-radius: 20px;
+      background: rgba(37, 99, 235, 0.2);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+    }
+    h1 { font-size: 22px; font-weight: 700; color: #ffffff; margin-bottom: 8px; }
+    p.desc { font-size: 13px; color: #94a3b8; line-height: 1.5; margin-bottom: 24px; }
+    .info-box {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+      border-radius: 16px;
+      padding: 16px;
+      text-align: left;
+      font-size: 12px;
+      margin-bottom: 24px;
+    }
+    .info-title { font-weight: 700; color: #f8fafc; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+    .info-sub { color: #94a3b8; margin-bottom: 6px; font-size: 11px; }
+    .info-badge { color: #34d399; font-weight: 600; font-size: 11px; margin-bottom: 10px; }
+    .contact-row { border-top: 1px solid #1e293b; padding-top: 10px; display: flex; justify-content: space-between; align-items: center; }
+    .contact-row span { color: #94a3b8; font-size: 11px; }
+    .contact-row a { color: #60a5fa; font-weight: 700; text-decoration: none; font-size: 12px; }
+    .contact-row a:hover { text-decoration: underline; }
+    .btn-group { display: flex; flex-direction: column; gap: 10px; }
+    @media (min-width: 480px) { .btn-group { flex-direction: row; } }
+    .btn-primary {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: #2563eb;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 13px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+      transition: background 0.2s;
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: #334155;
+      color: #e2e8f0;
+      font-weight: 600;
+      font-size: 13px;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+      transition: background 0.2s;
+    }
+    .btn-secondary:hover { background: #475569; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon-badge">📡</div>
+    <h1>You're Currently Offline</h1>
+    <p class="desc">
+      It looks like your internet connection was temporarily interrupted. You can still reach our clinical assistant directly via WhatsApp or phone.
+    </p>
+
+    <div class="info-box">
+      <div class="info-title">
+        <span>👨‍⚕️</span><span>Prof. Dr. Saqib Bajwa</span>
+      </div>
+      <p class="info-sub">Head of Psychiatry Department Unit C, PIMH Lahore</p>
+      <p class="info-badge">100% Online Video Consultation (Zoom / WhatsApp Video)</p>
+      <div class="contact-row">
+        <span>Direct WhatsApp:</span>
+        <a href="https://wa.me/923210420707" target="_blank" rel="noopener noreferrer">0321 042 0707</a>
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button onclick="window.location.reload()" class="btn-primary">Retry Connection</button>
+      <button onclick="window.location.href='/book'" class="btn-secondary">Booking Page</button>
+    </div>
+  </div>
+</body>
+</html>

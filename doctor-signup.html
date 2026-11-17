@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Doctor Sign-Up & Application - Consultants Clinic</title>
+  <link rel="icon" href="assets/images/favicon.png" type="image/png">
+  <!-- Progressive Web App (PWA) -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Doctor Sign-Up">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <link rel="icon" sizes="192x192" href="/assets/icons/icon-192.png">
+  <link rel="icon" sizes="512x512" href="/assets/icons/icon-512.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet"></noscript>
+  <link rel="stylesheet" href="assets/css/dashboard.min.css">
+  <style>
+    :root {
+      --brand-blue: #2563eb;
+      --brand-blue-hover: #1d4ed8;
+    }
+    .bg-brandBlue { background-color: var(--brand-blue) !important; color: #ffffff !important; }
+    .text-brandBlue { color: var(--brand-blue) !important; }
+    .border-brandBlue { border-color: var(--brand-blue) !important; }
+  </style>
+</head>
+<body class="bg-[#f0f4f8] text-slate-800 min-h-screen py-8 px-4 flex flex-col justify-between">
+
+  <!-- Top Simple Brand Header -->
+  <header class="max-w-xl mx-auto w-full mb-6 flex items-center justify-between">
+    <a href="index.html" class="flex items-center gap-2.5 text-primary hover:opacity-85 transition-opacity">
+      <img src="assets/images/logo_circle.png" alt="Consultants Clinic" class="h-10 w-10 rounded-full bg-white object-contain p-0.5 border border-secondary shadow-xs" />
+      <div>
+        <span class="font-serif font-bold text-lg text-primary block leading-none">Consultants Clinic</span>
+        <span class="text-xs text-accent font-semibold">Doctor Onboarding Portal</span>
+      </div>
+    </a>
+    <a href="login.html" class="text-xs font-bold text-brandBlue hover:underline bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-xs">
+      Sign In &rarr;
+    </a>
+  </header>
+
+  <!-- Google Form / MyMedin Style Doctor Registration Card -->
+  <main class="max-w-xl mx-auto w-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden">
+    
+    <!-- Top Form Header -->
+    <div class="p-6 sm:p-8 border-b border-slate-100 bg-gradient-to-r from-white via-slate-50 to-white">
+      <div class="flex items-center gap-3 mb-2">
+        <div class="w-10 h-10 rounded-xl bg-blue-50 text-brandBlue flex items-center justify-center font-bold text-xl">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900">Create account</h1>
+          <p class="text-xs text-slate-500">Apply to join Consultants Clinic specialist faculty or set up your practice</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Application Form -->
+    <form id="doctorSignupForm" class="p-6 sm:p-8 space-y-6">
+
+      <!-- 1. Role Selection -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1.5">I am a</label>
+        <select id="userRole" name="role" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brandBlue focus:border-brandBlue outline-none bg-white">
+          <option value="Doctor" selected>Doctor</option>
+          <option value="Patient">Patient</option>
+          <option value="Assistant">Assistant</option>
+          <option value="Vendor / Supplier">Vendor / Supplier</option>
+        </select>
+      </div>
+
+      <!-- 2. Profile Photo Upload -->
+      <div class="text-center py-2">
+        <div class="relative inline-block">
+          <div id="avatarPreview" class="w-20 h-20 rounded-full bg-slate-100 text-slate-400 font-bold text-3xl flex items-center justify-center mx-auto mb-2 border-2 border-white shadow-md overflow-hidden">
+            <svg class="w-10 h-10 text-slate-400" fill="currentColor" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+          </div>
+        </div>
+        <div>
+          <label for="photoUpload" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer transition-all shadow-xs">
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <span>Upload photo</span>
+          </label>
+          <input type="file" id="photoUpload" accept="image/*" class="hidden" />
+          <p class="text-[11px] text-slate-400 mt-1">Patients see this when finding a doctor.</p>
+        </div>
+      </div>
+
+      <!-- 3. Full Name with "Dr." prefix -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Full name <span class="text-rose-500">*</span></label>
+        <div class="flex rounded-xl border border-slate-300 overflow-hidden focus-within:ring-2 focus-within:ring-brandBlue focus-within:border-brandBlue">
+          <span class="inline-flex items-center px-4 bg-slate-100 text-slate-600 text-sm font-semibold border-r border-slate-300 select-none">
+            Dr.
+          </span>
+          <input type="text" id="docName" name="name" value="" required placeholder="Enter full name" class="w-full px-4 py-2.5 text-sm font-medium outline-none bg-white" />
+        </div>
+        <p class="text-[11px] text-slate-400 mt-1">"Dr." is added automatically — no need to type it.</p>
+      </div>
+
+      <!-- 4. Email (Optional) & Phone Numbers (Direct + WhatsApp) -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Email <span class="text-slate-400 font-normal">(Optional)</span></label>
+        <input type="email" id="docEmail" name="email" value="" placeholder="doctor@example.com" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brandBlue focus:border-brandBlue outline-none bg-white" />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Direct Phone Number <span class="text-rose-500">*</span></label>
+          <input type="tel" id="docDirectPhone" name="direct_phone" value="" required placeholder="03xx xxxxxxx" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brandBlue focus:border-brandBlue outline-none bg-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">WhatsApp Number <span class="text-rose-500">*</span></label>
+          <input type="tel" id="docWhatsappPhone" name="whatsapp_phone" value="" required placeholder="03xx xxxxxxx" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brandBlue focus:border-brandBlue outline-none bg-white" />
+          <label class="inline-flex items-center gap-1.5 mt-1.5 cursor-pointer text-[11px] text-slate-500">
+            <input type="checkbox" id="sameAsDirectPhone" class="rounded text-brandBlue" />
+            <span>Same as direct phone number</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 5. Password & Confirm Password -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Password (min 8 chars) <span class="text-rose-500">*</span></label>
+        <div class="relative">
+          <input type="password" id="docPassword" name="password" value="" minlength="8" required placeholder="Create a secure password" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brandBlue focus:border-brandBlue outline-none pr-10 bg-white" />
+          <button type="button" onclick="togglePassVisibility('docPassword')" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Confirm password <span class="text-rose-500">*</span></label>
+        <div class="relative">
+          <input type="password" id="docConfirmPassword" name="confirm_password" value="" minlength="8" required placeholder="Re-enter password" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brandBlue focus:border-brandBlue outline-none pr-10 bg-white" />
+          <button type="button" onclick="togglePassVisibility('docConfirmPassword')" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Doctor Details -->
+      <div class="pt-4 border-t border-slate-200 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Specialization <span class="text-rose-500">*</span></label>
+            <input type="text" id="specialization" name="specialization" value="" required placeholder="e.g. Dermatology, General Surgery" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brandBlue focus:border-brandBlue outline-none bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Years of experience <span class="text-rose-500">*</span></label>
+            <input type="number" id="experienceYears" name="experience" value="" min="0" required placeholder="Years of experience" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brandBlue focus:border-brandBlue outline-none bg-white" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">About</label>
+          <textarea id="aboutPractice" name="about" rows="3" placeholder="Tell patients about your qualifications, clinical practice, and background..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brandBlue focus:border-brandBlue outline-none bg-white"></textarea>
+        </div>
+      </div>
+
+      <!-- Available Hours Section -->
+      <div class="pt-4 border-t border-slate-200">
+        <h3 class="text-sm font-bold text-slate-800 mb-1">Available hours</h3>
+        <p class="text-xs text-slate-500 mb-4">Set opening and closing times for each day you're available.</p>
+
+        <div class="space-y-3" id="clinicHoursContainer">
+          <!-- Mon -->
+          <div class="p-3.5 rounded-xl border border-blue-200 bg-blue-50/30 space-y-2.5 day-card" data-day="Mon">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800">
+                <input type="checkbox" checked onchange="toggleDayActive(this)" class="w-4 h-4 text-brandBlue rounded day-toggle" />
+                <span>Monday</span>
+                <span class="day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Open</span>
+              </label>
+              <button type="button" onclick="copyHoursToAllDays('Mon')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-bold flex items-center gap-1 transition-colors">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                <span>Use for all days</span>
+              </button>
+            </div>
+            <div class="day-inputs flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">
+              <span class="text-slate-500 font-normal">Daytime:</span>
+              <div class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                <select class="hour-start bg-transparent outline-none font-bold"><option value="08">8</option><option value="09" selected>9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="01">1</option><option value="02">2</option><option value="03">3</option><option value="04">4</option><option value="05">5</option><option value="06">6</option><option value="07">7</option></select>
+                <span>:</span>
+                <select class="min-start bg-transparent outline-none"><option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                <select class="ampm-start bg-transparent outline-none font-semibold text-slate-500"><option value="AM" selected>AM</option><option value="PM">PM</option></select>
+              </div>
+              <span class="text-slate-400">&ndash;</span>
+              <div class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                <select class="hour-end bg-transparent outline-none font-bold"><option value="01">1</option><option value="02">2</option><option value="03">3</option><option value="04">4</option><option value="05" selected>5</option><option value="06">6</option><option value="07">7</option><option value="08">8</option><option value="09">9</option></select>
+                <span>:</span>
+                <select class="min-end bg-transparent outline-none"><option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                <select class="ampm-end bg-transparent outline-none font-semibold text-slate-500"><option value="PM" selected>PM</option><option value="AM">AM</option></select>
+              </div>
+              <label class="ml-auto inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-indigo-700 bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-200">
+                <input type="checkbox" class="eve-toggle rounded text-indigo-600" />
+                <span>+ Evening (7 PM - 9 PM)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Tue -->
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5 day-card" data-day="Tue">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800">
+                <input type="checkbox" checked onchange="toggleDayActive(this)" class="w-4 h-4 text-brandBlue rounded day-toggle" />
+                <span>Tuesday</span>
+                <span class="day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Open</span>
+              </label>
+            </div>
+            <div class="day-inputs flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">
+              <span class="text-slate-500 font-normal">Daytime:</span>
+              <div class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                <select class="hour-start bg-transparent outline-none font-bold"><option value="08">8</option><option value="09" selected>9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="01">1</option><option value="02">2</option><option value="03">3</option><option value="04">4</option><option value="05">5</option></select>
+                <span>:</span>
+                <select class="min-start bg-transparent outline-none"><option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                <select class="ampm-start bg-transparent outline-none font-semibold text-slate-500"><option value="AM" selected>AM</option><option value="PM">PM</option></select>
+              </div>
+              <span class="text-slate-400">&ndash;</span>
+              <div class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                <select class="hour-end bg-transparent outline-none font-bold"><option value="01">1</option><option value="02">2</option><option value="03">3</option><option value="04">4</option><option value="05" selected>5</option><option value="06">6</option><option value="07">7</option><option value="08">8</option><option value="09">9</option></select>
+                <span>:</span>
+                <select class="min-end bg-transparent outline-none"><option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                <select class="ampm-end bg-transparent outline-none font-semibold text-slate-500"><option value="PM" selected>PM</option><option value="AM">AM</option></select>
+              </div>
+              <label class="ml-auto inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-indigo-700 bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-200">
+                <input type="checkbox" class="eve-toggle rounded text-indigo-600" />
+                <span>+ Evening (7 PM - 9 PM)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Wed -->
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5 day-card" data-day="Wed">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800">
+                <input type="checkbox" checked onchange="toggleDayActive(this)" class="w-4 h-4 text-brandBlue rounded day-toggle" />
+                <span>Wednesday</span>
+                <span class="day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Open</span>
+              </label>
+            </div>
+            <div class="day-inputs flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">
+              <span class="text-slate-500 font-normal">Daytime:</span>
+              <div class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                <select class="hour-start bg-transparent outline-none font-bold"><option value="08">8</option><option value="09" selected>9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select>
+                <span>:</span>
+                <select class="min-start bg-transparent outline-none"><option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                <select class="ampm-start bg-transparent outline-none font-semibold text-slate-500"><option value="AM" selected>AM</option><option value="PM">PM</option></select>
+              </div>
+              <span class="text-slate-400">&ndash;</span>
+              <div class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                <select class="hour-end bg-transparent outline-none font-bold"><option value="01">1</option><option value="02">2</option><option value="03">3</option><option value="04">4</option><option value="05" selected>5</option><option value="06">6</option><option value="07">7</option><option value="08">8</option><option value="09">9</option></select>
+                <span>:</span>
+                <select class="min-end bg-transparent outline-none"><option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                <select class="ampm-end bg-transparent outline-none font-semibold text-slate-500"><option value="PM" selected>PM</option><option value="AM">AM</option></select>
+              </div>
+              <label class="ml-auto inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-indigo-700 bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-200">
+                <input type="checkbox" checked class="eve-toggle rounded text-indigo-600" />
+                <span>+ Evening (7 PM - 9 PM)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Thu -->
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5 day-card" data-day="Thu">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800">
+                <input type="checkbox" checked onchange="toggleDayActive(this)" class="w-4 h-4 text-brandBlue rounded day-toggle" />
+                <span>Thursday</span>
+                <span class="day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Open</span>
+              </label>
+            </div>
+            <div class="day-inputs flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">
+              <span class="text-slate-500 font-normal">Daytime:</span>
+              <div class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                <select class="hour-start bg-transparent outline-none font-bold"><option value="08">8</option><option value="09" selected>9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select>
+                <span>:</span>
+                <select class="min-start bg-transparent outline-none"><option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                <select class="ampm-start bg-transparent outline-none font-semibold text-slate-500"><option value="AM" selected>AM</option><option value="PM">PM</option></select>
+              </div>
+              <span class="text-slate-400">&ndash;</span>
+              <div class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                <select class="hour-end bg-transparent outline-none font-bold"><option value="01">1</option><option value="02">2</option><option value="03">3</option><option value="04">4</option><option value="05" selected>5</option><option value="06">6</option><option value="07">7</option><option value="08">8</option><option value="09">9</option></select>
+                <span>:</span>
+                <select class="min-end bg-transparent outline-none"><option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                <select class="ampm-end bg-transparent outline-none font-semibold text-slate-500"><option value="PM" selected>PM</option><option value="AM">AM</option></select>
+              </div>
+              <label class="ml-auto inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-indigo-700 bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-200">
+                <input type="checkbox" class="eve-toggle rounded text-indigo-600" />
+                <span>+ Evening (7 PM - 9 PM)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Fri -->
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5 day-card" data-day="Fri">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800">
+                <input type="checkbox" checked onchange="toggleDayActive(this)" class="w-4 h-4 text-brandBlue rounded day-toggle" />
+                <span>Friday</span>
+                <span class="day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Open</span>
+              </label>
+            </div>
+            <div class="day-inputs flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">
+              <span class="text-slate-500 font-normal">Daytime:</span>
+              <div class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                <select class="hour-start bg-transparent outline-none font-bold"><option value="08">8</option><option value="09" selected>9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select>
+                <span>:</span>
+                <select class="min-start bg-transparent outline-none"><option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                <select class="ampm-start bg-transparent outline-none font-semibold text-slate-500"><option value="AM" selected>AM</option><option value="PM">PM</option></select>
+              </div>
+              <span class="text-slate-400">&ndash;</span>
+              <div class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                <select class="hour-end bg-transparent outline-none font-bold"><option value="01">1</option><option value="02">2</option><option value="03">3</option><option value="04">4</option><option value="05" selected>5</option><option value="06">6</option><option value="07">7</option><option value="08">8</option><option value="09">9</option></select>
+                <span>:</span>
+                <select class="min-end bg-transparent outline-none"><option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                <select class="ampm-end bg-transparent outline-none font-semibold text-slate-500"><option value="PM" selected>PM</option><option value="AM">AM</option></select>
+              </div>
+              <label class="ml-auto inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-indigo-700 bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-200">
+                <input type="checkbox" class="eve-toggle rounded text-indigo-600" />
+                <span>+ Evening (7 PM - 9 PM)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Sat -->
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5 day-card opacity-80" data-day="Sat">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800">
+                <input type="checkbox" onchange="toggleDayActive(this)" class="w-4 h-4 text-brandBlue rounded day-toggle" />
+                <span>Saturday</span>
+                <span class="day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Closed</span>
+              </label>
+            </div>
+            <div class="day-inputs flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700 hidden">
+              <span class="text-slate-500 font-normal">Daytime:</span>
+              <div class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                <select class="hour-start bg-transparent outline-none font-bold"><option value="08">8</option><option value="09">9</option><option value="10" selected>10</option><option value="11">11</option><option value="12">12</option></select>
+                <span>:</span>
+                <select class="min-start bg-transparent outline-none"><option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                <select class="ampm-start bg-transparent outline-none font-semibold text-slate-500"><option value="AM" selected>AM</option><option value="PM">PM</option></select>
+              </div>
+              <span class="text-slate-400">&ndash;</span>
+              <div class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                <select class="hour-end bg-transparent outline-none font-bold"><option value="01">1</option><option value="02" selected>2</option><option value="03">3</option><option value="04">4</option><option value="05">5</option></select>
+                <span>:</span>
+                <select class="min-end bg-transparent outline-none"><option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                <select class="ampm-end bg-transparent outline-none font-semibold text-slate-500"><option value="PM" selected>PM</option><option value="AM">AM</option></select>
+              </div>
+              <label class="ml-auto inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-indigo-700 bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-200">
+                <input type="checkbox" class="eve-toggle rounded text-indigo-600" />
+                <span>+ Evening (7 PM - 9 PM)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Sun -->
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5 day-card" data-day="Sun">
+            <div class="flex items-center justify-between">
+              <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800">
+                <input type="checkbox" checked onchange="toggleDayActive(this)" class="w-4 h-4 text-brandBlue rounded day-toggle" />
+                <span>Sunday</span>
+                <span class="day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Open</span>
+              </label>
+            </div>
+            <div class="day-inputs flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700">
+              <span class="text-slate-500 font-normal">Daytime:</span>
+              <div class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                <select class="hour-start bg-transparent outline-none font-bold"><option value="08">8</option><option value="09" selected>9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select>
+                <span>:</span>
+                <select class="min-start bg-transparent outline-none"><option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                <select class="ampm-start bg-transparent outline-none font-semibold text-slate-500"><option value="AM" selected>AM</option><option value="PM">PM</option></select>
+              </div>
+              <span class="text-slate-400">&ndash;</span>
+              <div class="flex items-center gap-1 bg-white px-2 py-1.5 rounded-lg border border-slate-200 shadow-2xs">
+                <select class="hour-end bg-transparent outline-none font-bold"><option value="01">1</option><option value="02">2</option><option value="03">3</option><option value="04">4</option><option value="05" selected>5</option><option value="06">6</option><option value="07">7</option><option value="08">8</option><option value="09">9</option></select>
+                <span>:</span>
+                <select class="min-end bg-transparent outline-none"><option value="00" selected>00</option><option value="15">15</option><option value="30">30</option><option value="45">45</option></select>
+                <select class="ampm-end bg-transparent outline-none font-semibold text-slate-500"><option value="PM" selected>PM</option><option value="AM">AM</option></select>
+              </div>
+              <label class="ml-auto inline-flex items-center gap-1.5 cursor-pointer text-[11px] text-indigo-700 bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-200">
+                <input type="checkbox" class="eve-toggle rounded text-indigo-600" />
+                <span>+ Evening (7 PM - 9 PM)</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Submit Button -->
+      <div class="pt-4">
+        <button type="submit" id="submitBtn" class="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-all text-sm flex items-center justify-center gap-2 cursor-pointer" style="background-color: #2563eb !important; color: #ffffff !important;">
+          <span class="text-white font-bold">Create account</span>
+        </button>
+
+        <div class="mt-4 text-center space-y-2">
+          <p class="text-xs text-slate-500">
+            Already have an account? <a href="login.html" class="text-brandBlue font-bold hover:underline">Sign in</a>
+          </p>
+          <a href="doctors.html" class="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-900 font-semibold py-1">
+            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            Find a doctor near you
+          </a>
+        </div>
+      </div>
+
+    </form>
+  </main>
+
+  <!-- Success & Review Modal Dialog -->
+  <dialog id="successModal" class="rounded-2xl p-6 sm:p-8 max-w-md w-full backdrop:bg-slate-900/60 shadow-2xl border border-slate-200">
+    <div class="text-center space-y-4">
+      <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-3xl font-bold">
+        ✓
+      </div>
+      <h3 class="text-xl font-bold text-slate-900">Application Submitted!</h3>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Thank you, <strong id="submittedDocName" class="text-slate-900">Doctor</strong>! Your application has been received and queued for <strong class="text-brandBlue">Super Admin Review</strong>.
+      </p>
+      
+      <div class="bg-slate-50 p-4 rounded-xl text-left border border-slate-200 text-xs space-y-1.5 text-slate-700">
+        <div><strong>Status:</strong> <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">Pending Super Admin Approval</span></div>
+        <div><strong>Direct Phone:</strong> <span id="submittedDirectPhone">—</span></div>
+        <div><strong>WhatsApp:</strong> <span id="submittedWhatsappPhone">—</span></div>
+        <div><strong>Specialty:</strong> <span id="submittedSpec">—</span></div>
+        <div><strong>Account Status:</strong> <span class="font-semibold text-emerald-700">Credentials Saved &amp; Queued</span></div>
+      </div>
+
+      <div class="flex flex-col gap-2 pt-2">
+        <a href="dashboard.html?role=superadmin" class="w-full py-2.5 px-4 bg-primary hover:bg-primary-light text-white font-bold rounded-xl text-xs text-center transition-colors shadow-xs">
+          Open Super Admin Review Queue &rarr;
+        </a>
+        <a href="login.html" class="w-full py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs text-center transition-colors">
+          Go to Sign-in Screen &rarr;
+        </a>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Script for Interactivity & Persistence -->
+  <script>
+    function togglePassVisibility(inputId) {
+      const input = document.getElementById(inputId);
+      input.type = input.type === 'password' ? 'text' : 'password';
+    }
+
+    // Photo preview
+    const photoUpload = document.getElementById('photoUpload');
+    const avatarPreview = document.getElementById('avatarPreview');
+    let avatarBase64 = '';
+
+    photoUpload.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          avatarBase64 = event.target.result;
+          avatarPreview.innerHTML = `<img src="${avatarBase64}" class="w-full h-full object-cover" />`;
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    // Toggle day active / closed state
+    function toggleDayActive(checkbox) {
+      const card = checkbox.closest('.day-card');
+      const inputs = card.querySelector('.day-inputs');
+      const pill = card.querySelector('.day-status-pill');
+      if (checkbox.checked) {
+        card.classList.remove('opacity-60', 'bg-slate-50');
+        card.classList.add('bg-white');
+        if (inputs) inputs.classList.remove('hidden');
+        if (pill) {
+          pill.className = "day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
+          pill.textContent = "Open";
+        }
+      } else {
+        card.classList.add('opacity-60', 'bg-slate-50');
+        card.classList.remove('bg-white');
+        if (inputs) inputs.classList.add('hidden');
+        if (pill) {
+          pill.className = "day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700";
+          pill.textContent = "Closed";
+        }
+      }
+    }
+
+    // Copy Monday hours to all days (matching video feature)
+    function copyHoursToAllDays(sourceDay) {
+      const monCard = document.querySelector(`.day-card[data-day="${sourceDay}"]`);
+      if (!monCard) return;
+
+      const hStart = monCard.querySelector('.hour-start').value;
+      const mStart = monCard.querySelector('.min-start').value;
+      const apStart = monCard.querySelector('.ampm-start').value;
+      const hEnd = monCard.querySelector('.hour-end').value;
+      const mEnd = monCard.querySelector('.min-end').value;
+      const apEnd = monCard.querySelector('.ampm-end').value;
+      const eveChecked = monCard.querySelector('.eve-toggle')?.checked || false;
+
+      const allCards = document.querySelectorAll('#clinicHoursContainer .day-card');
+      allCards.forEach(card => {
+        if (card.getAttribute('data-day') !== sourceDay) {
+          const toggle = card.querySelector('.day-toggle');
+          if (toggle) {
+            toggle.checked = true;
+            toggleDayActive(toggle);
+          }
+          if (card.querySelector('.hour-start')) card.querySelector('.hour-start').value = hStart;
+          if (card.querySelector('.min-start')) card.querySelector('.min-start').value = mStart;
+          if (card.querySelector('.ampm-start')) card.querySelector('.ampm-start').value = apStart;
+          if (card.querySelector('.hour-end')) card.querySelector('.hour-end').value = hEnd;
+          if (card.querySelector('.min-end')) card.querySelector('.min-end').value = mEnd;
+          if (card.querySelector('.ampm-end')) card.querySelector('.ampm-end').value = apEnd;
+          const eve = card.querySelector('.eve-toggle');
+          if (eve) eve.checked = eveChecked;
+        }
+      });
+      alert(`✓ Monday hours (${hStart}:${mStart} ${apStart} – ${hEnd}:${mEnd} ${apEnd}${eveChecked ? ' + Evening 7-9 PM' : ''}) copied to all active clinic days.`);
+    }
+
+    // Sync WhatsApp phone when "Same as direct phone number" is checked
+    const directPhoneInput = document.getElementById('docDirectPhone');
+    const whatsappPhoneInput = document.getElementById('docWhatsappPhone');
+    const samePhoneCheckbox = document.getElementById('sameAsDirectPhone');
+
+    samePhoneCheckbox.addEventListener('change', () => {
+      if (samePhoneCheckbox.checked) {
+        whatsappPhoneInput.value = directPhoneInput.value;
+      }
+    });
+    directPhoneInput.addEventListener('input', () => {
+      if (samePhoneCheckbox.checked) {
+        whatsappPhoneInput.value = directPhoneInput.value;
+      }
+    });
+
+    // Form Submission
+    const form = document.getElementById('doctorSignupForm');
+    const successModal = document.getElementById('successModal');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pass = document.getElementById('docPassword').value;
+      const confirmPass = document.getElementById('docConfirmPassword').value;
+      if (pass !== confirmPass) {
+        alert('Passwords do not match. Please re-enter.');
+        return;
+      }
+
+      const rawName = document.getElementById('docName').value.trim();
+      const docFullName = rawName.startsWith('Dr.') ? rawName : 'Dr. ' + rawName;
+      const email = document.getElementById('docEmail').value.trim();
+      const directPhone = directPhoneInput.value.trim();
+      const whatsappPhone = whatsappPhoneInput.value.trim();
+      const spec = document.getElementById('specialization').value.trim();
+      const exp = document.getElementById('experienceYears').value.trim();
+      const about = document.getElementById('aboutPractice').value.trim();
+      const role = document.getElementById('userRole').value || 'Doctor';
+
+      // Extract Structured Available Hours
+      const clinicHours = {};
+      const openDays = [];
+      document.querySelectorAll('#clinicHoursContainer .day-card').forEach(card => {
+        const day = card.getAttribute('data-day');
+        const isOpen = card.querySelector('.day-toggle').checked;
+        const hStart = card.querySelector('.hour-start')?.value || '09';
+        const mStart = card.querySelector('.min-start')?.value || '00';
+        const apStart = card.querySelector('.ampm-start')?.value || 'AM';
+        const hEnd = card.querySelector('.hour-end')?.value || '05';
+        const mEnd = card.querySelector('.min-end')?.value || '00';
+        const apEnd = card.querySelector('.ampm-end')?.value || 'PM';
+        const eve = card.querySelector('.eve-toggle')?.checked || false;
+
+        const startTimeStr = `${hStart.padStart(2, '0')}:${mStart} ${apStart}`;
+        const endTimeStr = `${hEnd.padStart(2, '0')}:${mEnd} ${apEnd}`;
+
+        clinicHours[day] = {
+          isOpen: isOpen,
+          start: startTimeStr,
+          end: endTimeStr,
+          hasEvening: eve,
+          eveStart: '07:00 PM',
+          eveEnd: '09:00 PM'
+        };
+
+        if (isOpen) {
+          openDays.push(day);
+        }
+      });
+
+      const hoursSummary = openDays.length > 0 
+        ? `${openDays.join(', ')}: Available`
+        : 'By Appointment';
+
+      const newApplication = {
+        id: 'app-' + Date.now(),
+        role: role,
+        name: docFullName,
+        email: email || '',
+        phone: directPhone,
+        directPhone: directPhone,
+        whatsappPhone: whatsappPhone,
+        clinicName: 'Consultants Clinic',
+        specialization: spec,
+        experienceYears: parseInt(exp) || 1,
+        about: about,
+        clinicHours: clinicHours,
+        hours: hoursSummary,
+        avatar: avatarBase64 || '',
+        status: 'pending', // Pending Super Admin approval
+        submittedAt: new Date().toISOString()
+      };
+
+      // Save to localStorage
+      try {
+        let existingApps = JSON.parse(localStorage.getItem('cc_doctor_applications') || '[]');
+        existingApps.unshift(newApplication);
+        localStorage.setItem('cc_doctor_applications', JSON.stringify(existingApps));
+
+        // Also save user account (keyed by email if provided, else username)
+        let registeredUsers = JSON.parse(localStorage.getItem('cc_registered_users') || '{}');
+        const userKey = (email || docFullName.replace(/\s+/g, '') || directPhone).toLowerCase();
+        registeredUsers[userKey] = {
+          username: docFullName.replace(/\s+/g, ''),
+          email: email || '',
+          directPhone: directPhone,
+          whatsappPhone: whatsappPhone,
+          password: pass,
+          role: 'doctor',
+          name: docFullName,
+          specialty: spec,
+          clinicHours: clinicHours,
+          hours: hoursSummary,
+          status: 'pending'
+        };
+        localStorage.setItem('cc_registered_users', JSON.stringify(registeredUsers));
+      } catch (err) {
+        console.error('Local storage write error:', err);
+      }
+
+      // Send to backend API (persisted in Supabase)
+      try {
+        await fetch('/api/doctor-applications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...newApplication, password: pass })
+        });
+      } catch (e) {
+        console.warn('Backend application sync warning:', e);
+      }
+
+      // Update Modal
+      document.getElementById('submittedDocName').textContent = docFullName;
+      document.getElementById('submittedDirectPhone').textContent = directPhone;
+      document.getElementById('submittedWhatsappPhone').textContent = whatsappPhone;
+      document.getElementById('submittedSpec').textContent = spec;
+
+      successModal.showModal();
+    });
+  </script>
+
+</body>
+</html>

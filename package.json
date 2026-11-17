@@ -1,0 +1,20 @@
+{
+  "name": "consultants-clinic-bot",
+  "version": "1.0.0",
+  "description": "24/7 AI Receptionist & Triage WhatsApp Bot for Consultants Clinic Lahore",
+  "main": "bot_server.js",
+  "scripts": {
+    "start": "node bot_server.js",
+    "diagnostics": "node scripts/daily_health_check.js",
+    "health": "node scripts/daily_health_check.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}
