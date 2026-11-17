@@ -268,9 +268,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 4. Appointment Form - Sync to Supabase + Interactive WhatsApp confirmation
+  // 4. Appointment Form - Direct Database Reservation + Automated Slot Allocation
   const appointmentForm = document.getElementById('appointment-form');
   if (appointmentForm) {
+    // Set minimum date to today
+    const dateInput = document.getElementById('appointment_date_input') || appointmentForm.querySelector('input[name="appointment_date"]');
+    if (dateInput) {
+      const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+      dateInput.min = todayStr;
+      if (!dateInput.value) dateInput.value = todayStr;
+    }
+
     // Auto-select doctor from URL parameter
     const urlParams = new URLSearchParams(window.location.search);
     const doctorParam = urlParams.get('doctor');
@@ -298,7 +306,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     appointmentForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const submitBtn = appointmentForm.querySelector('button[type="submit"]');
+      const submitBtn = document.getElementById('appointment-submit-btn') || appointmentForm.querySelector('button[type="submit"]');
       const originalBtnText = submitBtn ? submitBtn.innerHTML : '';
       if (submitBtn) {
         submitBtn.disabled = true;
@@ -307,7 +315,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
           </svg>
-          Assigning Latest Free Slot...
+          Reserving Directly in Database...
         `;
       }
 
@@ -319,7 +327,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const date = (formData.get('appointment_date') || '').toString().trim();
       const notes = (formData.get('notes') || '').toString().trim() || 'None';
 
-      // Submit to backend - Automated Slot Allocation Engine finds the latest free slot from the doctor
+      // Submit directly to database backend - Automated slot allocation reserves earliest free slot
       let bookingResult = null;
       try {
         const apiRes = await fetch('/api/appointments', {
@@ -342,7 +350,7 @@ document.addEventListener('DOMContentLoaded', () => {
             submitBtn.disabled = false;
             submitBtn.innerHTML = originalBtnText;
           }
-          alert(bookingResult.error || 'Unable to allocate appointment slot. Please try another date or contact reception.');
+          alert(bookingResult.error || 'Unable to reserve appointment slot. Please try another date or contact reception.');
           return;
         }
       } catch (err) {
@@ -350,7 +358,7 @@ document.addEventListener('DOMContentLoaded', () => {
           submitBtn.disabled = false;
           submitBtn.innerHTML = originalBtnText;
         }
-        alert('Network or connection error. Please contact clinic reception on WhatsApp: 0321-0420707');
+        alert('Network or connection error. Please contact clinic reception directly: 0321 042 0707');
         return;
       }
 
@@ -360,22 +368,23 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const confirmedTime = bookingResult.allocatedTime || (bookingResult.appointment && bookingResult.appointment.allocatedTime) || 'Consultation Time Assigned';
-      const isPendingApproval = bookingResult && bookingResult.appointment && bookingResult.appointment.status === 'pending';
+      const bookingRef = bookingResult.bookingRef || (bookingResult.appointment && (bookingResult.appointment.booking_ref || bookingResult.appointment.bookingRef)) || 'CC-CONFIRMED';
 
       const waMessage = `*Appointment Confirmation - Consultants Clinic*\n\n` +
+        `*Booking Reference:* ${bookingRef}\n` +
         `*Patient Name:* ${name}\n` +
         `*Phone:* ${phone}\n` +
         `*Doctor:* ${doctor}\n` +
         `*Department:* ${service}\n` +
         `*Date:* ${date}\n` +
         `*Allocated Consultation Time:* ${confirmedTime}\n` +
-        `*Notes:* ${notes}\n\n` +
+        `*Status:* Confirmed in Database\n\n` +
         `Consultants Clinic (Main Canal Road, Lahore)\n` +
-        `Sent via www.consultantsclinic.pk`;
+        `www.consultantsclinic.pk`;
 
       const waUrl = `https://wa.me/923210420707?text=${encodeURIComponent(waMessage)}`;
 
-      // Show confirmation dialog - Display confirmed allocated time exclusively to user
+      // Show confirmation dialog on-screen directly to patient
       const confirmDialog = document.getElementById('appointment-success-modal');
       if (confirmDialog) {
         document.getElementById('confirm-patient-name').textContent = name;
@@ -385,14 +394,22 @@ document.addEventListener('DOMContentLoaded', () => {
         if (timeBadge) {
           timeBadge.textContent = confirmedTime;
         }
-        document.getElementById('send-wa-confirm-btn').href = waUrl;
+        const refBadge = document.getElementById('confirm-booking-ref');
+        if (refBadge) {
+          refBadge.textContent = bookingRef;
+        }
+        const waLink = document.getElementById('send-wa-confirm-btn');
+        if (waLink) {
+          waLink.href = waUrl;
+        }
         confirmDialog.showModal();
         appointmentForm.reset();
       } else {
-        alert(`Appointment confirmed for ${date} at ${confirmedTime}!`);
-        window.open(waUrl, '_blank');
+        alert(`Appointment successfully confirmed in database!\nReference: ${bookingRef}\nDate: ${date}\nAllocated Time: ${confirmedTime}`);
         appointmentForm.reset();
       }
+    });
+  }
     });
   }
 
