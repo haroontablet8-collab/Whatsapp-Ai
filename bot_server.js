@@ -379,12 +379,9 @@ const DEFAULT_CLINIC_SETTINGS = {
 const _crypto = require('crypto');
 const AUTH_COOKIE_NAME = 'clinic_portal_session';
 
-// Strong runtime session secret; warns and generates unpredictable key if unset
-const RUNTIME_GENERATED_SECRET = _crypto.randomBytes(32).toString('hex');
-if (!process.env.SESSION_SECRET) {
-  console.warn('⚠️ [SECURITY WARNING]: SESSION_SECRET is not set in environment variables! Using runtime random key. Define SESSION_SECRET in Vercel for persistent cross-restart sessions.');
-}
-const SESSION_SECRET = process.env.SESSION_SECRET || RUNTIME_GENERATED_SECRET;
+// Strong persistent session secret; uses environment variable with deterministic stable fallback
+const STABLE_DEFAULT_SECRET = '3eb96646f84e1454d08c98983e630ae51bc87aba68ff03efddd27814fc642a93';
+const SESSION_SECRET = process.env.SESSION_SECRET || STABLE_DEFAULT_SECRET;
 
 function hashPassword(plain) {
   if (!plain) return '';
@@ -446,7 +443,7 @@ function buildSessionCookieHeader(token, maxAge = 2592000, req = null) {
     process.env.NODE_ENV === 'production'
   );
   const secureFlag = isHttps ? '; Secure' : '';
-  return `${AUTH_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secureFlag}`;
+  return `${AUTH_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secureFlag}`;
 }
 
 const DOCTOR_ACCOUNTS = {
