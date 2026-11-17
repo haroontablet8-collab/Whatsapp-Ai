@@ -1939,7 +1939,7 @@
         STATE.clinicSettings = data.clinicSettings || {};
         STATE.blockedSlots = data.blockedSlots || [];
         STATE.pausedChats = data.pausedChats || {};
-        STATE.auditLogs = data.auditLogs || [];
+        STATE.auditLogs = (STATE.role === 'superadmin') ? (data.auditLogs || []) : [];
         STATE.roles = data.roles || [];
         STATE.catalogServices = data.catalogServices || [];
 
@@ -4193,7 +4193,11 @@
     function renderAuditLogSection() {
       const tbody = document.getElementById('auditLogTableBody');
       if (!tbody) return;
-      const logs = STATE.auditLogs || [];
+      if (STATE.role !== 'superadmin') {
+        tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-rose-500 font-bold">⛔ Access Denied. System audit logs are strictly restricted to Super Admin only.</td></tr>';
+        return;
+      }
+      const logs = (STATE.role === 'superadmin') ? (STATE.auditLogs || []) : [];
       if (!logs.length) {
         tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-slate-400">No audit entries recorded yet.</td></tr>';
         return;

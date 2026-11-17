@@ -2420,7 +2420,7 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
       clinicSettings: stores.CLINIC_SETTINGS || DEFAULT_CLINIC_SETTINGS,
       blockedSlots: Array.isArray(stores.BLOCKED_SLOTS) ? stores.BLOCKED_SLOTS : [],
       pausedChats: stores.PAUSED_CHATS || {},
-      auditLogs,
+      auditLogs: effectiveRole === 'superadmin' ? auditLogs : [],
       roles: effectiveRole === 'superadmin' ? await getCustomRoles() : [],
       catalogServices: CLINIC_SERVICES_CATALOG,
       runtimeStatus: ['superadmin', 'admin'].includes(effectiveRole)
@@ -3240,7 +3240,7 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
     // Attempt instant WhatsApp automated confirmation to patient
     try {
       const runtimeCfg = await getRuntimeConfig(false);
-      const confMsg = `Assalam-o-Alaikum ${patientName.trim()}! ✓ Your consultation with ${doctorName.trim()} is CONFIRMED for ${targetDate} at ${formatPgTime12h(pgTime)} via Online Video Consultation (Zoom / WhatsApp Video). Consultation fee details and video link will be shared directly upon confirmation. Please reply to this message if you have any questions or require rescheduling.`;
+      const confMsg = `Assalam-o-Alaikum ${patientName.trim()}! ✓ Your consultation with ${doctorName.trim()} at Consultants Clinic is CONFIRMED for ${targetDate} at ${formatPgTime12h(pgTime)} (Booking Ref: ${bookingRef}). Please arrive 10 minutes prior to your allocated slot at Basement Building No. R-6 Plaza, Main Canal Road, Union Living, Lahore. Ph: 0321 042 0707.`;
       sendWhatsAppReply(cleanPhone, confMsg, null, null, null, runtimeCfg).catch(err => {
         console.log('WhatsApp confirmation async dispatch note:', err.message);
       });
@@ -4288,7 +4288,7 @@ app.get('/api/simple-dashboard-data', requireAuth, async (req, res) => {
       primaryStatus,
       secondaryStatus,
       isAiPaused: Boolean(runtimeCfg && runtimeCfg.isAiPaused),
-      auditLogs: stores.AUDIT_LOGS || []
+      auditLogs: (req.authUser && req.authUser.role === 'superadmin') ? (stores.AUDIT_LOGS || []) : []
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });
