@@ -271,8 +271,16 @@ document.addEventListener('DOMContentLoaded', () => {
   // 4. Appointment Form - Direct Database Reservation + Automated Slot Allocation
   const appointmentForm = document.getElementById('appointment-form');
   if (appointmentForm) {
-    // Set minimum date to today
     const dateInput = document.getElementById('appointment_date_input') || appointmentForm.querySelector('input[name="appointment_date"]');
+    const doctorSelect = appointmentForm.querySelector('select[name="selected_doctor"]');
+    const submitBtn = document.getElementById('appointment-submit-btn') || appointmentForm.querySelector('button[type="submit"]');
+    const btnTextSpan = document.getElementById('submit-btn-text') || (submitBtn ? submitBtn.querySelector('span') : null);
+    const btnSpinner = document.getElementById('submit-btn-spinner');
+    const btnIcon = document.getElementById('submit-btn-icon');
+    const dateSpinner = document.getElementById('date-check-spinner');
+    const dateStatusBox = document.getElementById('date-status-box');
+
+    // Set minimum date to today (Asia/Karachi timezone)
     if (dateInput) {
       const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
       dateInput.min = todayStr;
@@ -282,52 +290,156 @@ document.addEventListener('DOMContentLoaded', () => {
     // Auto-select doctor from URL parameter
     const urlParams = new URLSearchParams(window.location.search);
     const doctorParam = urlParams.get('doctor');
-    if (doctorParam) {
-      const doctorSelect = appointmentForm.querySelector('select[name="selected_doctor"]');
-      if (doctorSelect) {
-        let matched = false;
-        for (let option of doctorSelect.options) {
-          if (option.value.toLowerCase().includes(doctorParam.toLowerCase()) || 
-              option.text.toLowerCase().includes(doctorParam.toLowerCase())) {
-            option.selected = true;
-            matched = true;
-            break;
-          }
+    if (doctorParam && doctorSelect) {
+      let matched = false;
+      for (let option of doctorSelect.options) {
+        if (option.value.toLowerCase().includes(doctorParam.toLowerCase()) || 
+            option.text.toLowerCase().includes(doctorParam.toLowerCase())) {
+          option.selected = true;
+          matched = true;
+          break;
         }
-        if (!matched && doctorParam.trim()) {
-          const opt = document.createElement('option');
-          opt.value = doctorParam;
-          opt.textContent = `${doctorParam} – Consultant Specialist`;
-          opt.selected = true;
-          doctorSelect.appendChild(opt);
-        }
+      }
+      if (!matched && doctorParam.trim()) {
+        const opt = document.createElement('option');
+        opt.value = doctorParam;
+        opt.textContent = `${doctorParam} – Consultant Specialist`;
+        opt.selected = true;
+        doctorSelect.appendChild(opt);
       }
     }
 
+    // Live Date & Full-Day Booking Verification
+    let isFullyBookedDay = false;
+    async function checkDateAvailability() {
+      if (!dateInput || !dateInput.value) return;
+      const dateVal = dateInput.value;
+      const doctorVal = doctorSelect ? doctorSelect.value : '';
+
+      // Check Sunday (OPD closed)
+      const parts = dateVal.split('-').map(Number);
+      if (parts.length === 3) {
+        const dayOfWeek = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
+        if (dayOfWeek === 0) {
+          isFullyBookedDay = true;
+          dateInput.classList.remove('border-secondary', 'border-emerald-500', 'bg-emerald-50/30');
+          dateInput.classList.add('border-rose-500', 'bg-rose-50/50');
+          if (dateStatusBox) {
+            dateStatusBox.innerHTML = `
+              <p class="text-rose-600 font-bold flex items-center gap-1.5">
+                <svg class="w-4 h-4 shrink-0 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                <span>Consultants Clinic OPD is closed on Sundays (Emergency/Triage only). Please select Monday to Saturday.</span>
+              </p>`;
+          }
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-50', 'pointer-events-none');
+            if (btnTextSpan) btnTextSpan.textContent = 'Clinic Closed on Sundays – Choose Mon–Sat';
+          }
+          return;
+        }
+      }
+
+      // Check availability against database
+      if (dateSpinner) dateSpinner.classList.remove('hidden');
+      try {
+        const query = new URLSearchParams({ date: dateVal });
+        if (doctorVal) query.append('doctor', doctorVal);
+        const res = await fetch(`/api/available-slots?${query.toString()}`);
+        const data = await res.json().catch(() => ({}));
+
+        if (dateSpinner) dateSpinner.classList.add('hidden');
+
+        if (data.isFullyBooked) {
+          isFullyBookedDay = true;
+          dateInput.classList.remove('border-secondary', 'border-emerald-500', 'bg-emerald-50/30');
+          dateInput.classList.add('border-rose-500', 'bg-rose-50/50');
+          if (dateStatusBox) {
+            dateStatusBox.innerHTML = `
+              <p class="text-rose-600 font-bold flex items-center gap-1.5">
+                <svg class="w-4 h-4 shrink-0 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>All slots for this consultant on this date are fully booked. Please select another date.</span>
+              </p>`;
+          }
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.classList.add('opacity-50', 'pointer-events-none');
+            if (btnTextSpan) btnTextSpan.textContent = 'Day Fully Booked – Choose Another Date';
+          }
+        } else {
+          isFullyBookedDay = false;
+          dateInput.classList.remove('border-secondary', 'border-rose-500', 'bg-rose-50/50');
+          dateInput.classList.add('border-emerald-500', 'bg-emerald-50/30');
+          const count = data.availableCount || 10;
+          if (dateStatusBox) {
+            dateStatusBox.innerHTML = `
+              <p class="text-emerald-700 font-semibold flex items-center gap-1.5">
+                <svg class="w-4 h-4 shrink-0 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Slots available! (${count} open slots). Earliest slot will be auto-reserved.</span>
+              </p>`;
+          }
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.classList.remove('opacity-50', 'pointer-events-none');
+            if (btnTextSpan) btnTextSpan.textContent = 'Confirm & Book Appointment Directly';
+          }
+        }
+      } catch (e) {
+        if (dateSpinner) dateSpinner.classList.add('hidden');
+      }
+    }
+
+    if (dateInput) {
+      dateInput.addEventListener('change', checkDateAvailability);
+      dateInput.addEventListener('input', checkDateAvailability);
+    }
+    if (doctorSelect) {
+      doctorSelect.addEventListener('change', checkDateAvailability);
+    }
+
+    // Run initial availability check on page load
+    setTimeout(checkDateAvailability, 300);
+
+    // Form Submission: Immediate Button Feedback & Anti-Double-Click Guard
+    let isSubmitting = false;
+
     appointmentForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const submitBtn = document.getElementById('appointment-submit-btn') || appointmentForm.querySelector('button[type="submit"]');
-      const originalBtnText = submitBtn ? submitBtn.innerHTML : '';
+
+      if (isSubmitting || isFullyBookedDay) {
+        return;
+      }
+      isSubmitting = true;
+
+      // Instant tactile & visual feedback (zero lag)
       if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.innerHTML = `
-          <svg class="animate-spin -ml-1 mr-2 h-5 w-5 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-          </svg>
-          Reserving Directly in Database...
-        `;
+        submitBtn.classList.add('opacity-80', 'pointer-events-none');
+        if (btnSpinner) btnSpinner.classList.remove('hidden');
+        if (btnIcon) btnIcon.classList.add('hidden');
+        if (btnTextSpan) btnTextSpan.textContent = 'Reserving Your Slot Directly in Database...';
       }
 
       const formData = new FormData(appointmentForm);
       const name = (formData.get('patient_name') || '').toString().trim();
       const phone = (formData.get('patient_phone') || '').toString().trim();
       const doctor = (formData.get('selected_doctor') || '').toString().trim();
-      const service = (formData.get('selected_service') || '').toString().trim() || 'Consultation';
+      const service = 'Consultation';
       const date = (formData.get('appointment_date') || '').toString().trim();
       const notes = (formData.get('notes') || '').toString().trim() || 'None';
 
-      // Submit directly to database backend - Automated slot allocation reserves earliest free slot
+      function resetButtonState() {
+        isSubmitting = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.classList.remove('opacity-80', 'pointer-events-none');
+          if (btnSpinner) btnSpinner.classList.add('hidden');
+          if (btnIcon) btnIcon.classList.remove('hidden');
+          if (btnTextSpan) btnTextSpan.textContent = 'Confirm & Book Appointment Directly';
+        }
+      }
+
+      // Submit directly to database backend (optimistic immediate response)
       let bookingResult = null;
       try {
         const apiRes = await fetch('/api/appointments', {
@@ -346,28 +458,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
         bookingResult = await apiRes.json().catch(() => ({}));
         if (!apiRes.ok || !bookingResult.success) {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = originalBtnText;
-          }
+          resetButtonState();
           alert(bookingResult.error || 'Unable to reserve appointment slot. Please try another date or contact reception.');
           return;
         }
       } catch (err) {
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = originalBtnText;
-        }
+        resetButtonState();
         alert('Network or connection error. Please contact clinic reception directly: 0321 042 0707');
         return;
       }
 
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = originalBtnText;
-      }
+      resetButtonState();
 
-      const confirmedTime = bookingResult.allocatedTime || (bookingResult.appointment && bookingResult.appointment.allocatedTime) || 'Consultation Time Assigned';
+      const confirmedTime = bookingResult.allocatedTime || (bookingResult.appointment && bookingResult.appointment.allocatedTime) || 'Evening OPD Slot';
       const bookingRef = bookingResult.bookingRef || (bookingResult.appointment && (bookingResult.appointment.booking_ref || bookingResult.appointment.bookingRef)) || 'CC-CONFIRMED';
 
       const waMessage = `*Appointment Confirmation - Consultants Clinic*\n\n` +
@@ -375,41 +478,42 @@ document.addEventListener('DOMContentLoaded', () => {
         `*Patient Name:* ${name}\n` +
         `*Phone:* ${phone}\n` +
         `*Doctor:* ${doctor}\n` +
-        `*Department:* ${service}\n` +
         `*Date:* ${date}\n` +
-        `*Allocated Consultation Time:* ${confirmedTime}\n` +
-        `*Status:* Confirmed in Database\n\n` +
+        `*Allocated Consultation Slot:* ${confirmedTime}\n` +
+        `*Status:* Confirmed & Logged in Database\n\n` +
         `Consultants Clinic (Main Canal Road, Lahore)\n` +
         `www.consultantsclinic.pk`;
 
       const waUrl = `https://wa.me/923210420707?text=${encodeURIComponent(waMessage)}`;
 
-      // Show confirmation dialog on-screen directly to patient
+      // Show official confirmation voucher dialog directly to patient
       const confirmDialog = document.getElementById('appointment-success-modal');
       if (confirmDialog) {
-        document.getElementById('confirm-patient-name').textContent = name;
-        document.getElementById('confirm-doctor-name').textContent = doctor;
-        document.getElementById('confirm-date').textContent = date;
+        const pName = document.getElementById('confirm-patient-name');
+        if (pName) pName.textContent = name;
+        const pPhone = document.getElementById('confirm-patient-phone');
+        if (pPhone) pPhone.textContent = phone;
+        const dName = document.getElementById('confirm-doctor-name');
+        if (dName) dName.textContent = doctor;
+        const cDate = document.getElementById('confirm-date');
+        if (cDate) cDate.textContent = date;
         const timeBadge = document.getElementById('confirm-allocated-time');
-        if (timeBadge) {
-          timeBadge.textContent = confirmedTime;
-        }
+        if (timeBadge) timeBadge.textContent = confirmedTime;
         const refBadge = document.getElementById('confirm-booking-ref');
-        if (refBadge) {
-          refBadge.textContent = bookingRef;
-        }
+        if (refBadge) refBadge.textContent = bookingRef;
         const waLink = document.getElementById('send-wa-confirm-btn');
-        if (waLink) {
-          waLink.href = waUrl;
-        }
+        if (waLink) waLink.href = waUrl;
+
         confirmDialog.showModal();
         appointmentForm.reset();
+        if (dateInput) {
+          const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+          dateInput.value = todayStr;
+        }
       } else {
-        alert(`Appointment successfully confirmed in database!\nReference: ${bookingRef}\nDate: ${date}\nAllocated Time: ${confirmedTime}`);
+        alert(`Appointment successfully confirmed in clinic database!\nReference: ${bookingRef}\nDate: ${date}\nAllocated Time: ${confirmedTime}`);
         appointmentForm.reset();
       }
-    });
-  }
     });
   }
 
