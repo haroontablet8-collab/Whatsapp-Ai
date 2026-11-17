@@ -323,7 +323,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const name = (formData.get('patient_name') || '').toString().trim();
       const phone = (formData.get('patient_phone') || '').toString().trim();
       const doctor = (formData.get('selected_doctor') || '').toString().trim();
-      const service = (formData.get('selected_service') || '').toString().trim();
+      const service = (formData.get('selected_service') || '').toString().trim() || 'Consultation';
       const date = (formData.get('appointment_date') || '').toString().trim();
       const notes = (formData.get('notes') || '').toString().trim() || 'None';
 

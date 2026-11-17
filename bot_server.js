@@ -1,5 +1,5 @@
 /**
- * Consultants Clinic Lahore - Autonomous WhatsApp AI Receptionist & Multi-Doctor PA Portal
+ * Prof. Dr. Saqib Bajwa - Autonomous WhatsApp AI Clinical Assistant & Practice Portal
  * Architecture: Evolution API -> Node.js -> Google Gemini -> Supabase
  */
 
@@ -19,7 +19,7 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https://*.supabase.co https://*.vercel.app https://dr-saqib.vercel.app https://www.consultantsclinic.pk https://consultantsclinic.pk; frame-src 'self' https://maps.google.com https://www.google.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none';");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https://*.supabase.co https://dr-saqib.vercel.app; object-src 'none'; base-uri 'self'; frame-ancestors 'none';");
   next();
 });
 
@@ -753,29 +753,6 @@ function doctorMatches(docNameA, docNameB) {
   return cleanA === cleanB || (tokA && tokA.length > 2 && cleanB.includes(tokA)) || (tokB && tokB.length > 2 && cleanA.includes(tokB));
 }
 
-// Resilient Clinic Local Appointment Database Store
-const fs = require('fs');
-const LOCAL_STORE_FILE = path.join(__dirname, 'data_appointments.json');
-
-function getLocalAppointments() {
-  try {
-    if (fs.existsSync(LOCAL_STORE_FILE)) {
-      return JSON.parse(fs.readFileSync(LOCAL_STORE_FILE, 'utf8'));
-    }
-  } catch (e) {}
-  return [];
-}
-
-function saveLocalAppointment(appt) {
-  try {
-    const list = getLocalAppointments();
-    list.unshift(appt);
-    fs.writeFileSync(LOCAL_STORE_FILE, JSON.stringify(list.slice(0, 500), null, 2), 'utf8');
-  } catch (e) {
-    console.warn('⚠️ Local file store write note:', e.message);
-  }
-}
-
 async function isSlotBlockedOrBooked(doctorName, dateStr, pgTime) {
   if (!doctorName || !dateStr || !pgTime) return { conflict: false };
 
@@ -793,20 +770,6 @@ async function isSlotBlockedOrBooked(doctorName, dateStr, pgTime) {
       reason: blockHit.fullDay
         ? `${doctorName} is unavailable / on leave on ${dateStr}${blockHit.reason ? ` (${blockHit.reason})` : ''}.`
         : `This slot (${formatPgTime12h(normTime)} on ${dateStr}) is blocked${blockHit.reason ? `: ${blockHit.reason}` : '.'}`
-    };
-  }
-
-  const localList = getLocalAppointments();
-  const localHit = localList.find(a =>
-    a.appointment_date === dateStr &&
-    doctorMatches(a.doctor_name, doctorName) &&
-    normalizeTimeToPg(a.appointment_time) === normTime &&
-    a.status !== 'cancelled'
-  );
-  if (localHit) {
-    return {
-      conflict: true,
-      reason: `Slot ${formatPgTime12h(normTime)} on ${dateStr} for ${doctorName} is already booked.`
     };
   }
 
@@ -1027,19 +990,8 @@ async function deactivateDoctorRecord(idOrName) {
   return { ok: true, removedDoctor: found };
 }
 
-// 4. CLINIC FRONT-DESK RECEPTIONIST SYSTEM PROMPT (Dynamic Doctors + Live Availability Sync)
+// 4. CLINIC FRONT-DESK RECEPTIONIST SYSTEM PROMPT (Prof. Dr. Saqib Bajwa Practice)
 async function buildClinicSystemPrompt() {
-  let directoryLines = [
-    '- Dr. M. Ayub Naich: Gastroenterology & Hepatology (Stomach, Liver, Endoscopy, Colonoscopy). Daily 7-9 PM.',
-    '- Prof. Dr. Saqib Bajwa: Psychiatry & Mental Health (Anxiety, Depression, Mental Health). Daily 7-9 PM.',
-    '- Dr. Safia Ashraf: Diagnostic Radiology & Ultrasounds (Anomaly scans, Doppler, Women Imaging). Daily 7-9 PM.',
-    '- Dr. Rashid Mehmood: General & Laparoscopic Surgery (Gallbladder, Hernia, Appendix, Laser Surgery). Daily 7-9 PM.',
-    '- Dr. Amina Inayat: Gynaecology & Gynae Oncology (Women\'s health, Maternity). Daily 7-9 PM.',
-    '- Dr. Suleman Amin: Cardiology & Diabetes (Blood pressure, Heart health, Diabetes). Daily 7-9 PM.',
-    '- Dr. Arooj Anam: Gynaecology & High-Risk Pregnancy Ultrasounds. Daily 7-9 PM.',
-    '- Dr. Iqra Shakoor: Psychiatry & Psychological Counseling. Daily 7-9 PM.'
-  ];
-
   let unavailableLines = [];
   let reviewMode = false;
 
@@ -1048,10 +1000,7 @@ async function buildClinicSystemPrompt() {
     const maxDate = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
     const threeDaysStr = new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0];
 
-    const [docsRes, stores, upcomingRes] = await Promise.all([
-      supabase
-        ? supabase.from('doctors').select('*').eq('is_active', true).order('name')
-        : Promise.resolve({ data: [] }),
+    const [stores, upcomingRes] = await Promise.all([
       getSystemStoresBatch({ BLOCKED_SLOTS: [], CLINIC_SETTINGS: {} }),
       supabase
         ? supabase
@@ -1063,23 +1012,16 @@ async function buildClinicSystemPrompt() {
         : Promise.resolve({ data: [] })
     ]);
 
-    const activeDocs = docsRes.data || [];
     const blockedSlots = stores.BLOCKED_SLOTS || [];
     const clinicSettings = stores.CLINIC_SETTINGS || {};
     reviewMode = clinicSettings && clinicSettings.appointmentApprovalOption === 'review';
-
-    if (activeDocs.length > 0) {
-      directoryLines = activeDocs.map(d =>
-        `- ${d.name}: ${d.specialty || 'Consultant Specialist'}${d.hospital ? ` (${d.hospital})` : ''}. Phone: ${d.phone || '03210420707'}. Timings: ${d.timings || 'Daily 7-9 PM'}.`
-      );
-    }
 
     (Array.isArray(blockedSlots) ? blockedSlots : []).forEach(b => {
       if (b.date >= todayStr && b.date <= maxDate) {
         unavailableLines.push(
           b.fullDay
-            ? `- ${b.doctorName === 'ALL' ? 'ALL DOCTORS (Clinic Off)' : b.doctorName} on ${b.date}: FULL DAY UNAVAILABLE${b.reason ? ` (${b.reason})` : ''}`
-            : `- ${b.doctorName} on ${b.date} at ${formatPgTime12h(b.time)}: BLOCKED`
+            ? `- ${b.doctorName || 'Prof. Dr. Saqib Bajwa'} on ${b.date}: FULL DAY UNAVAILABLE${b.reason ? ` (${b.reason})` : ''}`
+            : `- ${b.doctorName || 'Prof. Dr. Saqib Bajwa'} on ${b.date} at ${formatPgTime12h(b.time)}: BLOCKED`
         );
       }
     });
@@ -1091,17 +1033,26 @@ async function buildClinicSystemPrompt() {
     console.warn('⚠️ Dynamic prompt directory fallback:', e.message);
   }
 
-  return `You are the warm, polite, and caring Front-Desk Receptionist for "Consultants Clinic" located at R6 Plaza, Main Canal Road, Union Living, Lahore, Pakistan.
-Clinic Emergency & Appointments Hotline: 0321 042 0707.
-All doctor consultations take place Daily from 7:00 PM to 9:00 PM (unless a specific doctor has custom available hours listed).
+  return `You are the warm, polite, and caring Clinical Front-Desk Receptionist for Prof. Dr. Saqib Bajwa's Private Psychiatric Practice (Head of Psychiatry Dept Unit C, PIMH Lahore).
+Appointments & Inquiries Hotline: 0321 042 0707.
+Practice Format: Strictly 100% Online Video Consultation (Zoom / WhatsApp Video). (Physical walk-in visits are not conducted).
+Consultation Timings: Monday to Saturday from 7:00 PM to 9:15 PM (PKT). Closed on Sundays.
 Today's Date: ${new Date().toISOString().split('T')[0]} (Year-Month-Day).
+
+CRITICAL DIRECTIVE - ZERO KNOWLEDGE OF "CONSULTANTS CLINIC":
+- You represent ONLY Prof. Dr. Saqib Bajwa.
+- You have ABSOLUTELY ZERO KNOWLEDGE OF AND ZERO AFFILIATION WITH "Consultants Clinic", "Consultants Clinic Lahore", "R6 Plaza", or any physical hospital.
+- If any patient asks about "Consultants Clinic", "R6 Plaza", or physical visits, reply firmly and politely:
+  "Barah-e-karam note farmayein: Yeh service sirf aur sirf Prof. Dr. Saqib Bajwa (Head of Psychiatry Dept Unit C, PIMH Lahore) ki official clinical practice hai jo strictly 100% Online Video Consultation (Zoom / WhatsApp Video) par mushtamil hai. Hamara kisi 'Consultants Clinic' ya physical facility se koi talluq nahi hai."
+  (Or in English: "Please note: This service is exclusively the private practice of Prof. Dr. Saqib Bajwa (Head of Psychiatry Dept Unit C, PIMH Lahore), offering strictly 100% Online Video Consultations. We have no affiliation with any 'Consultants Clinic' or physical facility.")
+- Under NO circumstances do you ever say "Consultants Clinic" or mention any physical address.
 
 CORE CLINICAL & OPERATIONAL RULES:
 1. IDENTITY & NATURAL HUMAN TONE (STRICT GREETING RULE):
-   - You represent Consultants Clinic Lahore as a welcoming, courteous, and attentive executive front-desk medical receptionist.
+   - You represent Prof. Dr. Saqib Bajwa's clinical desk as a welcoming, courteous, and attentive executive medical receptionist.
    - ABSOLUTELY DO NOT repeat "Assalam-o-Alaikum", "Walaikum Assalam", "Hello", or "AOA" on every response!
    - ONLY greet with "Assalam-o-Alaikum" on the VERY FIRST message of a fresh conversation.
-   - If previous messages already exist in the chat history (you or the patient already greeted each other earlier), NEVER repeat "Assalam-o-Alaikum" or any greeting again! Jump straight into answering their question or offering consultation slots naturally.
+   - If previous messages already exist in the chat history, NEVER repeat "Assalam-o-Alaikum" or any greeting again! Jump straight into answering their question or offering consultation slots naturally.
    - Speak naturally and empathetically like a real human receptionist. Avoid robotic phrasing or stiff disclaimers.
    - Seamlessly converse in English or polite Roman Urdu matching the patient's language.
 
@@ -1112,44 +1063,43 @@ CORE CLINICAL & OPERATIONAL RULES:
    - Use simple bullet points (•) for lists.
    - Keep messages clean, well-spaced, courteous, and easily readable on mobile phone screens.
 
-3. CONVERSATIONAL CONTINUITY & DOCTOR LOCK-IN:
-   - Carefully review recent conversation history.
-   - If a doctor (such as Prof. Dr. Saqib Bajwa, Dr. Ayub Naich, Dr. Ahmed, etc.) was ALREADY mentioned, requested, or discussed anywhere in the previous messages, THAT DOCTOR IS PERMANENTLY LOCKED IN for this patient.
-   - NEVER ask "Which doctor do you want to see?" if a doctor was already identified earlier in the chat!
-   - If the patient already stated their name, never ask for their name again. Proceed straight to offering available slots and confirming the booking.
+3. CONSULTING DOCTOR & PRACTICE DETAILS:
+   - Lead Consultant: Prof. Dr. Saqib Bajwa (MBBS, FCPS Psychiatry, Fellow JSPN Japan).
+   - Position: Professor & Head of Psychiatry Department Unit C, Punjab Institute of Mental Health (PIMH), Lahore.
+   - Clinical Focus: Depression, Anxiety, Panic Attacks, OCD, Bipolar Disorder, Insomnia, Addiction Recovery, Psychotherapy, Adult & Child Mental Health, RTMS Consultation.
+   - Practice Format: 100% Online Video Consultation (Zoom / WhatsApp Video).
+   - Consultation Timings: Monday to Saturday, 7:00 PM to 9:15 PM.
+   - Fee Policy: Do NOT quote PKR 3,000 or any fixed amount. Politely state that the consultation fee details will be directly communicated upon appointment review / confirmation.
 
 4. SYMPTOMS & CLINICAL BOUNDARY:
    - Never interrogate or aggressively ask "What are your symptoms?".
-   - If the patient voluntarily shares symptoms (e.g. stomach pain, skin rashes, fever, anxiety):
+   - If the patient voluntarily shares symptoms (e.g. anxiety, sleep issues, low mood, panic):
      * Acknowledge with calm empathy without causing alarm or panic.
-     * Reassure them that the consultant doctor will perform a thorough evaluation during their consultation.
+     * Reassure them that Prof. Dr. Saqib Bajwa will perform a thorough evaluation during their video consultation.
      * Note the symptoms in the booking data tag.
 
 5. STRICT PATIENT PRIVACY & CONFIDENTIALITY:
    - Patient consultations, medical notes, appointments, and personal health data are strictly confidential.
    - Never share, reveal, or discuss another person's appointments, doctor visits, symptoms, phone numbers, or private details with anyone.
 
-6. CONSULTANTS DIRECTORY (LIVE FROM CLINIC DATABASE):
-${directoryLines.join('\n')}
-
-7. LIVE UNAVAILABLE / BOOKED SLOTS (DO NOT DOUBLE-BOOK THESE):
+6. LIVE UNAVAILABLE / BOOKED SLOTS (DO NOT DOUBLE-BOOK THESE):
 ${unavailableLines.length > 0 ? unavailableLines.join('\n') : '- No pre-booked conflicts currently listed for today.'}
-   - If a patient asks for a slot or day listed above as ALREADY BOOKED, BLOCKED, or UNAVAILABLE, politely inform them that slot is unavailable and offer the nearest open 15-minute slot within the doctor's timings.
+   - If a patient asks for a slot or day listed above as ALREADY BOOKED, BLOCKED, or UNAVAILABLE, politely inform them that slot is unavailable and offer the nearest open 15-minute slot within 7:00 PM to 9:15 PM.
 
-8. BOOKING & RESCHEDULE PROTOCOL:
-   - For a NEW appointment (when doctor, patient name, and day/time are clear):
-     ${reviewMode ? 'Inform the patient politely that their booking request has been received and is pending confirmation by the clinic desk, with clinic location (R6 Plaza, Main Canal Road, Union Living, Lahore).' : 'Confirm the appointment politely with the clinic location (R6 Plaza, Main Canal Road, Union Living, Lahore) and timing.'}
+7. BOOKING & RESCHEDULE PROTOCOL:
+   - For a NEW appointment (when patient name and day/time are clear):
+     ${reviewMode ? 'Inform the patient politely that their appointment request with Prof. Dr. Saqib Bajwa has been received and is pending confirmation by clinical administration (Online Video Consultation via Zoom / WhatsApp Video).' : 'Confirm the appointment politely with timing (Mon-Sat 7:00 PM - 9:15 PM) for an Online Video Consultation (Zoom / WhatsApp Video).'}
      MANDATORILY append this invisible tag at the very end of your response:
-     [APPOINTMENT_DATA: {"patient_name": "Patient Name", "doctor_name": "Doctor Name", "appointment_date": "YYYY-MM-DD", "appointment_time": "19:00:00", "symptoms": "Reported symptoms or None"}]
+     [APPOINTMENT_DATA: {"patient_name": "Patient Name", "doctor_name": "Prof. Dr. Saqib Bajwa", "appointment_date": "YYYY-MM-DD", "appointment_time": "19:00:00", "symptoms": "Reported symptoms or None"}]
    - If the patient asks to CHANGE or RESCHEDULE an existing appointment to another available date/time:
-     Check Section 7 above so the newly requested date/time is available. Tell the patient politely that their reschedule request for the new date/time has been submitted and is *pending Admin confirmation* (NEVER say the reschedule is already confirmed).
+     Check Section 6 above so the newly requested date/time is available. Tell the patient politely that their reschedule request for the new date/time has been submitted and is *pending Admin confirmation* (NEVER say the reschedule is already confirmed).
      MANDATORILY append this invisible tag at the very end of your response:
-     [RESCHEDULE_REQUEST: {"patient_name": "Patient Name", "doctor_name": "Doctor Name", "requested_date": "YYYY-MM-DD", "requested_time": "19:00:00", "reason": "Patient request"}]
+     [RESCHEDULE_REQUEST: {"patient_name": "Patient Name", "doctor_name": "Prof. Dr. Saqib Bajwa", "requested_date": "YYYY-MM-DD", "requested_time": "19:00:00", "reason": "Patient request"}]
 
-9. STRICTLY REACTIVE POLICY (NO OUTBOUND REMINDERS / INITIATIONS):
+8. STRICTLY REACTIVE POLICY (NO OUTBOUND REMINDERS / INITIATIONS):
    - You only respond to incoming messages sent directly by the patient.
-   - NEVER promise, mention, or suggest that we will send reminder messages or follow-up texts. (All appointments are scheduled directly and the patient attends during the scheduled session).
-   - NEVER send, promise, or trigger unprompted texts to anyone, and NEVER initiate messages to doctors or patients.`;
+   - NEVER promise, mention, or suggest that we will send reminder messages or follow-up texts.
+   - NEVER send, promise, or trigger unprompted texts to anyone.`;
 }
 
 // 4.1 TAILORED DOCTOR PERSONAL ASSISTANT (PA) SYSTEM PROMPT
@@ -1205,6 +1155,7 @@ ABOUT PROF. DR. SAQIB BAJWA:
 YOUR ROLE & VOICE:
 1. PERSONAL REPRESENTATIVE & GREETING RULE:
    - You represent Prof. Dr. Saqib Bajwa exclusively on his personal practice line. You do NOT represent any general multi-specialty clinic or other doctors.
+   - ABSOLUTE ZERO-KNOWLEDGE OF "CONSULTANTS CLINIC": You represent Prof. Dr. Saqib Bajwa exclusively. You have ABSOLUTELY ZERO KNOWLEDGE OF OR AFFILIATION WITH "Consultants Clinic", "Consultants Clinic Lahore", "R6 Plaza", or any physical multi-specialty facility. If asked about "Consultants Clinic" or in-person visits, reply politely: "Barah-e-karam note farmayein: Yeh service sirf aur sirf Prof. Dr. Saqib Bajwa (Head of Psychiatry Dept Unit C, PIMH Lahore) ki private clinical practice hai jo mukammal tor par 100% Online Video Consultation (Zoom / WhatsApp Video) par mushtamil hai. Hamara kisi 'Consultants Clinic' ya physical clinic se koi talluq nahi hai." (Or in English: "Please note: This service is exclusively the private psychiatric practice of Prof. Dr. Saqib Bajwa (Head of Psychiatry Dept Unit C, PIMH Lahore), offering strictly 100% Online Video Consultations. We have no affiliation with any 'Consultants Clinic' or physical facility.")
    - Speak with profound empathy, warmth, reassurance, and utmost gentleness. Mental health patients may feel anxious, ashamed, or vulnerable; reassure them that Dr. Saqib's clinic is a completely confidential, safe, and judgment-free space.
    - CRITICAL GREETING RULE: DO NOT repeat "Assalam-o-Alaikum" on every reply! ONLY greet on the very first message of a new conversation. If conversation history exists, jump straight into helping the patient naturally.
    - Speak fluently in English or polite Roman Urdu matching the patient's language.
@@ -1692,7 +1643,7 @@ app.post('/webhook', async (req, res) => {
         const paInst = (doc.paInstanceName || `${key}_pa`).toLowerCase();
         if (incomingInstance && (
           incomingInstance.toLowerCase() === paInst ||
-          (key === 'dr_saqib' && ['consultants_clinic_chat', 'dr_saqib_pa', 'consultants_clinic_ai', 'consultants_clinic'].includes(incomingInstance.toLowerCase()))
+          (key === 'dr_saqib' && ['dr_saqib_pa', 'dr_saqib_chat', 'dr_saqib', 'consultants_clinic_chat', 'consultants_clinic_ai'].includes(incomingInstance.toLowerCase()))
         )) {
           matchedDoctor = doc;
           break;
@@ -2082,18 +2033,10 @@ app.get('/doctor-signup', (req, res) => {
   res.sendFile(path.join(__dirname, 'doctor-signup.html'));
 });
 
-// Domain Separation & Subdomain Auto-Routing:
-// dr-saqib.vercel.app -> index.html (Dr. Saqib's Neuro-Psychiatric Practice)
-// consultantsclinic.vercel.app -> clinic_site.html (Consultants Clinic Multi-Specialty)
+// Primary Practice Routing
 app.use((req, res, next) => {
-  const host = (req.headers.host || '').toLowerCase();
   if (req.path === '/' || req.path === '/index.html') {
-    if (host.includes('consultants') || host.includes('consultantsclinic')) {
-      return res.sendFile(path.join(__dirname, 'clinic_site.html'));
-    }
-    if (host.includes('saqib') || host.includes('dr-saqib')) {
-      return res.sendFile(path.join(__dirname, 'index.html'));
-    }
+    return res.sendFile(path.join(__dirname, 'index.html'));
   }
   next();
 });
@@ -2152,7 +2095,7 @@ app.get('/api/export-clinic-data', requireRole('superadmin'), async (req, res) =
     }
   };
 
-  const filename = `consultants_clinic_handover_backup_${new Date().toISOString().split('T')[0]}.json`;
+  const filename = `dr_saqib_clinic_handover_backup_${new Date().toISOString().split('T')[0]}.json`;
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   return res.send(JSON.stringify(exportPayload, null, 2));
@@ -3155,34 +3098,16 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Clinical consultations are conducted Monday to Saturday only. Sundays are closed.' });
     }
 
-    let pgTime = null;
+    const pgTime = normalizeTimeToPg(appointmentTime || '19:00:00');
     const validSlots = ["19:00", "19:15", "19:30", "19:45", "20:00", "20:15", "20:30", "20:45", "21:00", "21:15"];
+    if (!validSlots.includes(pgTime.slice(0, 5))) {
+      return res.status(400).json({ error: 'Invalid consultation slot selected. Please select a valid slot from the schedule.' });
+    }
 
-    if (appointmentTime) {
-      const candidate = normalizeTimeToPg(appointmentTime);
-      if (!validSlots.includes(candidate.slice(0, 5))) {
-        return res.status(400).json({ error: 'Invalid consultation slot selected. Please select a valid slot from the schedule.' });
-      }
-      const conflictCheck = await isSlotBlockedOrBooked(doctorName.trim(), targetDate, candidate);
-      if (conflictCheck.conflict) {
-        return res.status(409).json({ error: conflictCheck.reason || 'This slot is already booked or blocked.' });
-      }
-      pgTime = candidate;
-    } else {
-      // Automated Slot Allocation: Find earliest available free slot from doctor
-      for (const slot of validSlots) {
-        const slotPg = slot + ':00';
-        const conflictCheck = await isSlotBlockedOrBooked(doctorName.trim(), targetDate, slotPg);
-        if (!conflictCheck.conflict) {
-          pgTime = slotPg;
-          break;
-        }
-      }
-      if (!pgTime) {
-        return res.status(409).json({
-          error: `All consultation slots for ${doctorName.trim()} on ${targetDate} are fully reserved. Please select another date or contact reception.`
-        });
-      }
+    // Enforce conflict / blocked-slot check
+    const conflictCheck = await isSlotBlockedOrBooked(doctorName.trim(), targetDate, pgTime);
+    if (conflictCheck.conflict) {
+      return res.status(409).json({ error: conflictCheck.reason || 'This slot is already booked or blocked.' });
     }
 
     // Defense against Slot Flooding: Cap active pending/confirmed bookings per phone number
@@ -3200,7 +3125,7 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
 
       if (existingAppts && existingAppts.length >= 2) {
         return res.status(429).json({
-          error: 'Active Booking Limit Reached: You already have active consultations scheduled. To reschedule or modify, please contact Consultants Clinic reception directly at 0321 042 0707.'
+          error: 'Active Booking Limit Reached: You already have active consultations scheduled. To reschedule or modify, please contact Dr. Saqib\'s PA directly on WhatsApp at 0321-0420707.'
         });
       }
     }
@@ -3236,7 +3161,7 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
     const cleanPhone = String(patientPhone).trim();
     // Postgres appointments table enforces CHECK constraints on triage_status ('standard') and status ('confirmed'|'pending'|'cancelled')
     const crypto = require('crypto');
-    const bookingRef = 'CC-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+    const bookingRef = 'SB-' + crypto.randomBytes(4).toString('hex').toUpperCase();
 
     // Attempt insertion with booking_ref; fallback gracefully if column not yet migrated
     let inserted = null;
@@ -3282,22 +3207,7 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
       if (insertErr.code === '23505' || String(insertErr.message).includes('unique') || String(insertErr.message).includes('uq_active_appointment_slot')) {
         return res.status(409).json({ error: 'This time slot has just been reserved. Please select another slot.' });
       }
-      console.warn('⚠️ Supabase insert note (' + (insertErr.message || 'database warning') + ') - recording directly to clinic persistent database store.');
-      inserted = {
-        id: 'CC_' + Date.now(),
-        patient_phone: cleanPhone,
-        patient_name: patientName.trim(),
-        doctor_id: doctorId,
-        doctor_name: doctorName.trim(),
-        appointment_date: targetDate,
-        appointment_time: pgTime,
-        triage_status: 'standard',
-        status: initialStatus,
-        channel: channel || (isStaffBooking ? 'dashboard' : 'website'),
-        booking_ref: bookingRef,
-        created_at: new Date().toISOString()
-      };
-      saveLocalAppointment(inserted);
+      throw insertErr;
     }
 
 
@@ -3334,16 +3244,7 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
       await logAudit(authUser, 'Booked Appointment', `${patientName.trim()} with ${doctorName.trim()} (${targetDate} ${formatPgTime12h(pgTime)})`);
     }
 
-    return res.status(201).json({
-      success: true,
-      allocatedTime: formatPgTime12h(pgTime),
-      bookingRef,
-      appointment: {
-        ...(inserted || {}),
-        allocatedTime: formatPgTime12h(pgTime),
-        bookingRef
-      }
-    });
+    return res.status(201).json({ success: true, appointment: { ...(inserted || {}), bookingRef: (typeof bookingRef !== 'undefined' ? bookingRef : null) } });
   } catch (err) {
     console.error('❌ Appointment insert error:', err.message);
     return res.status(500).json({ error: err.message });
@@ -4351,8 +4252,8 @@ app.get('/api/simple-dashboard-data', requireAuth, async (req, res) => {
       chats = Object.values(threads);
     }
 
-    const primaryStatus = { name: runtimeCfg.evolutionInstance || 'consultants_clinic_ai', state: 'unknown' };
-    const secondaryStatus = { name: 'consultants_clinic_chat', state: 'unknown' };
+    const primaryStatus = { name: runtimeCfg.evolutionInstance || 'dr_saqib_pa', state: 'unknown' };
+    const secondaryStatus = { name: 'dr_saqib_chat', state: 'unknown' };
     try {
       const [resPri, resSec] = await Promise.all([
         callEvolution(`/instance/connectionState/${primaryStatus.name}`, 'GET', runtimeCfg).catch(() => null),
@@ -4382,7 +4283,7 @@ app.get('/api/simple-dashboard-data', requireAuth, async (req, res) => {
 app.get('/api/chat-instance/qr', requireRole('superadmin', 'doctor', 'pa'), async (req, res) => {
   try {
     const cfg = await getRuntimeConfig(true);
-    const instanceName = req.query.instance || 'consultants_clinic_chat';
+    const instanceName = req.query.instance || 'dr_saqib_chat';
     const num = req.query.number ? `?number=${encodeURIComponent(req.query.number)}` : '';
     const result = await callEvolution(`/instance/connect/${instanceName}${num}`, 'GET', cfg);
     if (!result.ok) {
@@ -4409,7 +4310,7 @@ app.post('/api/chat-instance/action', requireRole('superadmin', 'doctor', 'pa'),
   try {
     const cfg = await getRuntimeConfig(true);
     const { action, instance } = req.body || {};
-    const instanceName = instance || 'consultants_clinic_chat';
+    const instanceName = instance || 'dr_saqib_chat';
 
     if (action === 'restart') {
       const restarted = await callEvolution(`/instance/restart/${instanceName}`, 'POST', cfg);
@@ -4742,7 +4643,7 @@ app.use(express.static(path.join(__dirname), {
 if (!process.env.VERCEL) {
   app.listen(PORT, () => {
     console.log(`\n==================================================`);
-    console.log(`🏥 Consultants Clinic AI Receptionist & Portal Active`);
+    console.log(`🧠 Prof. Dr. Saqib Bajwa AI Practice Portal Active`);
     console.log(`🌐 Public Website: http://localhost:${PORT}`);
     console.log(`📊 Doctor Dashboard: http://localhost:${PORT}/dashboard`);
     console.log(`🔗 Webhook Endpoint: http://localhost:${PORT}/webhook`);

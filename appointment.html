@@ -131,7 +131,7 @@
             </div>
           </div>
 
-          <!-- Step 2: Doctor & Department -->
+          <!-- Step 2: Consultant & Date Selection -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div>
               <label class="block text-xs font-bold text-primary uppercase tracking-wider mb-2">Select Consultant *</label>
@@ -149,21 +149,6 @@
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-primary uppercase tracking-wider mb-2">Clinical Service *</label>
-              <select name="selected_service" required class="w-full px-4 py-3.5 rounded-xl bg-background border border-secondary text-sm focus:outline-none focus:ring-2 focus:ring-accent font-medium">
-                <option value="General & Laparoscopic Surgery">General &amp; Laparoscopic Surgery</option>
-                <option value="Gastroenterology & Liver">Gastroenterology &amp; Hepatology (Endoscopy / ERCP)</option>
-                <option value="Ultrasound & Radiology">Diagnostic Radiology &amp; Ultrasounds (Daily 7-9 PM)</option>
-                <option value="Obstetrics & Gynaecology">Obstetrics &amp; Gynae Oncology</option>
-                <option value="Psychiatry & Behavioral Health">Psychiatry &amp; Mental Health</option>
-                <option value="Cardiology & Diabetes">Cardiology &amp; Diabetology</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Step 3: Date & Symptoms -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
-            <div>
               <label class="block text-xs font-bold text-primary uppercase tracking-wider mb-2">Consultation Date *</label>
               <input type="date" name="appointment_date" id="appointment_date_input" required class="w-full px-4 py-3.5 rounded-xl bg-background border border-secondary text-sm focus:outline-none focus:ring-2 focus:ring-accent font-medium" />
               <p class="text-[11px] text-primary/65 mt-1.5 flex items-center gap-1">
@@ -171,11 +156,12 @@
                 The earliest available slot is auto-allocated directly in clinic schedule.
               </p>
             </div>
+          </div>
 
-            <div>
-              <label class="block text-xs font-bold text-primary uppercase tracking-wider mb-2">Reason / Symptoms (Optional)</label>
-              <textarea name="notes" rows="2" placeholder="Briefly describe your symptoms or medical concern..." class="w-full px-4 py-2.5 rounded-xl bg-background border border-secondary text-sm focus:outline-none focus:ring-2 focus:ring-accent"></textarea>
-            </div>
+          <!-- Step 3: Medical Notes / Symptoms -->
+          <div>
+            <label class="block text-xs font-bold text-primary uppercase tracking-wider mb-2">Reason for Consultation / Symptoms (Optional)</label>
+            <textarea name="notes" rows="3" placeholder="Briefly describe your symptoms or medical concern..." class="w-full px-4 py-3 rounded-xl bg-background border border-secondary text-sm focus:outline-none focus:ring-2 focus:ring-accent"></textarea>
           </div>
 
           <!-- Submit Button -->
