@@ -11,6 +11,25 @@
      --color-border: #E2E8F0 (Subtle Clinical Slate)
    ========================================================================== */
 
+*, ::before, ::after {
+  box-sizing: border-box;
+}
+
+img, svg, video, canvas, audio, iframe, embed, object {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+}
+
+img {
+  height: auto;
+}
+
+svg {
+  flex-shrink: 0;
+}
+
+/* Base styles */
 :root {
   --color-primary: #0a2f25;
   --color-primary-dark: #061e17;

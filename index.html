@@ -26,39 +26,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" />
   
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            primary: {
-              DEFAULT: '#0A2F25',
-              dark: '#061E17',
-              light: '#134E3F',
-            },
-            accent: {
-              DEFAULT: '#E07A5F',
-              crimson: '#C5221F',
-              dark: '#C86248',
-              light: '#F49782',
-            },
-            secondary: {
-              DEFAULT: '#D8E2DC',
-              dark: '#B8C9C0',
-              light: '#EEF3F0',
-            },
-            background: '#FDFBF7',
-          },
-          fontFamily: {
-            sans: ['DM Sans', 'sans-serif'],
-            serif: ['Playfair Display', 'serif'],
-          }
-        }
-      }
-    }
-  </script>
+  <!-- Precompiled Stylesheets (Fast, CSP-compliant, No FOUC) -->
+  <link rel="stylesheet" href="assets/css/site.min.css" />
   <link rel="stylesheet" href="css/style.css" />
   <script src="js/main.js" defer></script>
 </head>

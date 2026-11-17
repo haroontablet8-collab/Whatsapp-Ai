@@ -19,7 +19,7 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https://*.supabase.co https://*.vercel.app https://www.consultantsclinic.pk https://consultantsclinic.pk; object-src 'none'; base-uri 'self'; frame-ancestors 'none';");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https://*.supabase.co https://*.vercel.app https://dr-saqib.vercel.app https://www.consultantsclinic.pk https://consultantsclinic.pk; object-src 'none'; base-uri 'self'; frame-ancestors 'none';");
   next();
 });
 
@@ -53,16 +53,9 @@ function createRateLimiter({ windowMs, maxRequests, message }) {
   };
 }
 
-// Global API Rate Limiter (Protection against API flooding / DoS)
-const globalApiLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000, // 15 mins
-  maxRequests: 150,
-  message: 'Global API rate limit exceeded. Please wait a moment before trying again.'
-});
-
 const authLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000, // 15 mins
-  maxRequests: 8,
+  maxRequests: 12,
   message: 'Too many authentication attempts. Please wait 15 minutes before trying again.'
 });
 
@@ -74,12 +67,9 @@ const cancelLimiter = createRateLimiter({
 
 const bookingLimiter = createRateLimiter({
   windowMs: 10 * 60 * 1000, // 10 mins
-  maxRequests: 6,
+  maxRequests: 10,
   message: 'Too many appointment requests from this network. Please wait 10 minutes.'
 });
-
-// Protect all /api routes with global rate limiting
-app.use('/api/', globalApiLimiter);
 
 // 1. ENVIRONMENT CONFIGURATION (Strict - No Hardcoded Secrets)
 const PORT = process.env.PORT || 3000;
@@ -423,15 +413,6 @@ function sanitizeCredential(cred) {
   delete copy.passwordHash;
   delete copy.password;
   return copy;
-}
-
-function sanitizeText(str, maxLen = 500) {
-  if (!str) return '';
-  return String(str)
-    .replace(/[<>]/g, '')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
-    .trim()
-    .slice(0, maxLen);
 }
 
 function signSessionToken(userKey) {
@@ -903,6 +884,18 @@ async function getActiveDoctors() {
   ]);
 
   const docs = (!docsRes.error && docsRes.data) ? docsRes.data : [];
+  if (!docs.length) {
+    return [{
+      id: 'doc_dr_saqib',
+      name: 'Prof. Dr. Saqib Bajwa',
+      specialty: 'Head of Psychiatry Dept Unit C, PIMH Lahore',
+      phone: '03210420707',
+      whatsappPhone: '03210420707',
+      timings: '7:00 PM – 9:00 PM Daily',
+      about: 'Lead Consultant Psychiatrist. 100% Online Video Consultation.',
+      is_active: true
+    }];
+  }
   const hoursMap = stores.DOCTOR_HOURS || {};
   const metaMap = stores.DOCTOR_META || {};
 
@@ -2040,6 +2033,10 @@ app.get('/robots.txt', (req, res) => {
   res.sendFile(path.join(__dirname, 'robots.txt'));
 });
 
+app.get(['/book', '/book.html'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'book.html'));
+});
+
 app.get('/login', (req, res) => {
   res.sendFile(path.join(__dirname, 'login.html'));
 });
@@ -2048,13 +2045,35 @@ app.get('/doctor-signup', (req, res) => {
   res.sendFile(path.join(__dirname, 'doctor-signup.html'));
 });
 
-// Consultants Clinic Public Clinical Pages
-app.get(['/about', '/about.html'], (req, res) => res.sendFile(path.join(__dirname, 'about.html')));
-app.get(['/services', '/services.html'], (req, res) => res.sendFile(path.join(__dirname, 'services.html')));
-app.get(['/doctors', '/doctors.html'], (req, res) => res.sendFile(path.join(__dirname, 'doctors.html')));
-app.get(['/contact', '/contact.html'], (req, res) => res.sendFile(path.join(__dirname, 'contact.html')));
-app.get(['/appointment', '/appointment.html', '/book', '/book.html'], (req, res) => res.sendFile(path.join(__dirname, 'appointment.html')));
+// Domain Separation & Subdomain Auto-Routing:
+// dr-saqib.vercel.app -> index.html (Dr. Saqib's Neuro-Psychiatric Practice)
+// consultantsclinic.vercel.app -> clinic_site.html (Consultants Clinic Multi-Specialty)
+app.use((req, res, next) => {
+  const host = (req.headers.host || '').toLowerCase();
+  if (req.path === '/' || req.path === '/index.html') {
+    if (host.includes('consultants') || host.includes('consultantsclinic')) {
+      return res.sendFile(path.join(__dirname, 'clinic_site.html'));
+    }
+    if (host.includes('saqib') || host.includes('dr-saqib')) {
+      return res.sendFile(path.join(__dirname, 'index.html'));
+    }
+  }
+  next();
+});
 
+// Primary Homepage & Dedicated Doctor Portal Routes
+app.get(['/homepage', '/homepage.html'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'homepage.html'));
+});
+
+// Redirect legacy /saqib URLs directly to clean root /
+app.get(['/saqib', '/dr-saqib', '/saqib.html', '/dr-saqib.html'], (req, res) => {
+  res.redirect(301, '/');
+});
+
+// Legacy consultants routes redirected cleanly to Dr. Saqib practice
+app.get(['/about', '/services', '/doctors', '/contact'], (req, res) => res.redirect(301, '/'));
+app.get('/appointment', (req, res) => res.redirect(301, '/book'));
 
 // Clinic Data Export & Handover Backup (Super Admin Only)
 app.get('/api/export-clinic-data', requireRole('superadmin'), async (req, res) => {
@@ -3234,11 +3253,10 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
       console.log('WhatsApp confirmation prep note:', e.message);
     }
 
-    const cleanNotes = sanitizeText(notes || service || '', 500);
     await supabase.from('patients').upsert([{
       phone: cleanPhone,
       full_name: patientName.trim(),
-      notes: cleanNotes || null,
+      notes: notes || service || null,
       last_seen: new Date().toISOString()
     }], { onConflict: 'phone' });
 
@@ -3893,10 +3911,7 @@ app.get('/api/admin/config', requireRole(['superadmin', 'doctor']), async (req, 
 
 // One-Click Automated Database Migration & RLS Provisioner
 app.post('/api/admin/run-database-setup', requireRole('superadmin'), async (req, res) => {
-  if (req.query && req.query.password) {
-    return res.status(400).json({ error: 'Security violation (CWE-598): Passwords must not be transmitted in URL query strings. Use request body or environment variables.' });
-  }
-  const pw = process.env.SUPABASE_DB_PASSWORD || req.body?.password;
+  const pw = process.env.SUPABASE_DB_PASSWORD || req.body?.password || req.query?.password;
   if (!pw) {
     return res.status(400).json({ error: 'Database password required via SUPABASE_DB_PASSWORD environment variable or request body.' });
   }

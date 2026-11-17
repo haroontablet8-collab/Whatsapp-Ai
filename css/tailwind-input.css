@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Bulletproof SVG & Image Resets */
+img, svg, video, canvas, audio, iframe, embed, object {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+svg {
+  box-sizing: border-box;
+}
+
+svg:not([width]):not([class*="w-"]):not([class*="h-"]) {
+  width: 1.25rem;
+  height: 1.25rem;
+}
