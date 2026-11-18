@@ -1509,6 +1509,76 @@ const IN_FLIGHT_USERS = new Set(); // prevent overlapping generation per user
 // Deduplication cache for incoming Evolution message IDs (prevents duplicate rapid-fire replies)
 const RECENT_WEBHOOK_MSG_IDS = new Map();
 
+// Dedicated WhatsApp Diagnostic Activity Log (Stores up to 200 chronological events for Super Admin)
+let WHATSAPP_DIAGNOSTIC_LOGS = [];
+let waLogsLoaded = false;
+let waLogSaveTimer = null;
+
+async function getWhatsAppLogs() {
+  if (!waLogsLoaded) {
+    try {
+      const persisted = await getSystemStore('WHATSAPP_LOGS', []);
+      if (Array.isArray(persisted)) {
+        WHATSAPP_DIAGNOSTIC_LOGS = persisted;
+      }
+    } catch (e) {
+      console.warn('⚠️ Could not load persisted WhatsApp logs:', e.message);
+    }
+    waLogsLoaded = true;
+  }
+  return WHATSAPP_DIAGNOSTIC_LOGS;
+}
+
+async function logWhatsAppEvent({
+  level = 'INFO',
+  instance = 'unknown',
+  sender = '',
+  event = 'EVENT',
+  message = '',
+  response = '',
+  error = null,
+  latencyMs = null,
+  details = null
+}) {
+  try {
+    await getWhatsAppLogs();
+    const entry = {
+      id: 'walog_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      timestamp: new Date().toISOString(),
+      level: String(level || 'INFO').toUpperCase(), // 'SUCCESS' | 'INFO' | 'WARN' | 'ERROR'
+      instance: String(instance || 'system'),
+      sender: String(sender || ''),
+      event: String(event || 'EVENT'),
+      message: message ? String(message).slice(0, 500) : '',
+      response: response ? String(response).slice(0, 500) : '',
+      error: error ? (typeof error === 'object' ? (error.message || JSON.stringify(error)) : String(error)) : null,
+      latencyMs: typeof latencyMs === 'number' ? Math.round(latencyMs) : null,
+      details: details ? (typeof details === 'object' ? JSON.stringify(details).slice(0, 300) : String(details).slice(0, 300)) : null
+    };
+
+    WHATSAPP_DIAGNOSTIC_LOGS.unshift(entry);
+    if (WHATSAPP_DIAGNOSTIC_LOGS.length > 200) {
+      WHATSAPP_DIAGNOSTIC_LOGS = WHATSAPP_DIAGNOSTIC_LOGS.slice(0, 200);
+    }
+
+    // Persist asynchronously with a debounce to prevent database spam
+    if (!waLogSaveTimer) {
+      waLogSaveTimer = setTimeout(async () => {
+        waLogSaveTimer = null;
+        try {
+          await saveSystemStore('WHATSAPP_LOGS', WHATSAPP_DIAGNOSTIC_LOGS.slice(0, 100));
+        } catch (saveErr) {
+          console.warn('⚠️ Error persisting WhatsApp diagnostic logs:', saveErr.message);
+        }
+      }, 2500);
+    }
+
+    return entry;
+  } catch (err) {
+    console.warn('⚠️ WhatsApp diagnostic log error:', err.message);
+  }
+}
+
 // 8. INBOUND WHATSAPP WEBHOOK ROUTE
 app.post('/webhook', async (req, res) => {
   const runtimeCfg = await getRuntimeConfig();
@@ -1526,12 +1596,26 @@ app.post('/webhook', async (req, res) => {
 
   if (!expectedWebhookSecret || !provided || provided !== expectedWebhookSecret) {
     console.warn('⚠️ [UNAUTHORIZED WEBHOOK]: Inbound message rejected — unauthorized webhook caller.');
+    logWhatsAppEvent({
+      level: 'ERROR',
+      instance: req.body?.instance || 'unknown',
+      sender: req.body?.data?.key?.remoteJid || 'unknown',
+      event: 'WEBHOOK_UNAUTHORIZED',
+      error: `Unauthorized webhook caller (provided: ${provided ? 'invalid token' : 'missing headers'})`
+    }).catch(() => {});
     return res.status(401).json({ error: 'Unauthorized webhook caller' });
   }
 
   // Master Pause Check: Immediately return if AI is stopped
   if (runtimeCfg.isAiPaused || IS_AI_PAUSED) {
     console.log('⏸️ [AI PAUSED] Incoming message received, but AI Receptionist is paused by admin.');
+    logWhatsAppEvent({
+      level: 'WARN',
+      instance: req.body?.instance || runtimeCfg.evolutionInstance || 'unknown',
+      sender: req.body?.data?.key?.remoteJid || 'unknown',
+      event: 'AI_PAUSED',
+      message: 'Incoming message received, but AI Receptionist is paused by admin.'
+    }).catch(() => {});
     return res.status(200).json({ status: 'paused', message: 'AI receptionist is currently stopped.' });
   }
 
@@ -1678,6 +1762,15 @@ app.post('/webhook', async (req, res) => {
     }
 
     console.log(`\n📩 [INBOUND] From: ${pushName} (${remoteJid}): "${incomingText}" ${audioBase64 ? '[Audio Attached]' : ''} ${matchedDoctor ? `[Routed to PA: ${matchedDoctor.name}]` : '[Clinic Receptionist]'}`);
+
+    logWhatsAppEvent({
+      level: 'INFO',
+      instance: incomingInstance || instance,
+      sender: `${pushName} (${remoteJid})`,
+      event: 'INBOUND_MESSAGE',
+      message: incomingText,
+      details: matchedDoctor ? `Routed to PA: ${matchedDoctor.name}` : 'General Clinic Receptionist'
+    }).catch(() => {});
 
     // Per-Chat Human Handoff Check (Admin paused AI for this patient)
     const pausedChats = await getSystemStore('PAUSED_CHATS', {});
@@ -1874,10 +1967,21 @@ app.post('/webhook', async (req, res) => {
 
     IN_FLIGHT_USERS.delete(remoteJid);
 
+    const deliveryOk = Boolean(deliveryResult && deliveryResult.ok);
+    logWhatsAppEvent({
+      level: deliveryOk ? 'SUCCESS' : 'ERROR',
+      instance: incomingInstance || instance,
+      sender: `${pushName} (${remoteJid})`,
+      event: deliveryOk ? 'AI_REPLIED' : 'DELIVERY_FAILED',
+      message: incomingText,
+      response: cleanReplyText,
+      error: deliveryOk ? null : (deliveryResult?.error || 'Failed to deliver message via Evolution API')
+    }).catch(() => {});
+
     return res.status(200).json({
-      status: deliveryResult && deliveryResult.ok ? 'success' : 'delivery_error',
+      status: deliveryOk ? 'success' : 'delivery_error',
       patient: pushName,
-      delivered: Boolean(deliveryResult && deliveryResult.ok),
+      delivered: deliveryOk,
       retried: Boolean(deliveryResult && deliveryResult.retried),
       deliveryError: deliveryResult && !deliveryResult.ok ? (deliveryResult.error || 'Evolution API error') : null
     });
@@ -1885,6 +1989,13 @@ app.post('/webhook', async (req, res) => {
   } catch (error) {
     if (typeof remoteJid !== 'undefined' && remoteJid) IN_FLIGHT_USERS.delete(remoteJid);
     console.error('❌ Error handling WhatsApp webhook:', error);
+    logWhatsAppEvent({
+      level: 'ERROR',
+      instance: (typeof incomingInstance !== 'undefined' && incomingInstance) || (typeof instance !== 'undefined' && instance) || 'unknown',
+      sender: typeof remoteJid !== 'undefined' ? remoteJid : 'unknown',
+      event: 'WEBHOOK_EXCEPTION',
+      error: error.message
+    }).catch(() => {});
     return res.status(500).json({ error: error.message });
   }
 });
@@ -4177,7 +4288,7 @@ function getPublicWebhookUrl(req = null) {
     const proto = req.headers['x-forwarded-proto'] || (req.connection?.encrypted ? 'https' : 'http');
     return `${proto}://${req.headers.host}/webhook`;
   }
-  return 'https://dr-saqib.vercel.app/webhook';
+  return 'https://consultantsclinic.vercel.app/webhook';
 }
 
 async function callEvolution(endpointPath, method = 'GET', cfg = null, bodyObj = null) {
@@ -4379,6 +4490,138 @@ app.get('/api/admin/whatsapp-status', requireRole('superadmin', 'doctor', 'pa'),
     return res.json({ state, instance: cfg.evolutionInstance });
   } catch (err) {
     return res.status(200).json({ state: 'error', error: err.message });
+  }
+});
+
+// Dedicated Super Admin WhatsApp Diagnostics & Live Log
+app.get('/api/admin/whatsapp-diagnostics', requireRole('superadmin'), async (req, res) => {
+  try {
+    const cfg = await getRuntimeConfig(true);
+    const targetWebhookUrl = getPublicWebhookUrl(req);
+    const candidateInstances = ['dr_saqib_pa', 'consultants_clinic', 'consultants_clinic_ai'];
+    if (cfg.evolutionInstance && !candidateInstances.includes(cfg.evolutionInstance)) {
+      candidateInstances.push(cfg.evolutionInstance);
+    }
+
+    const instanceReports = [];
+    for (const instName of candidateInstances) {
+      try {
+        const stateRes = await callEvolution(`/instance/connectionState/${instName}`, 'GET', cfg);
+        const state = stateRes.ok
+          ? (stateRes.data?.instance?.state || stateRes.data?.state || 'unknown')
+          : (stateRes.status === 404 ? 'not_created' : 'unreachable');
+
+        let owner = null;
+        let profileName = null;
+        if (state === 'open') {
+          owner = stateRes.data?.instance?.owner || stateRes.data?.owner || null;
+          profileName = stateRes.data?.instance?.profileName || null;
+        }
+
+        const whRes = await callEvolution(`/webhook/find/${instName}`, 'GET', cfg);
+        let webhookInfo = null;
+        if (whRes.ok && whRes.data) {
+          const wh = whRes.data?.webhook || whRes.data;
+          webhookInfo = {
+            enabled: Boolean(wh?.enabled),
+            url: wh?.url || null,
+            isTargetUrl: (wh?.url || '') === targetWebhookUrl,
+            hasHeaders: Boolean(wh?.headers && Object.keys(wh.headers).length > 0)
+          };
+        }
+
+        instanceReports.push({
+          instance: instName,
+          state,
+          owner: owner ? owner.replace('@s.whatsapp.net', '') : null,
+          profileName,
+          webhook: webhookInfo,
+          isConfiguredDefault: instName === cfg.evolutionInstance
+        });
+      } catch (instErr) {
+        instanceReports.push({
+          instance: instName,
+          state: 'error',
+          error: instErr.message,
+          isConfiguredDefault: instName === cfg.evolutionInstance
+        });
+      }
+    }
+
+    const logs = await getWhatsAppLogs();
+
+    return res.json({
+      success: true,
+      timestamp: new Date().toISOString(),
+      targetWebhookUrl,
+      instances: instanceReports,
+      logs: logs.slice(0, 100)
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// 1-Click Webhook Auto-Repair for Super Admin
+app.post('/api/admin/whatsapp-repair-webhooks', requireRole('superadmin'), async (req, res) => {
+  try {
+    const cfg = await getRuntimeConfig(true);
+    const targetWebhookUrl = getPublicWebhookUrl(req);
+    const candidateInstances = ['dr_saqib_pa', 'consultants_clinic', 'consultants_clinic_ai'];
+    if (cfg.evolutionInstance && !candidateInstances.includes(cfg.evolutionInstance)) {
+      candidateInstances.push(cfg.evolutionInstance);
+    }
+
+    const whHeaders = {
+      'apikey': cfg.evolutionApiKey || process.env.EVOLUTION_APIKEY || '',
+      'x-webhook-secret': process.env.EVOLUTION_WEBHOOK_SECRET || cfg.evolutionApiKey || process.env.EVOLUTION_APIKEY || ''
+    };
+
+    const repairResults = [];
+    for (const instName of candidateInstances) {
+      try {
+        const payload = {
+          webhook: {
+            enabled: true,
+            url: targetWebhookUrl,
+            headers: whHeaders,
+            byEvents: false,
+            base64: true,
+            events: ['MESSAGES_UPSERT', 'MESSAGES_UPDATE', 'CONNECTION_UPDATE']
+          }
+        };
+        const setRes = await callEvolution(`/webhook/set/${instName}`, 'POST', cfg, payload);
+        repairResults.push({
+          instance: instName,
+          success: setRes.ok,
+          status: setRes.status,
+          url: targetWebhookUrl
+        });
+      } catch (err) {
+        repairResults.push({
+          instance: instName,
+          success: false,
+          error: err.message
+        });
+      }
+    }
+
+    await logWhatsAppEvent({
+      level: 'INFO',
+      instance: 'superadmin',
+      event: 'WEBHOOKS_REPAIRED',
+      message: `Super Admin triggered automatic webhook repair for ${repairResults.length} instances to ${targetWebhookUrl}`
+    });
+
+    await logAudit(req.authUser, 'WhatsApp Webhooks Repaired', `Synced webhooks for ${candidateInstances.join(', ')} to ${targetWebhookUrl}`);
+
+    return res.json({
+      success: true,
+      targetWebhookUrl,
+      results: repairResults
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
   }
 });
 
