@@ -6312,14 +6312,17 @@
 
       const newId = 'INV-' + (1000 + (STATE.invoices?.length || 0) + 1);
       const nowIso = new Date().toISOString();
+      const docName = STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa';
+      const bookingCode = generateDoctorBookingCode(docName, nowIso);
 
       const newInv = {
         id: newId,
+        bookingCode,
         date: nowIso.split('T')[0],
         createdAt: nowIso,
         patientName,
         patientPhone,
-        doctorName: STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa',
+        doctorName: docName,
         service,
         grossAmount: totalFee,
         discountPercent: 0,
@@ -6360,6 +6363,39 @@
     /* ========================================================= */
     let CURRENT_RECEIPT_INVOICE = null;
 
+    // Doctor Booking Code Generator: (doctor.name)-(monthly-count)-(date) e.g. saqib-3-18-11-2026
+    function generateDoctorBookingCode(doctorName, appointmentDate, countOverride = null) {
+      const docSlug = (doctorName || STATE.currentDoctor || 'saqib')
+        .toLowerCase()
+        .replace(/^(prof\.|dr\.|doctor)\s+/i, '')
+        .trim()
+        .split(/[\s_]+/)[0] || 'saqib';
+
+      let d = new Date();
+      if (appointmentDate) {
+        const parsed = new Date(appointmentDate);
+        if (!isNaN(parsed.getTime())) d = parsed;
+      }
+
+      const day = String(d.getDate()).padStart(2, '0');
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const year = d.getFullYear();
+      const dateStr = `${day}-${month}-${year}`;
+
+      let count = countOverride;
+      if (!count) {
+        const currentMonthPrefix = `${year}-${month}`;
+        const monthlyList = (STATE.appointments || []).filter(a => {
+          const aDoc = (a.doctor_name || a.doctorName || '').toLowerCase();
+          const aDate = a.appointment_date || a.appointmentDate || a.date || '';
+          return aDoc.includes(docSlug) && aDate.startsWith(currentMonthPrefix);
+        });
+        count = Math.max(1, monthlyList.length + 1);
+      }
+
+      return `${docSlug}-${count}-${dateStr}`;
+    }
+
     function openReceiptModal(invId) {
       const inv = (STATE.invoices || []).find(i => String(i.id) === String(invId)) || STATE.invoices?.[0];
       if (!inv) {
@@ -6376,6 +6412,8 @@
       let due = safeNum(inv.balanceDue != null ? inv.balanceDue : (inv.dueAmount != null ? inv.dueAmount : Math.max(0, net - paid)), 0);
       if (due < 0) due = 0;
 
+      const bookingRef = inv.bookingCode || generateDoctorBookingCode(inv.doctorName, inv.createdAt || inv.date, (safeNum(inv.id?.replace(/\D/g, ''), 1) % 100 || 1));
+
       document.getElementById('recNumber').textContent = inv.id.replace('INV-', 'REC-');
       document.getElementById('recTimestamp').textContent = formatDateTimeDMY(inv.createdAt || inv.date);
       document.getElementById('recPatientName').textContent = inv.patientName || 'Registered Patient';
@@ -6384,7 +6422,7 @@
       document.getElementById('recGrossAmount').textContent = `Rs. ${net.toLocaleString()}`;
       if (document.getElementById('recNetAmount')) document.getElementById('recNetAmount').textContent = `Rs. ${net.toLocaleString()}`;
       if (document.getElementById('recNetPayableTotal')) document.getElementById('recNetPayableTotal').textContent = `Rs. ${net.toLocaleString()}`;
-      if (document.getElementById('recSessionRef')) document.getElementById('recSessionRef').textContent = `#SB-${String(inv.id || 'INV').replace(/[^0-9]/g, '') || 'ONLINE'}`;
+      if (document.getElementById('recSessionRef')) document.getElementById('recSessionRef').textContent = `#${bookingRef}`;
       if (document.getElementById('recDoctorName')) document.getElementById('recDoctorName').textContent = inv.doctorName || 'Prof. Dr. Saqib Bajwa';
       document.getElementById('recTotalPayable').textContent = `Rs. ${net.toLocaleString()}`;
       document.getElementById('recAmountPaid').textContent = `Rs. ${paid.toLocaleString()}`;
@@ -6404,7 +6442,7 @@
         }
       }
 
-      document.getElementById('recSecurityCode').textContent = `#SB-${inv.id}-VERIFIED`;
+      document.getElementById('recSecurityCode').textContent = `#${bookingRef.toUpperCase()}-VERIFIED`;
 
       modal.classList.remove('hidden');
     }
@@ -6420,6 +6458,7 @@
       const paid = Number(inv.paidAmount || 0);
       const due = Number(inv.balanceDue ?? Math.max(0, net - paid));
       const dmy = formatDateTimeDMY(inv.createdAt || inv.date);
+      const bookingRef = inv.bookingCode || generateDoctorBookingCode(inv.doctorName, inv.createdAt || inv.date, (safeNum(inv.id?.replace(/\D/g, ''), 1) % 100 || 1));
 
       const slipText = [
         '🏥 *CONSULTANTS CLINIC - OFFICIAL MEDICAL RECEIPT*',
@@ -6427,6 +6466,7 @@
         'Main Canal Road, Union Living, Lahore',
         '---------------------------------------',
         `*Receipt No:* ${inv.id.replace('INV-', 'REC-')}`,
+        `*Booking Code:* ${bookingRef}`,
         `*Date & Time:* ${dmy}`,
         `*Patient Name:* ${inv.patientName || 'Registered Patient'}`,
         `*Attending Consultant:* ${inv.doctorName || 'Consultant Specialist'}`,

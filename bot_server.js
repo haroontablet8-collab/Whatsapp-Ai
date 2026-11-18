@@ -750,6 +750,43 @@ function doctorMatches(docNameA, docNameB) {
   return cleanA === cleanB || (tokA && tokA.length > 2 && cleanB.includes(tokA)) || (tokB && tokB.length > 2 && cleanA.includes(tokB));
 }
 
+// Generate human-friendly booking code: (doctor.name)-(monthly-count)-(date) e.g. saqib-3-18-11-2026
+async function generateDoctorBookingCode(doctorName, appointmentDate = null, appointmentTime = null) {
+  const docSlug = (doctorName || 'saqib')
+    .toLowerCase()
+    .replace(/^(prof\.|dr\.|doctor)\s+/i, '')
+    .trim()
+    .split(/[\s_]+/)[0] || 'saqib';
+
+  const d = appointmentDate ? new Date(appointmentDate) : new Date();
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  const dateStr = `${day}-${month}-${year}`;
+
+  let monthlyCount = 1;
+  const monthPrefix = `${year}-${month}`;
+
+  if (supabase) {
+    try {
+      const { count } = await supabase
+        .from('appointments')
+        .select('*', { count: 'exact', head: true })
+        .ilike('doctor_name', `%${docSlug}%`)
+        .gte('appointment_date', `${monthPrefix}-01`)
+        .lte('appointment_date', `${monthPrefix}-31`);
+
+      if (typeof count === 'number') {
+        monthlyCount = count + 1;
+      }
+    } catch (e) {
+      console.warn('⚠️ Error calculating monthly booking count:', e.message);
+    }
+  }
+
+  return `${docSlug}-${monthlyCount}-${dateStr}`;
+}
+
 async function isSlotBlockedOrBooked(doctorName, dateStr, pgTime) {
   if (!doctorName || !dateStr || !pgTime) return { conflict: false };
 
@@ -1868,12 +1905,17 @@ app.post('/webhook', async (req, res) => {
         if (apptError) {
           console.error('❌ Supabase Appointment Insert Error:', apptError);
         } else {
-          if (bookedRow && bookedRow[0] && bookedRow[0].id && symptoms && symptoms !== 'None' && symptoms !== 'None reported') {
+          const bookingCode = await generateDoctorBookingCode(doctorName, appointmentDate, appointmentTime);
+          if (bookedRow && bookedRow[0] && bookedRow[0].id) {
             const metaMap = await getSystemStore('APPOINTMENT_META', {});
-            metaMap[String(bookedRow[0].id)] = { service: 'WhatsApp Consultation', notes: symptoms };
+            metaMap[String(bookedRow[0].id)] = {
+              service: 'WhatsApp Consultation',
+              notes: symptoms && symptoms !== 'None' && symptoms !== 'None reported' ? symptoms : '',
+              bookingCode
+            };
             await saveSystemStore('APPOINTMENT_META', metaMap);
           }
-          console.log(`✅ [APPOINTMENT BOOKED (${targetStatus.toUpperCase()})] ID: ${bookedRow?.[0]?.id || 'OK'} - ${patientName} with ${doctorName} on ${appointmentDate} at ${appointmentTime}`);
+          console.log(`✅ [APPOINTMENT BOOKED (${targetStatus.toUpperCase()})] Booking Code: ${bookingCode} (ID: ${bookedRow?.[0]?.id || 'OK'}) - ${patientName} with ${doctorName} on ${appointmentDate} at ${appointmentTime}`);
         }
 
         // Upsert patient record with noted symptoms
