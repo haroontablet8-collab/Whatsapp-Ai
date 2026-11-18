@@ -19,7 +19,7 @@
       "continue": true
     },
     {
-      "src": "^/(?:.*\\.(?:sql|md|env.*|log|lock|bak)|(?:bot_server|apply_comprehensive|inspect_sql|audit_|dashboard|simple-dashboard|portal|clinic_site|about).*\\.(?:js|html))$",
+      "src": "^/(?:.*\\.(?:sql|md|env.*|log|lock|bak)|(?:bot_server|apply_comprehensive|inspect_sql|audit_|dashboard|simple-dashboard|portal|clinic_site).*\\.(?:js|html))$",
       "status": 404
     },
     {
@@ -27,12 +27,32 @@
       "dest": "/robots.txt"
     },
     {
+      "src": "^/(?:about(?:\\.html)?)$",
+      "status": 301,
+      "headers": { "Location": "/#about" }
+    },
+    {
+      "src": "^/(?:services(?:\\.html)?)$",
+      "status": 301,
+      "headers": { "Location": "/#services" }
+    },
+    {
+      "src": "^/(?:doctors(?:\\.html)?)$",
+      "status": 301,
+      "headers": { "Location": "/#doctors" }
+    },
+    {
+      "src": "^/(?:contact(?:\\.html)?)$",
+      "status": 301,
+      "headers": { "Location": "/#contact" }
+    },
+    {
       "src": "^/(?:index(?:\\.html)?)?$",
       "dest": "/index.html"
     },
     {
       "src": "^/(?:book(?:\\.html)?)$",
-      "dest": "/book.html"
+      "dest": "/appointment.html"
     },
     {
       "src": "^/(?:dashboard|simple-dashboard|portal)(?:\\.html)?$",
