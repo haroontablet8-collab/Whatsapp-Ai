@@ -1,60 +1,125 @@
 const { test, expect } = require('@playwright/test');
 
-test.describe('Consultants Clinic Automated Tests', () => {
-  test('1. Homepage loads with key clinic elements and doctors', async ({ page }) => {
+test.describe('Consultants Clinic E2E Regression Suite', () => {
+
+  test('1. Homepage loads without JS console errors and contains all 7 doctors', async ({ page }) => {
+    const consoleErrors = [];
+    page.on('console', msg => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
     await page.goto('/');
     await expect(page).toHaveTitle(/Consultants Clinic/i);
-    
-    // Check brand heading
-    const brand = page.locator('text=Consultants Clinic').first();
-    await expect(brand).toBeVisible();
 
-    // Check doctors grid
-    const doctorsSection = page.locator('#doctors');
-    await expect(doctorsSection).toBeVisible();
+    // Verify all doctors are visible on page
+    const doctors = [
+      'Dr. M. Ayub Naich',
+      'Prof. Dr. Saqib Bajwa',
+      'Dr. Safia Ashraf',
+      'Dr. Rashid Mehmood',
+      'Dr. Amina Inayat',
+      'Dr. Suleman Amin',
+      'Dr. Iqra Shakoor'
+    ];
 
-    // Check Dr. Iqra Shakoor card
-    const drIqra = page.locator('text=Dr. Iqra Shakoor').first();
-    await expect(drIqra).toBeVisible();
+    for (const doc of doctors) {
+      await expect(page.locator(`text=${doc}`).first()).toBeVisible();
+    }
 
-    // Check Prof. Dr. Saqib Bajwa card
-    const drSaqib = page.locator('text=Prof. Dr. Saqib Bajwa').first();
-    await expect(drSaqib).toBeVisible();
+    // Verify no unhandled console errors
+    expect(consoleErrors).toHaveLength(0);
   });
 
-  test('2. Navigation links navigate to in-page sections', async ({ page }) => {
+  test('2. Navigation links and anchor targets exist and function smoothly', async ({ page }) => {
     await page.goto('/');
     
-    // Check section IDs exist on single page
-    await expect(page.locator('#doctors')).toBeAttached();
-    await expect(page.locator('#services')).toBeAttached();
+    // Check main section anchors
     await expect(page.locator('#about')).toBeAttached();
+    await expect(page.locator('#services')).toBeAttached();
+    await expect(page.locator('#doctors')).toBeAttached();
     await expect(page.locator('#contact')).toBeAttached();
+
+    // Verify mobile menu toggle
+    const toggle = page.locator('[data-menu-toggle]').first();
+    if (await toggle.isVisible()) {
+      await toggle.click();
+      const mobileMenu = page.locator('#mobile-menu');
+      await expect(mobileMenu).toBeVisible();
+      await toggle.click();
+      await expect(mobileMenu).not.toBeVisible();
+    }
   });
 
-  test('3. Dedicated Booking page loads with consultants dropdown', async ({ page }) => {
-    await page.goto('/appointment.html');
-    await expect(page).toHaveTitle(/Appointment|Booking|Consultation/i);
-
-    // Verify doctor selection dropdown is populated
-    const select = page.locator('select').first();
-    await expect(select).toBeVisible();
-    
-    // Verify booking action button
-    const bookBtn = page.locator('button[type="submit"], input[type="submit"]').first();
-    await expect(bookBtn).toBeVisible();
-  });
-
-  test('4. Doctor Modal popup opens and displays poster/credentials', async ({ page }) => {
+  test('3. Doctor Modal opens with full poster, phone, and closes properly', async ({ page }) => {
     await page.goto('/');
-    const modalBtn = page.locator('button[data-doctor-name]').first();
-    await modalBtn.click();
+    
+    // Click on Dr. Iqra Shakoor modal button
+    const iqraBtn = page.locator('button[data-doctor-name="Dr. Iqra Shakoor"]');
+    await iqraBtn.click();
 
     const dialog = page.locator('#doctor-modal');
     await expect(dialog).toBeVisible();
 
-    const closeBtn = page.locator('#close-doctor-modal');
-    await closeBtn.click();
+    // Verify modal elements
+    await expect(page.locator('#modal-doctor-name')).toHaveText('Dr. Iqra Shakoor');
+    await expect(page.locator('#modal-doctor-poster')).toHaveAttribute('src', /dr_iqra_shakoor_poster\.jpg/);
+    await expect(page.locator('#modal-call-btn')).toHaveAttribute('href', /tel:03084708946/);
+
+    // Close modal
+    await page.locator('#close-doctor-modal').click();
     await expect(dialog).not.toBeVisible();
   });
+
+  test('4. Appointment Booking Flow displays Thermal Receipt Slip with Option C Code', async ({ page }) => {
+    const consoleErrors = [];
+    page.on('console', msg => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto('/appointment.html');
+    await expect(page).toHaveTitle(/Appointment|Booking/i);
+
+    // Fill appointment form
+    await page.locator('input[name="patient_name"]').fill('Automated Test Patient');
+    await page.locator('input[name="patient_phone"]').fill('03210420707');
+    await page.locator('select[name="selected_doctor"]').selectOption('Dr. Iqra Shakoor (Psychiatrist)');
+
+    // Submit form
+    await page.locator('#appointment-submit-btn').click();
+
+    // The thermal receipt modal should open
+    const modal = page.locator('#appointment-success-modal');
+    await expect(modal).toBeVisible({ timeout: 10000 });
+
+    // Verify Thermal Receipt Slip Elements
+    const slip = page.locator('#appointmentReceiptSlip');
+    await expect(slip).toBeVisible();
+
+    // Verify Booking Ref format
+    const ref = await page.locator('#confirm-booking-ref').textContent();
+    expect(ref).toBeTruthy();
+    expect(ref).toMatch(/^#[A-Z]+-\d{3}-[A-Z0-9]+$/); // Option C format: #IQRA-001-18NOV
+
+    // Verify Patient Name & Doctor Name in slip
+    await expect(page.locator('#confirm-patient-name')).toHaveText('Automated Test Patient');
+    await expect(page.locator('#confirm-doctor-name')).toContainText('Dr. Iqra Shakoor');
+
+    // Verify Action buttons in receipt dialog
+    await expect(page.locator('#send-wa-confirm-btn')).toBeVisible();
+    await expect(page.locator('button[onclick="window.print()"]')).toBeVisible();
+
+    // Close receipt
+    await page.locator('dialog#appointment-success-modal button:has-text("Close")').click();
+    await expect(modal).not.toBeVisible();
+
+    expect(consoleErrors).toHaveLength(0);
+  });
+
+  test('5. Static pages redirects properly to single-page anchors in vercel.json', async ({ page }) => {
+    // Check that /about redirects to /#about
+    const response = await page.goto('/about');
+    expect(response.status()).toBe(200);
+    expect(page.url()).toContain('#about');
+  });
+
 });

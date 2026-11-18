@@ -86,8 +86,7 @@ document.addEventListener('DOMContentLoaded', () => {
         else if (docName.includes('Iqra')) docName = 'Dr. Iqra Shakoor';
         else if (!docName.startsWith('Dr.') && !docName.startsWith('Prof.')) docName = 'Dr. ' + docName;
 
-        const apptText = encodeURIComponent(`I need next appointment slot of ${docName}`);
-        modalAppointmentBtn.href = `https://wa.me/923210420707?text=${apptText}`;
+        modalAppointmentBtn.href = `appointment.html?doctor=${encodeURIComponent(docName)}`;
       }
 
       if (modalCallBtn) {
@@ -215,7 +214,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (scrollIntoView) {
         setTimeout(() => {
-          const target = (dept !== 'all' && matchedCard) ? matchedCard : document.getElementById('services-container');
+          const target = (dept !== 'all' && matchedCard) ? matchedCard : (document.getElementById('services-container') || document.getElementById('services'));
           if (target) {
             target.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }

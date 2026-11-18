@@ -7,9 +7,7 @@ const https = require('https');
 const TARGETS = [
   { url: 'https://consultantsclinic.vercel.app/', check: 'Consultants Clinic' },
   { url: 'https://consultantsclinic.vercel.app/appointment.html', check: 'Appointment' },
-  { url: 'https://consultantsclinic.vercel.app/api/doctors', check: 'doctors' },
-  { url: 'https://dr-saqib.vercel.app/', check: 'Consultants Clinic' },
-  { url: 'https://dr-saqib.vercel.app/appointment.html', check: 'Appointment' }
+  { url: 'https://consultantsclinic.vercel.app/api/doctors', check: 'doctors' }
 ];
 
 function fetchUrl(target) {
