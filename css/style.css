@@ -189,3 +189,41 @@ dialog::backdrop {
     box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.08);
   }
 }
+
+/* ==========================================================================
+   Lenis Smooth Scrolling (Luxury Momentum Physics)
+   ========================================================================== */
+html.lenis, html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   Modern UI Polish (Glow, Card Sheen, High-Def Shadows)
+   ========================================================================== */
+.medical-card {
+  position: relative;
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease;
+}
+
+.medical-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 20px 40px -15px rgba(10, 47, 37, 0.15), 0 0 0 1px rgba(224, 122, 95, 0.25);
+}
+
+.glass-nav {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  background: rgba(255, 255, 255, 0.88);
+}

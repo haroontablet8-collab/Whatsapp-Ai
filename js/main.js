@@ -714,4 +714,77 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
+  // 7. Initialize Lenis Smooth Scrolling (darkroomengineering/lenis)
+  initLenisSmoothScroll();
+
+  // 8. Initialize Lucide Modern Icons (lucide-icons/lucide)
+  initLucideIcons();
 });
+
+/**
+ * Lenis Smooth Inertial Momentum Scrolling
+ * https://github.com/darkroomengineering/lenis
+ */
+function initLenisSmoothScroll() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  function startLenis() {
+    if (typeof Lenis === 'undefined') return;
+    try {
+      const lenis = new Lenis({
+        duration: 1.1,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        orientation: 'vertical',
+        gestureOrientation: 'vertical',
+        smoothWheel: true,
+        wheelMultiplier: 1.05,
+        smoothTouch: false,
+        touchMultiplier: 2
+      });
+
+      function raf(time) {
+        lenis.raf(time);
+        requestAnimationFrame(raf);
+      }
+      requestAnimationFrame(raf);
+      window.__lenis = lenis;
+    } catch (e) {
+      console.warn('Lenis scroll error:', e);
+    }
+  }
+
+  if (typeof Lenis !== 'undefined') {
+    startLenis();
+  } else {
+    const script = document.createElement('script');
+    script.src = 'https://unpkg.com/lenis@1.1.18/dist/lenis.min.js';
+    script.async = true;
+    script.onload = startLenis;
+    document.head.appendChild(script);
+  }
+}
+
+/**
+ * Lucide Pixel-Perfect Modern Icons
+ * https://github.com/lucide-icons/lucide
+ */
+function initLucideIcons() {
+  function renderIcons() {
+    if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+      try {
+        lucide.createIcons();
+      } catch (e) {}
+    }
+  }
+
+  if (typeof lucide !== 'undefined') {
+    renderIcons();
+  } else {
+    const script = document.createElement('script');
+    script.src = 'https://unpkg.com/lucide@latest';
+    script.async = true;
+    script.onload = renderIcons;
+    document.head.appendChild(script);
+  }
+}
