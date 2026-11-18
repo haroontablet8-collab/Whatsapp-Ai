@@ -108,7 +108,11 @@ async function runDailyHealthCheck() {
         try {
           const pingRes = await fetch(hook.url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'apikey': key,
+              'x-webhook-secret': process.env.EVOLUTION_WEBHOOK_SECRET || key
+            },
             body: JSON.stringify({ type: 'diagnostics_health_ping' })
           });
           pingStatus = pingRes.status;
@@ -129,7 +133,8 @@ async function runDailyHealthCheck() {
 
   // 5. Check Supabase Database
   try {
-    const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY);
+    const supabaseKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
+    const supabase = createClient(process.env.SUPABASE_URL, supabaseKey);
     const { data: docs, error: docErr } = await supabase.from('doctors').select('id, name');
     const { count: apptCount, error: apptErr } = await supabase.from('appointments').select('*', { count: 'exact', head: true });
     const { count: patCount } = await supabase.from('patients').select('*', { count: 'exact', head: true });

@@ -4185,9 +4185,9 @@
       tbody.innerHTML = logs.map(l => `
         <tr class="hover:bg-slate-50">
           <td class="py-2.5 px-3 text-slate-500 whitespace-nowrap">${l.timestamp ? new Date(l.timestamp).toLocaleString() : '-'}</td>
-          <td class="py-2.5 px-3 font-semibold text-slate-800">${l.actor || 'System'} <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 uppercase">${l.role || ''}</span></td>
-          <td class="py-2.5 px-3 font-bold text-blue-700">${l.action || ''}</td>
-          <td class="py-2.5 px-3 text-slate-600">${l.details || ''}</td>
+          <td class="py-2.5 px-3 font-semibold text-slate-800">${escapeHtml(l.actor || 'System')} <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 uppercase">${escapeHtml(l.role || '')}</span></td>
+          <td class="py-2.5 px-3 font-bold text-blue-700">${escapeHtml(l.action || '')}</td>
+          <td class="py-2.5 px-3 text-slate-600">${escapeHtml(l.details || '')}</td>
         </tr>
       `).join('');
     }

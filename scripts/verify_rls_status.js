@@ -10,14 +10,14 @@ async function verifyAll() {
     {
       name: 'Primary Clinic Database',
       url: process.env.SUPABASE_URL,
-      key: process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY,
-      keyType: process.env.SUPABASE_SERVICE_ROLE_KEY ? 'SERVICE_ROLE (RLS Bypass)' : 'ANON_KEY (Public / Publishable)'
+      key: process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY,
+      keyType: (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY) ? 'SERVICE_ROLE / SECRET (Privileged)' : 'PUBLISHABLE / ANON_KEY'
     },
     {
       name: 'Dr. Saqib Dedicated Practice Database',
       url: process.env.DR_SAQIB_SUPABASE_URL,
-      key: process.env.DR_SAQIB_SUPABASE_SERVICE_ROLE_KEY || process.env.DR_SAQIB_SERVICE_ROLE_KEY || process.env.DR_SAQIB_SUPABASE_ANON_KEY,
-      keyType: (process.env.DR_SAQIB_SUPABASE_SERVICE_ROLE_KEY || process.env.DR_SAQIB_SERVICE_ROLE_KEY) ? 'SERVICE_ROLE (RLS Bypass)' : 'ANON_KEY (Public / Publishable)'
+      key: process.env.DR_SAQIB_SUPABASE_SECRET_KEY || process.env.DR_SAQIB_SECRET_KEY || process.env.DR_SAQIB_SUPABASE_SERVICE_ROLE_KEY || process.env.DR_SAQIB_SERVICE_ROLE_KEY || process.env.DR_SAQIB_SUPABASE_PUBLISHABLE_KEY || process.env.DR_SAQIB_SUPABASE_ANON_KEY,
+      keyType: (process.env.DR_SAQIB_SUPABASE_SECRET_KEY || process.env.DR_SAQIB_SECRET_KEY || process.env.DR_SAQIB_SUPABASE_SERVICE_ROLE_KEY || process.env.DR_SAQIB_SERVICE_ROLE_KEY) ? 'SERVICE_ROLE / SECRET (Privileged)' : 'PUBLISHABLE / ANON_KEY'
     }
   ];
 

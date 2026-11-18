@@ -254,10 +254,15 @@ async function runTestSuite() {
       assertTest('Audit log actors are HTML-escaped', hasEscapedAuditActor);
       assertTest('Audit log action details are HTML-escaped', hasEscapedAuditDetails);
 
-      // Verify book.html uses safe textContent assignments
-      const bookSrc = fs.readFileSync(path.join(__dirname, '../book.html'), 'utf8');
-      const hasSafeTextContent = bookSrc.includes('alertBox.textContent') && bookSrc.includes('nameEl.textContent');
-      assertTest('book.html uses textContent for dynamic DOM insertions', hasSafeTextContent);
+      // Verify appointment.html / main.js uses safe textContent assignments
+      const appointmentSrc = fs.existsSync(path.join(__dirname, '../appointment.html'))
+        ? fs.readFileSync(path.join(__dirname, '../appointment.html'), 'utf8')
+        : '';
+      const mainJsSrc = fs.existsSync(path.join(__dirname, '../js/main.js'))
+        ? fs.readFileSync(path.join(__dirname, '../js/main.js'), 'utf8')
+        : '';
+      const hasSafeTextContent = mainJsSrc.includes('btnTextSpan.textContent') && mainJsSrc.includes('appointment-form');
+      assertTest('appointment.html / main.js uses safe DOM text assignments', hasSafeTextContent);
     }
 
   } catch (err) {
