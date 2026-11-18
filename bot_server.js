@@ -3127,8 +3127,10 @@ function parseDoctorTimingsToHours(timingsStr) {
 
   const openSet = new Set();
   const lower = txt.toLowerCase();
-  if (/\bdaily\b|\ball days\b|\b7 days\b|\bevery\s*day\b/i.test(lower)) {
+  if (/\b7 days\b|\bincluding sunday\b/i.test(lower)) {
     dayKeys.forEach(d => openSet.add(d));
+  } else if (/\bdaily\b|\bevery\s*day\b|\ball days\b/i.test(lower)) {
+    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].forEach(d => openSet.add(d));
   } else {
     const rangeMatch = lower.match(/\b(mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday|sun|sunday)\s*(?:-|to|–|—)\s*(mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday|sun|sunday)\b/i);
     if (rangeMatch) {
@@ -3150,6 +3152,11 @@ function parseDoctorTimingsToHours(timingsStr) {
     if (openSet.size === 0) {
       ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].forEach(d => openSet.add(d));
     }
+  }
+
+  // Clinic policy: Sundays are closed unless explicitly marked open
+  if (!/\bincluding sunday\b|\bsunday open\b/i.test(lower)) {
+    openSet.delete('Sun');
   }
 
   const ranges = [];
