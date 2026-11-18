@@ -354,17 +354,20 @@ document.addEventListener('DOMContentLoaded', () => {
           isFullyBookedDay = true;
           dateInput.classList.remove('border-secondary', 'border-emerald-500', 'bg-emerald-50/30');
           dateInput.classList.add('border-rose-500', 'bg-rose-50/50');
+          const reasonMsg = data.isClosed
+            ? `${data.doctor || 'Consultant'} does not conduct consultations on ${data.dayName || 'this day'}s. Please select another date.`
+            : 'All slots for this consultant on this date are fully booked. Please select another date.';
           if (dateStatusBox) {
             dateStatusBox.innerHTML = `
               <p class="text-rose-600 font-bold flex items-center gap-1.5">
                 <svg class="w-4 h-4 shrink-0 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span>All slots for this consultant on this date are fully booked. Please select another date.</span>
+                <span>${reasonMsg}</span>
               </p>`;
           }
           if (submitBtn) {
             submitBtn.disabled = true;
             submitBtn.classList.add('opacity-50', 'pointer-events-none');
-            if (btnTextSpan) btnTextSpan.textContent = 'Day Fully Booked – Choose Another Date';
+            if (btnTextSpan) btnTextSpan.textContent = data.isClosed ? 'Consultant Closed on This Day' : 'Day Fully Booked – Choose Another Date';
           }
         } else {
           isFullyBookedDay = false;

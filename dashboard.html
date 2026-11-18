@@ -646,45 +646,9 @@
           </div>
 
           <!-- Cards Grid -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <!-- Card 1: WhatsApp Gateway Connection & QR -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-lg"></div>
-                  <div>
-                    <h4 class="text-sm font-bold text-slate-900">Doctor WhatsApp Gateway</h4>
-                    <p class="text-[11px] text-slate-500" id="paInstanceNameLabel">Instance: dr_saqib_pa</p>
-                  </div>
-                </div>
-                <span id="paConnectionBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600">Checking...</span>
-              </div>
-
-              <!-- QR Code Box -->
-              <div id="paQrContainer" class="p-4 bg-slate-50 rounded-xl border border-dashed border-slate-300 flex flex-col items-center justify-center min-h-[190px] text-center space-y-2">
-                <p class="text-xs text-slate-500">Scan QR code using WhatsApp on Doctor's phone (Linked Devices).</p>
-                <button type="button" onclick="fetchDoctorPAQr()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-2">
-                   Generate / Show QR Code
-                </button>
-                <div id="paQrImageWrapper" class="hidden mt-2 flex flex-col items-center">
-                  <img id="paQrImage" class="w-48 h-48 border border-slate-200 rounded-lg shadow-sm" alt="WhatsApp QR Code" />
-                  <p class="text-[11px] text-slate-500 mt-2 font-medium">Point phone camera at this QR code in WhatsApp</p>
-                </div>
-              </div>
-
-              <!-- Action Buttons -->
-              <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
-                <button onclick="handlePAAction('restart')" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold transition">
-                  Restart Socket
-                </button>
-                <button onclick="handlePAAction('logout')" class="px-3 py-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-700 font-semibold transition">
-                  Disconnect / Log Out
-                </button>
-              </div>
-            </div>
-
+          <div class="grid grid-cols-1 gap-5">
             <!-- Card 2: PA AI Receptionist Power & Clinical Rules -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
               <div class="flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
                   <div class="w-9 h-9 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-lg"></div>
@@ -1853,13 +1817,18 @@
     }
 
     function populateDoctorDropdowns() {
+      if (STATE.role === 'doctor') {
+        STATE.currentDoctor = STATE.userName;
+      } else if (STATE.role === 'pa') {
+        STATE.currentDoctor = STATE.doctorName || STATE.userName;
+      }
       const uniqueDocs = [];
       const seen = new Set();
       (STATE.doctors || []).forEach(d => {
         const n = (d.name || '').trim();
         if (n && !seen.has(n)) { seen.add(n); uniqueDocs.push(d); }
       });
-      const docs = uniqueDocs.length ? uniqueDocs : [{ name: 'Prof. Dr. Saqib Bajwa' }];
+      const docs = uniqueDocs.length ? uniqueDocs : [{ name: STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa' }];
       const schedSel = document.getElementById('scheduleDoctorFilter');
       if (schedSel) {
         const prev = STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa';
@@ -1870,12 +1839,16 @@
           STATE.currentDoctor = docs[0].name;
           schedSel.value = docs[0].name;
         }
-        schedSel.style.display = STATE.role === 'doctor' ? 'none' : 'inline-block';
+        schedSel.style.display = (STATE.role === 'superadmin') ? 'inline-block' : 'none';
+        schedSel.classList.toggle('hidden', STATE.role !== 'superadmin');
       }
 
       const invSel = document.getElementById('invDoctorName');
       if (invSel) {
         invSel.innerHTML = docs.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+        if (STATE.currentDoctor && docs.some(d => d.name === STATE.currentDoctor)) {
+          invSel.value = STATE.currentDoctor;
+        }
       }
     }
 
@@ -2790,7 +2763,7 @@
         const dayAppointments = (appointments || []).filter(a =>
           a && a.date === STATE.selectedDate &&
           a.status !== 'cancelled' &&
-          (slotDoctorMatch(a.doctorName, STATE.currentDoctor) || STATE.role === 'superadmin')
+          slotDoctorMatch(a.doctorName, STATE.currentDoctor)
         );
 
         const standardTimes = new Set((result.slots || []).map(s => normalize12h(s.time)));

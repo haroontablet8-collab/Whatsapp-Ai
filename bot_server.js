@@ -468,11 +468,11 @@ const DOCTOR_ACCOUNTS = {
     username: 'dr.saqib',
     rawPassword: process.env.DR_SAQIB_PASSWORD || 'Saqib#321',
     passwordHash: hashPassword(process.env.DR_SAQIB_PASSWORD || 'Saqib#321'),
-    role: 'superadmin',
+    role: 'doctor',
     name: 'Prof. Dr. Saqib Bajwa',
     phone: '03215058505',
     specialty: 'Psychiatry & Mental Health',
-    customRoleId: 'role_consultant_admin',
+    customRoleId: 'role_consultant',
     matchToken: 'Bajwa',
     paInstanceName: 'dr_saqib_pa',
     status: 'approved'
@@ -481,13 +481,13 @@ const DOCTOR_ACCOUNTS = {
     username: 'pa.saqib',
     rawPassword: process.env.PA_SAQIB_PASSWORD || 'SaqibPA#321',
     passwordHash: hashPassword(process.env.PA_SAQIB_PASSWORD || 'SaqibPA#321'),
-    role: 'superadmin',
+    role: 'pa',
     assignedDoctorKey: 'dr_saqib',
     doctorName: 'Prof. Dr. Saqib Bajwa',
     name: 'PA - Prof. Dr. Saqib Bajwa',
     phone: '03215058505',
     specialty: 'Psychiatry & Mental Health',
-    customRoleId: 'role_co_owner_admin',
+    customRoleId: 'role_assistant',
     matchToken: 'Bajwa',
     paInstanceName: 'dr_saqib_pa',
     status: 'approved'
@@ -2294,7 +2294,7 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
     const metaMap = stores.DOCTOR_META || {};
     const unifiedCreds = effectiveRole === 'superadmin' ? await getUnifiedUserCredentials() : null;
 
-    const doctors = activeDocRows.map(d => {
+    let doctors = activeDocRows.map(d => {
       const key = (d.name || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
       const meta = metaMap[key] || {};
       const cred = unifiedCreds ? (unifiedCreds[key] || Object.values(unifiedCreds).find(c => c.name && doctorMatches(c.name, d.name)) || {}) : {};
@@ -2311,7 +2311,36 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
       };
     });
 
-    let adminsList = stores.ADMINS || [];
+    // ISOLATE DOCTOR VIEW: When logged in as a doctor or PA, ONLY expose that specific doctor
+    if (effectiveRole === 'doctor') {
+      const filtered = doctors.filter(d =>
+        doctorMatches(d.name, authUser.name) ||
+        (authUser.matchToken && String(d.name || '').toLowerCase().includes(authUser.matchToken.toLowerCase()))
+      );
+      doctors = filtered.length > 0 ? filtered : [{
+        id: authUser.doctorId || 'doc_' + (authUser.username || 'doctor'),
+        name: authUser.name,
+        specialty: authUser.specialty || 'Consultant Specialist',
+        phone: authUser.phone || '03210420707',
+        whatsappPhone: authUser.phone || '03210420707',
+        about: '',
+        clinicHours: hoursMap[(authUser.name || '').toLowerCase().replace(/[^a-z0-9]/g, '_')] || null,
+        is_active: true
+      }];
+    } else if (effectiveRole === 'pa') {
+      const targetDoc = authUser.doctorName || authUser.name;
+      const filtered = doctors.filter(d => doctorMatches(d.name, targetDoc));
+      doctors = filtered.length > 0 ? filtered : [{
+        id: 'doc_' + (authUser.assignedDoctorKey || 'assigned'),
+        name: targetDoc,
+        specialty: authUser.specialty || 'Consultant Specialist',
+        phone: authUser.phone || '03210420707',
+        whatsappPhone: authUser.phone || '03210420707',
+        is_active: true
+      }];
+    }
+
+    let adminsList = (['superadmin', 'admin'].includes(effectiveRole)) ? (stores.ADMINS || []) : [];
     if (effectiveRole === 'superadmin' && unifiedCreds) {
       adminsList = adminsList.map(adm => {
         const aKey = (adm.username || adm.name || adm.id).toLowerCase().replace(/[^a-z0-9]/g, '_');
@@ -2334,11 +2363,22 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
         doctorMatches(a.doctor_name, authUser.name) ||
         (authUser.matchToken && String(a.doctor_name || '').toLowerCase().includes(authUser.matchToken.toLowerCase()))
       );
+    } else if (effectiveRole === 'pa') {
+      const targetDoc = authUser.doctorName || authUser.name;
+      appointments = appointments.filter(a => doctorMatches(a.doctor_name, targetDoc));
     }
 
     let patients = [];
     if (patientsRes && patientsRes.data) {
-      const realPatients = patientsRes.data.filter(p => p.phone && !p.phone.startsWith('__'));
+      let realPatients = patientsRes.data.filter(p => p.phone && !p.phone.startsWith('__'));
+      if (effectiveRole === 'doctor' || effectiveRole === 'pa') {
+        const docApptPhones = new Set(appointments.map(a => a.patient_phone).filter(Boolean));
+        const docApptNames = new Set(appointments.map(a => (a.patient_name || '').toLowerCase().trim()).filter(Boolean));
+        realPatients = realPatients.filter(p =>
+          docApptPhones.has(p.phone) ||
+          docApptNames.has((p.full_name || '').toLowerCase().trim())
+        );
+      }
       const noteMap = {};
       realPatients.forEach(p => { if (p.phone) noteMap[p.phone] = p.notes; });
 
@@ -2398,6 +2438,29 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
       return entry;
     });
 
+    // Doctor Hours Isolation: When a doctor logs in, only provide their own hours
+    let responseHours = hoursMap;
+    if (effectiveRole === 'doctor') {
+      const docKey = (authUser.name || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
+      responseHours = {};
+      if (hoursMap[docKey]) {
+        responseHours[docKey] = hoursMap[docKey];
+      } else {
+        const kMatch = Object.keys(hoursMap).find(k => doctorMatches(k.replace(/_/g, ' '), authUser.name));
+        if (kMatch) responseHours[docKey] = hoursMap[kMatch];
+      }
+    } else if (effectiveRole === 'pa') {
+      const targetDoc = authUser.doctorName || authUser.name;
+      const docKey = targetDoc.toLowerCase().replace(/[^a-z0-9]/g, '_');
+      responseHours = {};
+      if (hoursMap[docKey]) responseHours[docKey] = hoursMap[docKey];
+    }
+
+    const rawBlockedSlots = Array.isArray(stores.BLOCKED_SLOTS) ? stores.BLOCKED_SLOTS : [];
+    const visibleBlockedSlots = (effectiveRole === 'doctor' || effectiveRole === 'pa')
+      ? rawBlockedSlots.filter(b => b.doctorName === 'ALL' || doctorMatches(b.doctorName, authUser.doctorName || authUser.name))
+      : rawBlockedSlots;
+
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({
       currentUser: {
@@ -2412,10 +2475,10 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
       patients,
       admins: adminsList,
       invoices,
-      applications,
-      doctorHours: hoursMap,
+      applications: effectiveRole === 'superadmin' ? applications : [],
+      doctorHours: responseHours,
       clinicSettings: stores.CLINIC_SETTINGS || DEFAULT_CLINIC_SETTINGS,
-      blockedSlots: Array.isArray(stores.BLOCKED_SLOTS) ? stores.BLOCKED_SLOTS : [],
+      blockedSlots: visibleBlockedSlots,
       pausedChats: stores.PAUSED_CHATS || {},
       auditLogs: effectiveRole === 'superadmin' ? auditLogs : [],
       roles: effectiveRole === 'superadmin' ? await getCustomRoles() : [],
@@ -3014,57 +3077,289 @@ app.get('/api/appointments', requireAuth, async (req, res) => {
   }
 });
 
-// Public Endpoint: Query Booked / Blocked slots for a doctor & date (Cross-out occupied slots)
-app.get('/api/available-slots', async (req, res) => {
-  try {
-    const doctorName = (req.query.doctor || 'Prof. Dr. Saqib Bajwa').trim();
-    const dateStr = (req.query.date || new Date().toISOString().split('T')[0]).trim();
-    const allSlots = ['19:00', '19:15', '19:30', '19:45', '20:00', '20:15', '20:30', '20:45', '21:00', '21:15'];
+const DEFAULT_CLINIC_HOURS = {
+  Mon: { isOpen: true, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' },
+  Tue: { isOpen: true, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' },
+  Wed: { isOpen: true, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' },
+  Thu: { isOpen: true, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' },
+  Fri: { isOpen: true, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' },
+  Sat: { isOpen: true, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' },
+  Sun: { isOpen: false, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' }
+};
 
-    const blocked = await getSystemStore('BLOCKED_SLOTS', []);
-    const fullDayBlock = (Array.isArray(blocked) ? blocked : []).find(b =>
-      b.date === dateStr && (b.doctorName === 'ALL' || doctorMatches(b.doctorName, doctorName)) && b.fullDay
-    );
+function parseTimeToMinutes(timeStr) {
+  if (!timeStr) return null;
+  const match = String(timeStr).trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i);
+  if (!match) return null;
+  let h = parseInt(match[1], 10);
+  const m = parseInt(match[2], 10);
+  const ampm = (match[3] || '').toUpperCase();
+  if (ampm === 'PM' && h < 12) h += 12;
+  if (ampm === 'AM' && h === 12) h = 0;
+  return h * 60 + m;
+}
 
-    let bookedSlots = [];
-    if (fullDayBlock) {
-      bookedSlots = [...allSlots];
-    } else {
-      (Array.isArray(blocked) ? blocked : []).forEach(b => {
-        if (b.date === dateStr && (b.doctorName === 'ALL' || doctorMatches(b.doctorName, doctorName)) && b.time) {
-          const norm = normalizeTimeToPg(b.time).slice(0, 5);
-          if (!bookedSlots.includes(norm)) bookedSlots.push(norm);
-        }
-      });
+function formatMinutesTo24h(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
 
-      const client = getDoctorSupabase('dr_saqib') || supabase;
-      if (client) {
-        const { data: sameDayAppts, error: qErr } = await client
-          .from('appointments')
-          .select('doctor_name, appointment_time, status')
-          .eq('appointment_date', dateStr)
-          .neq('status', 'cancelled');
+function formatMinutesTo12h(mins) {
+  let h = Math.floor(mins / 60);
+  const m = mins % 60;
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  let displayH = h % 12;
+  if (displayH === 0) displayH = 12;
+  return `${displayH}:${m === 0 ? '00' : (m < 10 ? '0' + m : m)} ${ampm}`;
+}
 
-        if (!qErr && Array.isArray(sameDayAppts)) {
-          sameDayAppts.forEach(a => {
-            if (doctorMatches(a.doctor_name, doctorName) && a.appointment_time) {
-              const norm = normalizeTimeToPg(a.appointment_time).slice(0, 5);
-              if (!bookedSlots.includes(norm)) bookedSlots.push(norm);
-            }
-          });
+function parseDoctorTimingsToHours(timingsStr) {
+  const txt = String(timingsStr || '').trim();
+  if (!txt) return null;
+
+  const dayKeys = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const dayTokens = {
+    sun: 0, sunday: 0, mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2,
+    wed: 3, wednesday: 3, thu: 4, thur: 4, thurs: 4, thursday: 4,
+    fri: 5, friday: 5, sat: 6, saturday: 6
+  };
+
+  const openSet = new Set();
+  const lower = txt.toLowerCase();
+  if (/\bdaily\b|\ball days\b|\b7 days\b|\bevery\s*day\b/i.test(lower)) {
+    dayKeys.forEach(d => openSet.add(d));
+  } else {
+    const rangeMatch = lower.match(/\b(mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday|sun|sunday)\s*(?:-|to|–|—)\s*(mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday|sun|sunday)\b/i);
+    if (rangeMatch) {
+      let sIdx = dayTokens[rangeMatch[1].toLowerCase()];
+      const eIdx = dayTokens[rangeMatch[2].toLowerCase()];
+      if (sIdx !== undefined && eIdx !== undefined) {
+        for (let step = 0; step < 7; step++) {
+          const idx = (sIdx + step) % 7;
+          openSet.add(dayKeys[idx]);
+          if (idx === eIdx) break;
         }
       }
     }
+    Object.keys(dayTokens).forEach(tok => {
+      if (new RegExp(`\\b${tok}\\b`, 'i').test(lower)) {
+        openSet.add(dayKeys[dayTokens[tok]]);
+      }
+    });
+    if (openSet.size === 0) {
+      ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].forEach(d => openSet.add(d));
+    }
+  }
+
+  const ranges = [];
+  const rangeRegex = /(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?\s*(?:-|–|—|to)\s*(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?/gi;
+  let match;
+  while ((match = rangeRegex.exec(txt)) !== null) {
+    let h1 = parseInt(match[1], 10);
+    const m1 = parseInt(match[2] || '0', 10);
+    let ap1 = match[3] ? match[3].toUpperCase() : '';
+    let h2 = parseInt(match[4], 10);
+    const m2 = parseInt(match[5] || '0', 10);
+    let ap2 = match[6] ? match[6].toUpperCase() : '';
+    if (!ap2 && ap1) ap2 = ap1;
+    if (!ap1 && ap2) ap1 = (h1 <= h2 || h1 === 12) ? ap2 : (ap2 === 'PM' ? 'AM' : 'PM');
+    if (!ap1 && !ap2) {
+      ap1 = (h1 >= 1 && h1 <= 7) ? 'PM' : 'AM';
+      ap2 = (h2 >= 1 && h2 <= 10) ? 'PM' : ap1;
+    }
+    const sMins = parseTimeToMinutes(`${h1}:${String(m1).padStart(2, '0')} ${ap1}`);
+    const eMins = parseTimeToMinutes(`${h2}:${String(m2).padStart(2, '0')} ${ap2}`);
+    if (sMins !== null && eMins !== null && eMins > sMins) {
+      ranges.push({
+        sMins,
+        eMins,
+        startStr: formatMinutesTo12h(sMins),
+        endStr: formatMinutesTo12h(eMins)
+      });
+    }
+  }
+
+  if (ranges.length === 0) return null;
+  let dayRange = ranges.find(r => r.sMins < 17 * 60) || null;
+  let eveRange = ranges.find(r => r.sMins >= 17 * 60) || null;
+  const result = {};
+  dayKeys.forEach(day => {
+    result[day] = {
+      isOpen: openSet.has(day),
+      start: dayRange ? dayRange.startStr : (eveRange ? eveRange.startStr : '07:00 PM'),
+      end: dayRange ? dayRange.endStr : (eveRange ? eveRange.endStr : '09:15 PM'),
+      hasEvening: Boolean(dayRange && eveRange),
+      eveStart: eveRange ? eveRange.startStr : '07:00 PM',
+      eveEnd: eveRange ? eveRange.endStr : '09:15 PM'
+    };
+  });
+  return result;
+}
+
+async function getDoctorClinicHoursFromStore(doctorName) {
+  const hoursMap = await getSystemStore('DOCTOR_HOURS', {});
+  const cleanDoc = String(doctorName || '').trim();
+  const docKey = cleanDoc.toLowerCase().replace(/[^a-z0-9]/g, '_');
+
+  if (hoursMap[docKey] && typeof hoursMap[docKey] === 'object') {
+    return hoursMap[docKey];
+  }
+  const matchedKey = Object.keys(hoursMap).find(k => doctorMatches(k.replace(/_/g, ' '), cleanDoc));
+  if (matchedKey && hoursMap[matchedKey]) {
+    return hoursMap[matchedKey];
+  }
+
+  if (supabase) {
+    try {
+      const { data: docRows } = await supabase.from('doctors').select('name, timings').eq('is_active', true);
+      const docHit = (docRows || []).find(d => doctorMatches(d.name, cleanDoc));
+      if (docHit && docHit.timings) {
+        const parsed = parseDoctorTimingsToHours(docHit.timings);
+        if (parsed) return parsed;
+      }
+    } catch (e) {}
+  }
+
+  return JSON.parse(JSON.stringify(DEFAULT_CLINIC_HOURS));
+}
+
+async function getDoctorSlotsForDate(doctorName, dateStr) {
+  const cleanDoc = (doctorName || 'Prof. Dr. Saqib Bajwa').trim();
+  const targetDate = (dateStr || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })).trim();
+
+  const d = new Date(targetDate + 'T12:00:00Z');
+  const dayIndex = d.getUTCDay();
+  const dayKeys = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const dayName = dayKeys[dayIndex] || 'Mon';
+
+  const docHours = await getDoctorClinicHoursFromStore(cleanDoc);
+  const dayConfig = docHours[dayName] || { isOpen: false };
+
+  if (!dayConfig.isOpen) {
+    return {
+      doctor: cleanDoc,
+      date: targetDate,
+      dayName,
+      isClosed: true,
+      isFullyBooked: true,
+      allSlots: [],
+      allSlots12h: [],
+      bookedSlots: [],
+      openSlots: [],
+      availableCount: 0
+    };
+  }
+
+  const step = 15;
+  const startMins = parseTimeToMinutes(dayConfig.start || '07:00 PM');
+  let endMins = parseTimeToMinutes(dayConfig.end || '09:15 PM');
+
+  if (startMins === 19 * 60 && endMins <= 21 * 60) {
+    endMins = 21 * 60 + 15;
+  }
+
+  const allSlots = [];
+  const allSlots12h = [];
+  const seenTimes = new Set();
+
+  if (startMins !== null && endMins !== null && endMins > startMins) {
+    for (let cur = startMins; cur <= endMins; cur += step) {
+      const t24 = formatMinutesTo24h(cur);
+      if (!seenTimes.has(t24)) {
+        seenTimes.add(t24);
+        allSlots.push(t24);
+        allSlots12h.push(formatMinutesTo12h(cur));
+      }
+    }
+  }
+
+  if (dayConfig.hasEvening) {
+    const eveStartMins = parseTimeToMinutes(dayConfig.eveStart || '07:00 PM');
+    const eveEndMins = parseTimeToMinutes(dayConfig.eveEnd || '09:15 PM');
+    if (eveStartMins !== null && eveEndMins !== null && eveEndMins > eveStartMins) {
+      for (let cur = eveStartMins; cur <= eveEndMins; cur += step) {
+        const t24 = formatMinutesTo24h(cur);
+        if (!seenTimes.has(t24)) {
+          seenTimes.add(t24);
+          allSlots.push(t24);
+          allSlots12h.push(formatMinutesTo12h(cur));
+        }
+      }
+    }
+  }
+
+  const blocked = await getSystemStore('BLOCKED_SLOTS', []);
+  const fullDayBlock = (Array.isArray(blocked) ? blocked : []).find(b =>
+    b.date === targetDate && (b.doctorName === 'ALL' || doctorMatches(b.doctorName, cleanDoc)) && b.fullDay
+  );
+
+  let bookedSlots = [];
+  if (fullDayBlock) {
+    bookedSlots = [...allSlots];
+  } else {
+    (Array.isArray(blocked) ? blocked : []).forEach(b => {
+      if (b.date === targetDate && (b.doctorName === 'ALL' || doctorMatches(b.doctorName, cleanDoc)) && b.time) {
+        const norm = normalizeTimeToPg(b.time).slice(0, 5);
+        if (!bookedSlots.includes(norm)) bookedSlots.push(norm);
+      }
+    });
+
+    if (supabase) {
+      const { data: sameDayAppts } = await supabase
+        .from('appointments')
+        .select('doctor_name, appointment_time, status')
+        .eq('appointment_date', targetDate)
+        .neq('status', 'cancelled');
+
+      if (Array.isArray(sameDayAppts)) {
+        sameDayAppts.forEach(a => {
+          if (doctorMatches(a.doctor_name, cleanDoc) && a.appointment_time) {
+            const norm = normalizeTimeToPg(a.appointment_time).slice(0, 5);
+            if (!bookedSlots.includes(norm)) bookedSlots.push(norm);
+          }
+        });
+      }
+    }
+  }
+
+  const openSlots = allSlots.filter(s => !bookedSlots.includes(s));
+  return {
+    doctor: cleanDoc,
+    date: targetDate,
+    dayName,
+    isClosed: false,
+    isFullyBooked: openSlots.length === 0,
+    allSlots,
+    allSlots12h,
+    bookedSlots,
+    openSlots,
+    availableCount: openSlots.length
+  };
+}
+
+// Public Endpoint: Query Doctor-Specific Available & Booked slots based on configured clinical hours
+app.get('/api/available-slots', async (req, res) => {
+  try {
+    const doctorName = (req.query.doctor || 'Prof. Dr. Saqib Bajwa').trim();
+    const dateStr = (req.query.date || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })).trim();
+    const slotData = await getDoctorSlotsForDate(doctorName, dateStr);
 
     return res.json({
       doctor: doctorName,
       date: dateStr,
-      bookedSlots: bookedSlots,
-      allSlots: allSlots
+      dayName: slotData.dayName,
+      isClosed: slotData.isClosed,
+      isFullyBooked: slotData.isFullyBooked,
+      bookedSlots: slotData.bookedSlots,
+      allSlots: slotData.allSlots,
+      allSlots12h: slotData.allSlots12h,
+      availableSlots: slotData.openSlots,
+      availableCount: slotData.availableCount
     });
   } catch (err) {
     console.error('Error fetching available slots:', err.message);
-    return res.json({ doctor: 'Prof. Dr. Saqib Bajwa', date: '', bookedSlots: [], allSlots: [] });
+    return res.json({ doctor: 'Prof. Dr. Saqib Bajwa', date: '', bookedSlots: [], allSlots: [], isFullyBooked: false, availableCount: 0 });
   }
 });
 
@@ -3105,18 +3400,34 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Cannot schedule an appointment for a past date.' });
     }
 
-    const dayOfWeek = new Date(targetDate + 'T00:00:00Z').getUTCDay();
-    if (dayOfWeek === 0) {
-      return res.status(400).json({ error: 'Clinical consultations are conducted Monday to Saturday only. Sundays are closed.' });
+    // Fetch doctor-specific slot schedule for requested date
+    const slotData = await getDoctorSlotsForDate(doctorName.trim(), targetDate);
+    if (slotData.isClosed) {
+      return res.status(400).json({
+        error: `${doctorName} does not conduct consultations on ${slotData.dayName || 'this day'}. Please select another date.`
+      });
     }
 
-    const pgTime = normalizeTimeToPg(appointmentTime || '19:00:00');
-    const validSlots = ["19:00", "19:15", "19:30", "19:45", "20:00", "20:15", "20:30", "20:45", "21:00", "21:15"];
-    if (!validSlots.includes(pgTime.slice(0, 5))) {
-      return res.status(400).json({ error: 'Invalid consultation slot selected. Please select a valid slot from the schedule.' });
+    let pgTime = null;
+    if (!appointmentTime) {
+      // Auto-assign the earliest open slot from this doctor's specific schedule
+      if (!slotData.openSlots || slotData.openSlots.length === 0) {
+        return res.status(409).json({
+          error: `All consultation slots for ${doctorName} on ${targetDate} are fully booked. Please choose another date.`
+        });
+      }
+      pgTime = normalizeTimeToPg(slotData.openSlots[0]);
+    } else {
+      pgTime = normalizeTimeToPg(appointmentTime);
+      const req24 = pgTime.slice(0, 5);
+      if (slotData.bookedSlots.includes(req24)) {
+        return res.status(409).json({
+          error: `Slot ${formatPgTime12h(pgTime)} on ${targetDate} for ${doctorName} is already booked or blocked.`
+        });
+      }
     }
 
-    // Enforce conflict / blocked-slot check
+    // Secondary safety conflict check
     const conflictCheck = await isSlotBlockedOrBooked(doctorName.trim(), targetDate, pgTime);
     if (conflictCheck.conflict) {
       return res.status(409).json({ error: conflictCheck.reason || 'This slot is already booked or blocked.' });
@@ -4470,11 +4781,11 @@ app.get('/api/doctor-pa/status', requireRole('superadmin', 'doctor', 'pa'), asyn
   }
 });
 
-app.get('/api/doctor-pa/qr', requireRole('superadmin', 'doctor', 'pa'), async (req, res) => {
+app.get('/api/doctor-pa/qr', requireRole('superadmin'), async (req, res) => {
   try {
     const user = req.authUser || await getAuthUser(req);
-    if (!user || !['doctor', 'pa', 'superadmin'].includes(user.role)) {
-      return res.status(401).json({ error: 'Unauthorized' });
+    if (!user || user.role !== 'superadmin') {
+      return res.status(403).json({ error: 'Doctor PA QR linking is disabled for individual doctor accounts. Contact Clinic Superadmin.' });
     }
 
     const unified = await getUnifiedUserCredentials();
