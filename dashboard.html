@@ -6363,13 +6363,15 @@
     /* ========================================================= */
     let CURRENT_RECEIPT_INVOICE = null;
 
-    // Doctor Booking Code Generator: (doctor.name)-(monthly-count)-(date) e.g. saqib-3-18-11-2026
+    // Doctor Booking Code Generator (Option C): SAQIB-003-18NOV
+    const MONTHS_SHORT_UPPER = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
     function generateDoctorBookingCode(doctorName, appointmentDate, countOverride = null) {
       const docSlug = (doctorName || STATE.currentDoctor || 'saqib')
-        .toLowerCase()
-        .replace(/^(prof\.|dr\.|doctor)\s+/i, '')
+        .toUpperCase()
+        .replace(/^(PROF\.|DR\.|DOCTOR)\s+/i, '')
         .trim()
-        .split(/[\s_]+/)[0] || 'saqib';
+        .split(/[\s_]+/)[0] || 'SAQIB';
 
       let d = new Date();
       if (appointmentDate) {
@@ -6378,22 +6380,24 @@
       }
 
       const day = String(d.getDate()).padStart(2, '0');
-      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const monthNum = String(d.getMonth() + 1).padStart(2, '0');
+      const monthToken = MONTHS_SHORT_UPPER[d.getMonth()] || 'NOV';
       const year = d.getFullYear();
-      const dateStr = `${day}-${month}-${year}`;
+      const dateStr = `${day}${monthToken}`;
 
       let count = countOverride;
       if (!count) {
-        const currentMonthPrefix = `${year}-${month}`;
+        const currentMonthPrefix = `${year}-${monthNum}`;
         const monthlyList = (STATE.appointments || []).filter(a => {
-          const aDoc = (a.doctor_name || a.doctorName || '').toLowerCase();
+          const aDoc = (a.doctor_name || a.doctorName || '').toUpperCase();
           const aDate = a.appointment_date || a.appointmentDate || a.date || '';
           return aDoc.includes(docSlug) && aDate.startsWith(currentMonthPrefix);
         });
         count = Math.max(1, monthlyList.length + 1);
       }
 
-      return `${docSlug}-${count}-${dateStr}`;
+      const paddedCount = String(count).padStart(3, '0');
+      return `${docSlug}-${paddedCount}-${dateStr}`;
     }
 
     function openReceiptModal(invId) {

@@ -750,22 +750,25 @@ function doctorMatches(docNameA, docNameB) {
   return cleanA === cleanB || (tokA && tokA.length > 2 && cleanB.includes(tokA)) || (tokB && tokB.length > 2 && cleanA.includes(tokB));
 }
 
-// Generate human-friendly booking code: (doctor.name)-(monthly-count)-(date) e.g. saqib-3-18-11-2026
+// Generate human-friendly booking code (Option C): SAQIB-003-18NOV
+const MONTHS_SHORT_UPPER = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
 async function generateDoctorBookingCode(doctorName, appointmentDate = null, appointmentTime = null) {
   const docSlug = (doctorName || 'saqib')
-    .toLowerCase()
-    .replace(/^(prof\.|dr\.|doctor)\s+/i, '')
+    .toUpperCase()
+    .replace(/^(PROF\.|DR\.|DOCTOR)\s+/i, '')
     .trim()
-    .split(/[\s_]+/)[0] || 'saqib';
+    .split(/[\s_]+/)[0] || 'SAQIB';
 
   const d = appointmentDate ? new Date(appointmentDate) : new Date();
   const day = String(d.getDate()).padStart(2, '0');
-  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const monthNum = String(d.getMonth() + 1).padStart(2, '0');
+  const monthToken = MONTHS_SHORT_UPPER[d.getMonth()] || 'NOV';
   const year = d.getFullYear();
-  const dateStr = `${day}-${month}-${year}`;
+  const dateStr = `${day}${monthToken}`;
 
   let monthlyCount = 1;
-  const monthPrefix = `${year}-${month}`;
+  const monthPrefix = `${year}-${monthNum}`;
 
   if (supabase) {
     try {
@@ -784,7 +787,8 @@ async function generateDoctorBookingCode(doctorName, appointmentDate = null, app
     }
   }
 
-  return `${docSlug}-${monthlyCount}-${dateStr}`;
+  const paddedCount = String(monthlyCount).padStart(3, '0');
+  return `${docSlug}-${paddedCount}-${dateStr}`;
 }
 
 async function isSlotBlockedOrBooked(doctorName, dateStr, pgTime) {
