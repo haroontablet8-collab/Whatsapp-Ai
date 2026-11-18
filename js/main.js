@@ -502,8 +502,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if (cDate) cDate.textContent = date;
         const timeBadge = document.getElementById('confirm-allocated-time');
         if (timeBadge) timeBadge.textContent = confirmedTime;
+        const formattedRef = bookingRef.startsWith('#') ? bookingRef : `#${bookingRef}`;
         const refBadge = document.getElementById('confirm-booking-ref');
-        if (refBadge) refBadge.textContent = bookingRef;
+        if (refBadge) refBadge.textContent = formattedRef;
+        const issueDate = document.getElementById('confirm-issue-date');
+        if (issueDate) {
+          issueDate.textContent = new Date().toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+        }
+        const secCode = document.getElementById('confirm-security-code');
+        if (secCode) {
+          secCode.textContent = `${formattedRef}-VERIFIED`;
+        }
         const waLink = document.getElementById('send-wa-confirm-btn');
         if (waLink) waLink.href = waUrl;
 

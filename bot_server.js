@@ -3665,9 +3665,8 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
     if (matchedDocs && matchedDocs.length > 0) doctorId = matchedDocs[0].id;
 
     const cleanPhone = String(patientPhone).trim();
-    // Postgres appointments table enforces CHECK constraints on triage_status ('standard') and status ('confirmed'|'pending'|'cancelled')
-    const crypto = require('crypto');
-    const bookingRef = 'SB-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+    // Human-friendly Option C booking code standard: SAQIB-003-18NOV
+    const bookingRef = await generateDoctorBookingCode(doctorName, targetDate, pgTime);
 
     // Attempt insertion with booking_ref; fallback gracefully if column not yet migrated
     let inserted = null;
