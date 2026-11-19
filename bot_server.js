@@ -7,6 +7,13 @@ require('dotenv').config();
 const path = require('path');
 const express = require('express');
 const { createClient } = require('@supabase/supabase-js');
+let waitUntil = (p) => { Promise.resolve(p).catch(err => console.error('Unhandled background task:', err)); };
+try {
+  const vercelFuncs = require('@vercel/functions');
+  if (vercelFuncs && typeof vercelFuncs.waitUntil === 'function') {
+    waitUntil = vercelFuncs.waitUntil;
+  }
+} catch (e) {}
 
 const app = express();
 app.use(express.json({ limit: '10mb' }));
@@ -1704,22 +1711,6 @@ app.post('/webhook', async (req, res) => {
     const data = body.data || {};
     const key = data.key || {};
     const message = data.message || {};
-
-    if (key.fromMe) {
-      return res.status(200).json({ status: 'ignored_from_me' });
-    }
-
-    if (key.id) {
-      const nowMs = Date.now();
-      for (const [k, ts] of RECENT_WEBHOOK_MSG_IDS.entries()) {
-        if (nowMs - ts > 120000) RECENT_WEBHOOK_MSG_IDS.delete(k);
-      }
-      if (RECENT_WEBHOOK_MSG_IDS.has(key.id)) {
-        return res.status(200).json({ status: 'ignored_duplicate_message' });
-      }
-      RECENT_WEBHOOK_MSG_IDS.set(key.id, nowMs);
-    }
-
     const remoteJid = key.remoteJid || body.sender || '';
 
     // STRICT SINGLE CHATS ONLY FILTER:
@@ -1736,6 +1727,27 @@ app.post('/webhook', async (req, res) => {
                        message.extendedTextMessage?.text ||
                        message.imageMessage?.caption ||
                        '';
+
+    // Self-message / fromMe handling: Allow owner testing from paired WhatsApp number
+    if (key.fromMe) {
+      const isSelfOwner = remoteJid && (remoteJid.includes('923269956659') || remoteJid.includes('923352362365'));
+      const isTestMsg = incomingText && /^(test|aoa|hi|hello|dr|appointment|salam|check)/i.test(incomingText.trim());
+      if (!(isSelfOwner && isTestMsg)) {
+        return res.status(200).json({ status: 'ignored_from_me' });
+      }
+      console.log(`🧪 [SELF-TEST] Processing owner test message from ${remoteJid}: "${incomingText}"`);
+    }
+
+    if (key.id) {
+      const nowMs = Date.now();
+      for (const [k, ts] of RECENT_WEBHOOK_MSG_IDS.entries()) {
+        if (nowMs - ts > 120000) RECENT_WEBHOOK_MSG_IDS.delete(k);
+      }
+      if (RECENT_WEBHOOK_MSG_IDS.has(key.id)) {
+        return res.status(200).json({ status: 'ignored_duplicate_message' });
+      }
+      RECENT_WEBHOOK_MSG_IDS.set(key.id, nowMs);
+    }
 
     let audioBase64 = null;
     if (isAudio) {
@@ -1819,10 +1831,17 @@ app.post('/webhook', async (req, res) => {
           { patient_phone: remoteJid, role: 'user', content: incomingText }
         ]);
       }
+      IN_FLIGHT_USERS.delete(remoteJid);
       return res.status(200).json({ status: 'paused_for_chat', patient: pushName });
     }
 
-    // Retrieve chat history within a sliding 4-day window (3-5 days range)
+    // Immediate HTTP 200 response to Evolution API so webhook caller never times out
+    res.status(200).json({ status: 'queued', patient: pushName, remoteJid, messageId: key.id });
+
+    // Background asynchronous execution preserved safely by Vercel waitUntil
+    waitUntil((async () => {
+      try {
+        // Retrieve chat history within a sliding 4-day window (3-5 days range)
     let recentHistory = [];
     if (supabase) {
       const CONTEXT_WINDOW_DAYS = 4;
@@ -2008,26 +2027,29 @@ app.post('/webhook', async (req, res) => {
 
     const [, deliveryResult] = await Promise.all([historyPromise, sendPromise]);
 
-    IN_FLIGHT_USERS.delete(remoteJid);
-
-    const deliveryOk = Boolean(deliveryResult && deliveryResult.ok);
-    logWhatsAppEvent({
-      level: deliveryOk ? 'SUCCESS' : 'ERROR',
-      instance: incomingInstance || instance,
-      sender: `${pushName} (${remoteJid})`,
-      event: deliveryOk ? 'AI_REPLIED' : 'DELIVERY_FAILED',
-      message: incomingText,
-      response: cleanReplyText,
-      error: deliveryOk ? null : (deliveryResult?.error || 'Failed to deliver message via Evolution API')
-    }).catch(() => {});
-
-    return res.status(200).json({
-      status: deliveryOk ? 'success' : 'delivery_error',
-      patient: pushName,
-      delivered: deliveryOk,
-      retried: Boolean(deliveryResult && deliveryResult.retried),
-      deliveryError: deliveryResult && !deliveryResult.ok ? (deliveryResult.error || 'Evolution API error') : null
-    });
+        const deliveryOk = Boolean(deliveryResult && deliveryResult.ok);
+        logWhatsAppEvent({
+          level: deliveryOk ? 'SUCCESS' : 'ERROR',
+          instance: incomingInstance || instance,
+          sender: `${pushName} (${remoteJid})`,
+          event: deliveryOk ? 'AI_REPLIED' : 'DELIVERY_FAILED',
+          message: incomingText,
+          response: cleanReplyText,
+          error: deliveryOk ? null : (deliveryResult?.error || 'Failed to deliver message via Evolution API')
+        }).catch(() => {});
+      } catch (bgErr) {
+        console.error('❌ Error processing background WhatsApp webhook:', bgErr);
+        logWhatsAppEvent({
+          level: 'ERROR',
+          instance: (typeof incomingInstance !== 'undefined' && incomingInstance) || (typeof instance !== 'undefined' && instance) || 'unknown',
+          sender: typeof remoteJid !== 'undefined' ? `${pushName} (${remoteJid})` : 'unknown',
+          event: 'WEBHOOK_BG_EXCEPTION',
+          error: bgErr.message
+        }).catch(() => {});
+      } finally {
+        IN_FLIGHT_USERS.delete(remoteJid);
+      }
+    })());
 
   } catch (error) {
     if (typeof remoteJid !== 'undefined' && remoteJid) IN_FLIGHT_USERS.delete(remoteJid);
