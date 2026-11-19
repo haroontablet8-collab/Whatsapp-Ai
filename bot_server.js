@@ -1395,22 +1395,20 @@ async function sendWhatsAppReply(remoteJid, text, serverUrl, instance, apikey, r
     ? remoteJid
     : String(remoteJid || '').replace(/@(s\.whatsapp\.net|c\.us)$/i, '');
 
-  // Human-paced randomized delay (5.5s–9.5s) before sending to avoid robotic instant replies
-  const textLen = String(text || '').length;
-  const baseTypingMs = Math.min(8000, 5200 + Math.round(textLen * 10));
-  const jitterMs = Math.floor(Math.random() * 1800);
-  const humanDelayMs = Math.min(9500, baseTypingMs + jitterMs);
+  // Fast natural pacing (800ms–1200ms) for snappy, near-instant replies
+  const humanDelayMs = 800 + Math.floor(Math.random() * 400);
 
   // Best-effort typing indicator (non-blocking, short timeout so it never stalls sendText)
   fetch(`${cleanBase}/chat/sendPresence/${inst}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'apikey': key },
-    body: JSON.stringify({ number: targetNumber, delay: Math.min(4000, humanDelayMs - 1000), presence: 'composing' }),
-    signal: AbortSignal.timeout(2500)
+    body: JSON.stringify({ number: targetNumber, delay: 800, presence: 'composing' }),
+    signal: AbortSignal.timeout(1500)
   }).catch(() => {});
 
-  console.log(`⏳ [HUMAN PACING] Waiting ${(humanDelayMs / 1000).toFixed(1)}s before replying to ${targetNumber}...`);
-  await new Promise(r => setTimeout(r, humanDelayMs));
+  if (humanDelayMs > 0) {
+    await new Promise(r => setTimeout(r, humanDelayMs));
+  }
 
   // Keep sendText payload minimal & fast (avoids Baileys presence/delay stalls inside sendText)
   const payload = {
@@ -1426,7 +1424,7 @@ async function sendWhatsAppReply(remoteJid, text, serverUrl, instance, apikey, r
         'apikey': key
       },
       body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(12000)
+      signal: AbortSignal.timeout(8000)
     });
     const raw = await response.text();
     return { ok: response.ok, status: response.status, raw };
@@ -1482,7 +1480,7 @@ async function getAudioBase64(body, data, key, message, serverUrl, instance, api
 
   try {
     const baseUrl = process.env.EVOLUTION_URL || serverUrl;
-    const inst = instance || process.env.EVOLUTION_INSTANCE || 'dr_saqib_pa';
+    const inst = instance || process.env.EVOLUTION_INSTANCE || 'consultants_clinic_ai';
     const apiKey = process.env.EVOLUTION_APIKEY || apikey;
 
     if (!baseUrl || !apiKey) return null;
@@ -1721,57 +1719,9 @@ app.post('/webhook', async (req, res) => {
       return res.status(200).json({ status: 'ignored_no_content' });
     }
 
-    // Burst Buffer: If the patient sends multiple messages in rapid succession (e.g. within 2.5s), consolidate them into 1 reply
-    if (INBOUND_BURST_BUFFERS.has(remoteJid)) {
-      console.log(`📦 [CONSOLIDATING MESSAGE BURST] User ${remoteJid} sent additional message: "${incomingText}"`);
-      const buffer = INBOUND_BURST_BUFFERS.get(remoteJid);
-      if (incomingText && incomingText !== '[WhatsApp Voice Note]') {
-        buffer.texts.push(incomingText);
-      }
-      if (audioBase64) buffer.audio = audioBase64;
-      // Reset debounce timer
-      clearTimeout(buffer.timer);
-      buffer.timer = setTimeout(() => {
-        INBOUND_BURST_BUFFERS.delete(remoteJid);
-        buffer.resolve();
-      }, BURST_DEBOUNCE_MS);
-
-      // Return immediately so Evolution API doesn't hang; the initial request will process the combined messages
-      return res.status(200).json({ status: 'buffered_into_single_reply', remoteJid });
-    }
-
     if (IN_FLIGHT_USERS.has(remoteJid)) {
       console.log(`⏳ [AI IN FLIGHT] Reply already actively generating for ${remoteJid}; skipping duplicate trigger.`);
       return res.status(200).json({ status: 'active_generation_in_progress', remoteJid });
-    }
-
-    let burstBuffer = {
-      texts: (incomingText && incomingText !== '[WhatsApp Voice Note]') ? [incomingText] : [],
-      audio: audioBase64,
-      timer: null,
-      resolve: null
-    };
-
-    const burstPromise = new Promise(resolve => {
-      burstBuffer.resolve = resolve;
-    });
-
-    INBOUND_BURST_BUFFERS.set(remoteJid, burstBuffer);
-
-    burstBuffer.timer = setTimeout(() => {
-      INBOUND_BURST_BUFFERS.delete(remoteJid);
-      burstBuffer.resolve();
-    }, BURST_DEBOUNCE_MS);
-
-    // Wait for the user to finish typing multi-part messages
-    await burstPromise;
-
-    if (burstBuffer.texts.length > 1) {
-      console.log(`✨ [CONSOLIDATED ${burstBuffer.texts.length} MESSAGES] Combined: "${burstBuffer.texts.join(' | ')}"`);
-      incomingText = burstBuffer.texts.join('\n');
-    }
-    if (burstBuffer.audio) {
-      audioBase64 = burstBuffer.audio;
     }
 
     IN_FLIGHT_USERS.add(remoteJid);
