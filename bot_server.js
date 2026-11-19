@@ -1418,8 +1418,8 @@ async function sendWhatsAppReply(remoteJid, text, serverUrl, instance, apikey, r
     ? remoteJid
     : String(remoteJid || '').replace(/@(s\.whatsapp\.net|c\.us)$/i, '');
 
-  // Natural human receptionist pacing: 30s to 42s (~0.5 to 0.7 mins as requested)
-  const humanDelayMs = 30000 + Math.floor(Math.random() * 12000);
+  // Natural human receptionist pacing: ~25s to 33s (total reply delivery around 0.5 to 0.7 mins)
+  const humanDelayMs = 25000 + Math.floor(Math.random() * 8000);
 
   // Send periodic WhatsApp typing indicator so patient sees "Typing..."
   const sendTyping = () => {
