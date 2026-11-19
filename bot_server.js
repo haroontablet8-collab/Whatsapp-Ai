@@ -1307,7 +1307,12 @@ async function callGemini(patientName, incomingText, recentHistory = [], audioBa
     throw new Error('GEMINI_API_KEY is not configured in environment variables');
   }
 
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent';
+  const CANDIDATE_MODELS = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-flash-latest',
+    'gemini-flash-lite-latest'
+  ];
   const contents = [];
 
   // Recent chat history for context
@@ -1358,21 +1363,39 @@ async function callGemini(patientName, incomingText, recentHistory = [], audioBa
     contents: contents
   };
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-goog-api-key': apiKey
-    },
-    body: JSON.stringify(payload)
-  });
+  let data = null;
+  let lastError = null;
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Gemini API Error (${response.status}): ${errorText}`);
+  for (const modelName of CANDIDATE_MODELS) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-goog-api-key': apiKey
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(18000)
+      });
+
+      if (response.ok) {
+        data = await response.json();
+        break;
+      }
+
+      const errorText = await response.text();
+      console.warn(`⚠️ [GEMINI MODEL FALLBACK] Model ${modelName} returned ${response.status}: ${errorText.slice(0, 150)}. Trying next candidate...`);
+      lastError = new Error(`Gemini API Error (${response.status}): ${errorText}`);
+    } catch (err) {
+      console.warn(`⚠️ [GEMINI MODEL FALLBACK] Model ${modelName} request error: ${err.message}. Trying next candidate...`);
+      lastError = err;
+    }
   }
 
-  const data = await response.json();
+  if (!data) {
+    throw lastError || new Error('All Gemini candidate models failed to generate content');
+  }
   const parts = data.candidates?.[0]?.content?.parts || [];
   const reply = parts.map(p => p.text || '').join('').trim();
   return reply || 'Assalam-o-Alaikum! Welcome to Consultants Clinic (Main Canal Road, Lahore). How may I assist you with scheduling your consultation or ultrasound today?';
@@ -1395,20 +1418,26 @@ async function sendWhatsAppReply(remoteJid, text, serverUrl, instance, apikey, r
     ? remoteJid
     : String(remoteJid || '').replace(/@(s\.whatsapp\.net|c\.us)$/i, '');
 
-  // Fast natural pacing (800ms–1200ms) for snappy, near-instant replies
-  const humanDelayMs = 800 + Math.floor(Math.random() * 400);
+  // Natural human receptionist pacing: 30s to 42s (~0.5 to 0.7 mins as requested)
+  const humanDelayMs = 30000 + Math.floor(Math.random() * 12000);
 
-  // Best-effort typing indicator (non-blocking, short timeout so it never stalls sendText)
-  fetch(`${cleanBase}/chat/sendPresence/${inst}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'apikey': key },
-    body: JSON.stringify({ number: targetNumber, delay: 800, presence: 'composing' }),
-    signal: AbortSignal.timeout(1500)
-  }).catch(() => {});
+  // Send periodic WhatsApp typing indicator so patient sees "Typing..."
+  const sendTyping = () => {
+    fetch(`${cleanBase}/chat/sendPresence/${inst}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': key },
+      body: JSON.stringify({ number: targetNumber, delay: 10000, presence: 'composing' }),
+      signal: AbortSignal.timeout(3000)
+    }).catch(() => {});
+  };
+
+  sendTyping();
+  const typingInterval = setInterval(sendTyping, 9000);
 
   if (humanDelayMs > 0) {
     await new Promise(r => setTimeout(r, humanDelayMs));
   }
+  clearInterval(typingInterval);
 
   // Keep sendText payload minimal & fast (avoids Baileys presence/delay stalls inside sendText)
   const payload = {
@@ -1725,6 +1754,7 @@ app.post('/webhook', async (req, res) => {
     }
 
     IN_FLIGHT_USERS.add(remoteJid);
+    setTimeout(() => IN_FLIGHT_USERS.delete(remoteJid), 55000);
 
     const pushName = data.pushName || 'Patient';
     const serverUrl = runtimeCfg.evolutionUrl || body.server_url || EVOLUTION_URL;
@@ -1732,6 +1762,13 @@ app.post('/webhook', async (req, res) => {
     const apikey = runtimeCfg.evolutionApiKey || body.apikey || EVOLUTION_APIKEY;
 
     const incomingInstance = (body.instance || instance || '').trim();
+
+    // STRICT ISOLATION: Dr. Saqib's personal instance is completely isolated from Consultants Clinic
+    if (incomingInstance.toLowerCase().includes('dr_saqib')) {
+      console.log('🔇 [IGNORED DR SAQIB] dr_saqib instance message ignored on Consultants Clinic portal.');
+      IN_FLIGHT_USERS.delete(remoteJid);
+      return res.status(200).json({ status: 'ignored_isolated_instance' });
+    }
 
     // Match instance to doctor Personal Assistant (PA)
     // If incomingInstance is the clinic main instance (e.g. 'consultants_clinic_ai', 'consultants_clinic'), matchedDoctor stays null so it uses the Consultants Clinic Front-Desk Receptionist!
