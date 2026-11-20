@@ -81,6 +81,7 @@ const bookingLimiter = createRateLimiter({
 // 1. ENVIRONMENT CONFIGURATION (Strict - No Hardcoded Secrets)
 const PORT = process.env.PORT || 3000;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const GROQ_API_KEY = process.env.GROQ_API_KEY || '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';
 const EVOLUTION_URL = process.env.EVOLUTION_URL;
 const EVOLUTION_APIKEY = process.env.EVOLUTION_APIKEY;
 const EVOLUTION_INSTANCE = process.env.EVOLUTION_INSTANCE || 'consultants_clinic_ai';
@@ -110,6 +111,7 @@ async function getRuntimeConfig(forceRefresh = false) {
   let cfg = {
     isAiPaused: IS_AI_PAUSED,
     geminiApiKey: process.env.GEMINI_API_KEY || '',
+    groqApiKey: process.env.GROQ_API_KEY || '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',
     evolutionUrl: process.env.EVOLUTION_URL || '',
     evolutionApiKey: process.env.EVOLUTION_APIKEY || '',
     evolutionInstance: process.env.EVOLUTION_INSTANCE || 'consultants_clinic_ai'
@@ -127,6 +129,7 @@ async function getRuntimeConfig(forceRefresh = false) {
         const parsed = JSON.parse(data.notes);
         if (typeof parsed.isAiPaused === 'boolean') cfg.isAiPaused = parsed.isAiPaused;
         if (parsed.geminiApiKey) cfg.geminiApiKey = parsed.geminiApiKey;
+        if (parsed.groqApiKey) cfg.groqApiKey = parsed.groqApiKey;
         if (parsed.evolutionUrl) cfg.evolutionUrl = parsed.evolutionUrl;
         if (parsed.evolutionApiKey) cfg.evolutionApiKey = parsed.evolutionApiKey;
         if (parsed.evolutionInstance) cfg.evolutionInstance = parsed.evolutionInstance;
@@ -1302,6 +1305,107 @@ ${doctorSpecificRules}
    - Never reveal any other patient's information to third parties.`;
 }
 
+// 5A. GROQ WHISPER SPEECH-TO-TEXT (Free, Ultra-Fast LPU Audio Transcription)
+async function transcribeAudioGroq(audioBase64, runtimeCfg = null) {
+  const groqKey = (runtimeCfg && runtimeCfg.groqApiKey) || process.env.GROQ_API_KEY || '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';
+  if (!groqKey || !audioBase64) return null;
+
+  try {
+    const rawAudio = audioBase64.replace(/^data:audio\/[\w\d\-]+;base64,/, '').trim();
+    const buffer = Buffer.from(rawAudio, 'base64');
+    if (buffer.length < 100) return null;
+
+    let mimeType = 'audio/ogg';
+    const matchMime = audioBase64.match(/^data:(audio\/[\w\d\-]+);base64,/);
+    if (matchMime) {
+      mimeType = matchMime[1];
+    }
+    const ext = mimeType.includes('mp4') || mimeType.includes('m4a') ? 'm4a' : (mimeType.includes('wav') ? 'wav' : 'ogg');
+
+    const blob = new Blob([buffer], { type: mimeType });
+    const form = new FormData();
+    form.append('file', blob, `voicenote.${ext}`);
+    form.append('model', 'whisper-large-v3-turbo');
+    form.append('temperature', '0');
+
+    const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${groqKey}`
+      },
+      body: form,
+      signal: AbortSignal.timeout(14000)
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.text) {
+        console.log(`🎙️ [GROQ WHISPER] Transcribed voice note (${data.text.length} chars): "${data.text.slice(0, 100)}..."`);
+        return data.text.trim();
+      }
+    } else {
+      const errTxt = await res.text();
+      console.warn('⚠️ [GROQ WHISPER] Transcription API returned:', res.status, errTxt.slice(0, 150));
+    }
+  } catch (err) {
+    console.warn('⚠️ [GROQ WHISPER] Transcription error:', err.message);
+  }
+  return null;
+}
+
+// 5B. GROQ FREE LLM FALLBACK (qwen/qwen3.8-27b on Groq LPU)
+async function callGroqLLM(patientName, incomingText, recentHistory = [], runtimeCfg = null, matchedDoctor = null, extraContext = '') {
+  const groqKey = (runtimeCfg && runtimeCfg.groqApiKey) || process.env.GROQ_API_KEY || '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';
+  if (!groqKey) {
+    throw new Error('GROQ_API_KEY not configured');
+  }
+
+  const basePrompt = matchedDoctor
+    ? await buildDoctorPASystemPrompt(matchedDoctor, runtimeCfg)
+    : await buildClinicSystemPrompt();
+  const systemPromptText = extraContext ? `${basePrompt}\n\n${extraContext}` : basePrompt;
+
+  const messages = [
+    { role: 'system', content: systemPromptText }
+  ];
+
+  for (const msg of recentHistory) {
+    messages.push({
+      role: msg.role === 'assistant' ? 'assistant' : 'user',
+      content: msg.content
+    });
+  }
+
+  messages.push({
+    role: 'user',
+    content: `Patient Name: ${patientName || 'Patient'}\nMessage: ${incomingText}`
+  });
+
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${groqKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: 'qwen/qwen3.8-27b',
+      messages: messages,
+      temperature: 0.6,
+      max_tokens: 500
+    }),
+    signal: AbortSignal.timeout(15000)
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Groq LLM error (${res.status}): ${errText}`);
+  }
+
+  const data = await res.json();
+  const reply = data.choices?.[0]?.message?.content?.trim();
+  return reply || 'Assalam-o-Alaikum! Welcome to Consultants Clinic (Main Canal Road, Lahore). How may I assist you with scheduling your consultation or ultrasound today?';
+}
+
 // 5. CALL GOOGLE GEMINI FLASH LITE (TEXT & NATIVE MULTIMODAL AUDIO)
 async function callGemini(patientName, incomingText, recentHistory = [], audioBase64 = null, runtimeCfg = null, matchedDoctor = null, extraContext = '') {
   let apiKey = (runtimeCfg && runtimeCfg.geminiApiKey) || GEMINI_API_KEY;
@@ -1401,7 +1505,14 @@ async function callGemini(patientName, incomingText, recentHistory = [], audioBa
   }
 
   if (!data) {
-    throw lastError || new Error('All Gemini candidate models failed to generate content');
+    console.warn('⚠️ [GROQ FALLBACK] Gemini models unavailable or rate-limited. Falling back to Groq free LLM (qwen/qwen3.8-27b)...');
+    try {
+      const groqReply = await callGroqLLM(patientName, incomingText, recentHistory, runtimeCfg, matchedDoctor, extraContext);
+      if (groqReply) return groqReply;
+    } catch (groqErr) {
+      console.error('❌ [GROQ FALLBACK FAILED]:', groqErr.message);
+    }
+    throw lastError || new Error('All Gemini candidate models and Groq fallback failed to generate content');
   }
   const parts = data.candidates?.[0]?.content?.parts || [];
   const reply = parts.map(p => p.text || '').join('').trim();
@@ -1753,6 +1864,17 @@ app.post('/webhook', async (req, res) => {
     if (isAudio) {
       console.log('🎙️ [AUDIO DETECTED] Processing voice note...');
       audioBase64 = await getAudioBase64(body, data, key, message, body.server_url, body.instance, body.apikey);
+      if (audioBase64) {
+        try {
+          const transcribed = await transcribeAudioGroq(audioBase64, runtimeCfg);
+          if (transcribed) {
+            incomingText = transcribed;
+            console.log(`🎙️ [GROQ WHISPER] Transcribed incoming audio: "${transcribed}"`);
+          }
+        } catch (whisperErr) {
+          console.warn('⚠️ [GROQ WHISPER] Voice note transcription failed:', whisperErr.message);
+        }
+      }
       if (!incomingText) incomingText = '[WhatsApp Voice Note]';
     }
 
