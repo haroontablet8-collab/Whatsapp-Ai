@@ -4,7 +4,6 @@
 !.env.example
 
 # Database scripts and local utilities
-*.sql
 *.bak
 apply_comprehensive*.js
 inspect_sql*.js
