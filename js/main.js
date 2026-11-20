@@ -77,7 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (modalAppointmentBtn) {
         let docName = name;
         if (docName.includes('Ayub')) docName = 'Dr. M. Ayub Naich';
-        else if (docName.includes('Saqib')) docName = 'Dr. Saqib Bajwa';
+        else if (docName.includes('Saqib')) docName = 'Prof. Dr. Saqib Bajwa';
         else if (docName.includes('Safia')) docName = 'Dr. Safia Ashraf';
         else if (docName.includes('Rashid')) docName = 'Dr. Rashid Mehmood';
         else if (docName.includes('Amina')) docName = 'Dr. Amina Inayat';
@@ -86,7 +86,12 @@ document.addEventListener('DOMContentLoaded', () => {
         else if (docName.includes('Iqra')) docName = 'Dr. Iqra Shakoor';
         else if (!docName.startsWith('Dr.') && !docName.startsWith('Prof.')) docName = 'Dr. ' + docName;
 
-        modalAppointmentBtn.href = `appointment.html?doctor=${encodeURIComponent(docName)}`;
+        const cleanPhone = `92${phone.replace(/^0+/, '').replace(/\s+/g, '')}`;
+        const isUltrasound = docName.includes('Safia');
+        const bookingPrompt = encodeURIComponent(`Hello Consultants Clinic, I would like to book ${isUltrasound ? 'an ultrasound slot' : 'a consultation'} with ${docName}. Please share the available appointment slots.`);
+        modalAppointmentBtn.href = `https://wa.me/${cleanPhone}?text=${bookingPrompt}`;
+        modalAppointmentBtn.target = '_blank';
+        modalAppointmentBtn.rel = 'noopener noreferrer';
       }
 
       if (modalCallBtn) {
