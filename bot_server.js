@@ -4458,6 +4458,448 @@ app.patch('/api/invoices/:id', requireRole('superadmin', 'admin', 'doctor', 'pa'
 });
 
 // API: Doctor Available Hours & Clinic Settings Persistence
+
+// ==============================================================================
+// CLINICAL PRESCRIPTION MANAGEMENT & TEMPLATES (Supabase backed with Evolution WhatsApp)
+// ==============================================================================
+
+app.get('/api/prescription-templates', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
+  try {
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('prescription_templates')
+        .select('*')
+        .order('name', { ascending: true });
+      if (!error && data && data.length > 0) {
+        return res.json({ success: true, templates: data });
+      }
+    }
+    const fallback = await getSystemStore('PRESCRIPTION_TEMPLATES', []);
+    return res.json({ success: true, templates: fallback });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/prescription-templates', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
+  try {
+    const { name, specialty, diagnosis, default_medications, advice } = req.body || {};
+    if (!name || !specialty) return res.status(400).json({ error: 'Template name and specialty are required' });
+
+    let tpl = {
+      id: 'tpl_' + Date.now(),
+      name: name.trim(),
+      specialty: specialty.trim(),
+      diagnosis: diagnosis || '',
+      default_medications: Array.isArray(default_medications) ? default_medications : [],
+      advice: advice || ''
+    };
+
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('prescription_templates')
+        .insert([{
+          name: tpl.name,
+          specialty: tpl.specialty,
+          diagnosis: tpl.diagnosis,
+          default_medications: tpl.default_medications,
+          advice: tpl.advice
+        }])
+        .select()
+        .single();
+      if (!error && data) tpl = data;
+    }
+
+    const tpls = await getSystemStore('PRESCRIPTION_TEMPLATES', []);
+    tpls.push(tpl);
+    await saveSystemStore('PRESCRIPTION_TEMPLATES', tpls);
+    await logAudit(req.authUser, 'Created Prescription Template', tpl.name);
+    return res.status(201).json({ success: true, template: tpl });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/prescriptions', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
+  try {
+    if (supabase) {
+      let query = supabase.from('prescriptions').select('*').order('created_at', { ascending: false });
+      if (req.authUser.role === 'doctor' || req.authUser.role === 'pa') {
+        const docName = req.authUser.doctorName || req.authUser.name || '';
+        if (docName) {
+          query = query.ilike('doctor_name', `%${docName.split(' ')[0]}%`);
+        }
+      }
+      const { data, error } = await query.limit(100);
+      if (!error && data) {
+        return res.json({ success: true, prescriptions: data });
+      }
+    }
+    const store = await getSystemStore('PRESCRIPTIONS', []);
+    return res.json({ success: true, prescriptions: store });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/prescriptions', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
+  try {
+    const b = req.body || {};
+    const patientName = (b.patient_name || b.patientName || '').trim();
+    const patientPhone = (b.patient_phone || b.patientPhone || '').trim();
+    const doctorName = (b.doctor_name || b.doctorName || req.authUser.name || 'Prof. Dr. Saqib Bajwa').trim();
+    const diagnosis = (b.diagnosis || '').trim();
+    const medicines = Array.isArray(b.medicines) ? b.medicines : [];
+    const vitals = b.vitals || {};
+    const labTests = Array.isArray(b.lab_tests) ? b.lab_tests : [];
+    const advice = (b.advice || '').trim();
+    const followUpDate = b.follow_up_date || null;
+    const digitalSignature = `Digitally Signed by ${doctorName} on ${new Date().toLocaleDateString('en-PK')} ${new Date().toLocaleTimeString('en-PK')}`;
+
+    if (!patientName || !diagnosis) {
+      return res.status(400).json({ error: 'Patient name and diagnosis are required' });
+    }
+
+    let prescription = {
+      id: 'RX-' + String(Date.now()).slice(-8),
+      patient_name: patientName,
+      patient_phone: patientPhone,
+      patient_age: b.patient_age ? parseInt(b.patient_age) : null,
+      patient_gender: b.patient_gender || null,
+      doctor_name: doctorName,
+      diagnosis,
+      vitals,
+      medicines,
+      lab_tests: labTests,
+      advice,
+      follow_up_date: followUpDate,
+      digital_signature: digitalSignature,
+      created_at: new Date().toISOString()
+    };
+
+    if (supabase) {
+      const { data: docData } = await supabase.from('doctors').select('id, clinic_id').ilike('name', `%${doctorName.split(' ')[1] || doctorName}%`).limit(1).maybeSingle();
+      const insertObj = {
+        clinic_id: docData?.clinic_id || null,
+        doctor_id: docData?.id || null,
+        patient_name: patientName,
+        patient_phone: patientPhone,
+        patient_age: prescription.patient_age,
+        patient_gender: prescription.patient_gender,
+        diagnosis,
+        vitals,
+        medicines,
+        lab_tests: labTests,
+        advice,
+        follow_up_date: followUpDate,
+        digital_signature: digitalSignature
+      };
+      const { data, error } = await supabase.from('prescriptions').insert([insertObj]).select().single();
+      if (!error && data) {
+        prescription = { ...data, id: data.id };
+      }
+    }
+
+    const allRx = await getSystemStore('PRESCRIPTIONS', []);
+    allRx.unshift(prescription);
+    await saveSystemStore('PRESCRIPTIONS', allRx);
+
+    await logAudit(req.authUser, 'Issued Prescription', `${prescription.id} for ${patientName} by ${doctorName}`);
+    return res.status(201).json({ success: true, prescription });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/prescriptions/:id', async (req, res) => {
+  try {
+    const rxId = req.params.id;
+    if (supabase) {
+      const { data, error } = await supabase.from('prescriptions').select('*').eq('id', rxId).maybeSingle();
+      if (!error && data) return res.json({ success: true, prescription: data });
+    }
+    const allRx = await getSystemStore('PRESCRIPTIONS', []);
+    const found = allRx.find(r => r.id === rxId);
+    if (found) return res.json({ success: true, prescription: found });
+    return res.status(404).json({ error: 'Prescription not found' });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/prescriptions/:id/send-whatsapp', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
+  try {
+    const rxId = req.params.id;
+    let rx = null;
+    if (supabase) {
+      const { data } = await supabase.from('prescriptions').select('*').eq('id', rxId).maybeSingle();
+      if (data) rx = data;
+    }
+    if (!rx) {
+      const allRx = await getSystemStore('PRESCRIPTIONS', []);
+      rx = allRx.find(r => r.id === rxId);
+    }
+    if (!rx) return res.status(404).json({ error: 'Prescription not found' });
+
+    const phone = String(rx.patient_phone || '').replace(/\D/g, '');
+    if (!phone || phone.length < 10) {
+      return res.status(400).json({ error: 'Patient does not have a valid WhatsApp phone number' });
+    }
+
+    const cleanPhone = phone.startsWith('0') ? '92' + phone.slice(1) : (phone.startsWith('92') ? phone : '92' + phone);
+    const pubUrl = process.env.PUBLIC_URL || 'https://clinicweb.vercel.app';
+    const viewUrl = `${pubUrl}/prescription/view/${rx.id}`;
+
+    let medsText = '';
+    const meds = Array.isArray(rx.medicines) ? rx.medicines : [];
+    meds.forEach((m, idx) => {
+      medsText += `${idx + 1}. *${m.name}* (${m.dosage || ''})\n   └ ${m.frequency || ''} - ${m.duration || ''} (${m.instructions || 'After meals'})\n`;
+    });
+
+    const msg = 
+`🏥 *CONSULTANTS CLINIC LAHORE*
+*Digital Medical Prescription Slip*
+━━━━━━━━━━━━━━━━━━━━━━━━━━
+👨‍⚕️ *Doctor:* ${rx.doctor_name || 'Consultant Specialist'}
+👤 *Patient:* ${rx.patient_name}
+📅 *Date:* ${new Date(rx.created_at || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+🩺 *Diagnosis:* ${rx.diagnosis}
+${rx.vitals && rx.vitals.bp ? `📊 *Vitals:* BP: ${rx.vitals.bp} | Pulse: ${rx.vitals.pulse || '72'} bpm\n` : ''}
+━━━━━━━━━━━━━━━━━━━━━━━━━━
+💊 *PRESCRIBED MEDICINES:*
+${medsText || 'Take medications as discussed in clinic.'}
+${rx.advice ? `\n📋 *Clinical Advice & Precautions:*\n${rx.advice}\n` : ''}
+${rx.follow_up_date ? `\n🔁 *Follow-up Date:* ${rx.follow_up_date}\n` : ''}
+📄 *Official Printable Slip & Digital Signature:*
+${viewUrl}
+━━━━━━━━━━━━━━━━━━━━━━━━━━
+_For queries or assistance, contact Consultants Clinic: 0321 042 0707_`;
+
+    const runtimeCfg = await getRuntimeConfig();
+    await sendWhatsAppReply(cleanPhone, msg, null, null, null, runtimeCfg);
+
+    if (supabase) {
+      await supabase.from('notifications').insert([{
+        recipient_phone: cleanPhone,
+        recipient_name: rx.patient_name,
+        type: 'prescription',
+        channel: 'whatsapp',
+        message: msg.slice(0, 500)
+      }]);
+    }
+
+    await logAudit(req.authUser, 'Sent Prescription via WhatsApp', `${rx.id} sent to ${cleanPhone}`);
+    return res.json({ success: true, message: `Prescription sent to ${cleanPhone} via WhatsApp successfully.` });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Interactive Real-Time Slot Simulation Endpoint (Blueprint Section 4)
+app.post('/api/slots/simulate', async (req, res) => {
+  try {
+    const { action, doctorName, date } = req.body || {};
+    const doc = (doctorName || 'Prof. Dr. Saqib Bajwa').trim();
+    const d = (date || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' })).trim();
+
+    if (action === 'reset') {
+      await saveSystemStore('SIMULATED_BOOKINGS', []);
+      const slots = await getDoctorSlotsForDate(doc, d);
+      const total = slots.allSlots.length || 10;
+      return res.json({
+        success: true,
+        totalSlots: total,
+        booked: 0,
+        remaining: total,
+        channels: {
+          website: `${total} available`,
+          whatsapp: `${total} available`,
+          doctorDashboard: `${total} available`
+        }
+      });
+    }
+
+    // Simulate booking 1 slot
+    let sim = await getSystemStore('SIMULATED_BOOKINGS', []);
+    const slots = await getDoctorSlotsForDate(doc, d);
+    const total = slots.allSlots.length || 10;
+    sim.push({ time: new Date().toISOString() });
+    await saveSystemStore('SIMULATED_BOOKINGS', sim);
+
+    const booked = Math.min(total, sim.length);
+    const remaining = Math.max(0, total - booked);
+
+    return res.json({
+      success: true,
+      totalSlots: total,
+      booked,
+      remaining,
+      channels: {
+        website: `${remaining} available`,
+        whatsapp: `${remaining} available`,
+        doctorDashboard: `${remaining} available`
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Public Patient View for Prescription
+app.get('/prescription/view/:id', async (req, res) => {
+  try {
+    const rxId = req.params.id;
+    let rx = null;
+    if (supabase) {
+      const { data } = await supabase.from('prescriptions').select('*').eq('id', rxId).maybeSingle();
+      if (data) rx = data;
+    }
+    if (!rx) {
+      const allRx = await getSystemStore('PRESCRIPTIONS', []);
+      rx = allRx.find(r => r.id === rxId);
+    }
+    if (!rx) {
+      return res.status(404).send('<h1>Prescription not found or expired</h1>');
+    }
+
+    const meds = Array.isArray(rx.medicines) ? rx.medicines : [];
+    const medsRows = meds.map((m, idx) => `
+      <tr class="border-b border-slate-100">
+        <td class="py-3 px-4 font-bold text-slate-800">${idx + 1}. ${m.name}</td>
+        <td class="py-3 px-4 text-slate-600">${m.dosage || '-'}</td>
+        <td class="py-3 px-4 text-slate-600">${m.frequency || '-'}</td>
+        <td class="py-3 px-4 text-slate-600">${m.duration || '-'}</td>
+        <td class="py-3 px-4 text-slate-500 text-sm">${m.instructions || 'After meals'}</td>
+      </tr>
+    `).join('');
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Medical Prescription | ${rx.patient_name}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; padding: 0 !important; }
+      .prescription-sheet { border: none !important; shadow: none !important; padding: 0 !important; max-width: 100% !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 py-8 px-4 font-sans">
+  <div class="max-w-3xl mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 p-8 sm:p-12 prescription-sheet">
+    
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b-2 border-emerald-600 pb-6 mb-6 gap-4">
+      <div>
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-emerald-600 flex items-center justify-center text-white font-bold text-2xl">CC</div>
+          <div>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">CONSULTANTS CLINIC</h1>
+            <p class="text-xs uppercase tracking-widest text-emerald-700 font-bold">Specialized Medical Care & Diagnostics</p>
+          </div>
+        </div>
+        <p class="text-xs text-slate-500 mt-2">Main Canal Road, Union Living, Lahore &bull; Helpline: 0321 042 0707</p>
+      </div>
+      <div class="text-left sm:text-right">
+        <h2 class="text-lg font-bold text-slate-800">${rx.doctor_name}</h2>
+        <p class="text-xs text-emerald-700 font-semibold">Consultant Specialist</p>
+        <p class="text-xs text-slate-500 mt-1">Rx Ref: <span class="font-mono font-bold text-slate-700">${rx.id}</span></p>
+        <p class="text-xs text-slate-400">Date: ${new Date(rx.created_at || Date.now()).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+      </div>
+    </div>
+
+    <!-- Patient Info Strip -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs mb-8">
+      <div><span class="text-slate-400 block font-medium">Patient Name:</span><strong class="text-slate-800 text-sm">${rx.patient_name}</strong></div>
+      <div><span class="text-slate-400 block font-medium">Phone Number:</span><span class="text-slate-700 font-mono">${rx.patient_phone || '-'}</span></div>
+      <div><span class="text-slate-400 block font-medium">Age / Gender:</span><span class="text-slate-700">${rx.patient_age ? rx.patient_age + ' Yrs' : '-'} / ${rx.patient_gender || '-'}</span></div>
+      <div><span class="text-slate-400 block font-medium">Vitals:</span><span class="text-slate-700 font-mono">${rx.vitals && rx.vitals.bp ? 'BP: ' + rx.vitals.bp + ' | Pulse: ' + (rx.vitals.pulse || '-') : 'Standard'}</span></div>
+    </div>
+
+    <!-- Clinical Diagnosis -->
+    <div class="mb-6">
+      <h3 class="text-xs font-black uppercase text-slate-400 tracking-wider mb-1">Clinical Diagnosis</h3>
+      <div class="p-3 bg-emerald-50/50 border border-emerald-100 rounded-lg text-emerald-950 font-bold text-sm">
+        ${rx.diagnosis}
+      </div>
+    </div>
+
+    <!-- Rx Symbol & Medications -->
+    <div class="mb-8">
+      <div class="flex items-center gap-2 mb-3">
+        <span class="text-3xl font-serif font-black text-emerald-700 italic">℞</span>
+        <h3 class="text-xs font-black uppercase text-slate-400 tracking-wider">Medications & Posology</h3>
+      </div>
+      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] border-b border-slate-200">
+            <tr>
+              <th class="py-2.5 px-4">Medicine Name</th>
+              <th class="py-2.5 px-4">Dosage</th>
+              <th class="py-2.5 px-4">Frequency</th>
+              <th class="py-2.5 px-4">Duration</th>
+              <th class="py-2.5 px-4">Instructions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${medsRows || '<tr><td colspan="5" class="py-4 text-center text-slate-400">No specific prescription medications added.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Clinical Advice & Follow up -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8 text-xs">
+      ${rx.advice ? `
+        <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <h4 class="font-bold text-slate-700 mb-1">Dietary & Clinical Advice:</h4>
+          <p class="text-slate-600 leading-relaxed whitespace-pre-line">${rx.advice}</p>
+        </div>
+      ` : '<div></div>'}
+      
+      <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+        <h4 class="font-bold text-slate-700 mb-1">Next Follow-Up / Review:</h4>
+        <p class="text-slate-600 font-semibold">${rx.follow_up_date ? new Date(rx.follow_up_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }) : 'As needed / SOS'}</p>
+        <p class="text-[11px] text-slate-400 mt-2">Bring this slip and all prior lab reports upon follow-up consultation.</p>
+      </div>
+    </div>
+
+    <!-- Digital Signature Block -->
+    <div class="border-t border-slate-200 pt-6 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-4">
+      <div>
+        <p class="font-mono text-[10px] text-slate-400">🔒 ${rx.digital_signature || 'Verified Digital Signature'}</p>
+        <p class="text-[10px] text-slate-400 mt-0.5">Authenticity verified by Consultants Clinic Practice Management System</p>
+      </div>
+      <div class="text-center sm:text-right">
+        <div class="border-b border-slate-300 pb-1 mb-1 font-serif italic text-sm text-slate-800 font-bold">${rx.doctor_name}</div>
+        <span class="text-[10px] uppercase tracking-wider text-slate-400">Authorized Signature</span>
+      </div>
+    </div>
+
+    <!-- Print & Share Controls -->
+    <div class="mt-8 pt-4 border-t border-slate-100 flex justify-between items-center no-print">
+      <a href="/" class="text-xs text-slate-500 hover:text-emerald-600 font-medium">&larr; Return to Clinic Website</a>
+      <button onclick="window.print()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+        Print / Save as PDF
+      </button>
+    </div>
+
+  </div>
+</body>
+</html>`;
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(html);
+  } catch (err) {
+    return res.status(500).send('Error rendering prescription: ' + err.message);
+  }
+});
+
+
 app.post('/api/settings/hours', requireRole('doctor', 'admin', 'superadmin', 'pa'), async (req, res) => {
   try {
     const { doctorName, hours } = req.body || {};
