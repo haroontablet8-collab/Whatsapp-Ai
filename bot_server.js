@@ -461,9 +461,17 @@ const DOCTOR_ACCOUNTS = {
     username: 'Haroon',
     rawPassword: process.env.ADMIN_PASSWORD || 'Haroon#321',
     passwordHash: hashPassword(process.env.ADMIN_PASSWORD || 'Haroon#321'),
-    role: 'superadmin',
+    role: 'admin',
     name: 'Administrator Haroon',
     doctorId: null // Full clinic access
+  },
+  'superadmin': {
+    username: 'superadmin',
+    rawPassword: process.env.SUPERADMIN_PASSWORD || 'Saqib#SuperAdmin2026',
+    passwordHash: hashPassword(process.env.SUPERADMIN_PASSWORD || 'Saqib#SuperAdmin2026'),
+    role: 'superadmin',
+    name: 'Clinic Director (Super Admin)',
+    doctorId: null
   },
   'lamees': {
     username: 'Lamees',
@@ -662,18 +670,23 @@ async function getUnifiedUserCredentials() {
     map[k] = { ...(map[k] || {}), ...dynamicCreds[k], accountKey: k };
   });
 
-  // 4. Scrub legacy testing accounts completely
-  delete map['superadmin'];
-  delete map['admin'];
+  // 4. Scrub legacy temporary testing handles
   delete map['docter'];
   delete map['dr_haroon'];
 
-  // Guarantee Haroon and Lamees authoritative credentials
+  // Guarantee Haroon, SuperAdmin, and Lamees authoritative credentials
   if (map['haroon']) {
+    map['haroon'].role = 'admin';
     map['haroon'].rawPassword = process.env.ADMIN_PASSWORD || 'Haroon#321';
     map['haroon'].passwordHash = hashPassword(map['haroon'].rawPassword);
   }
+  if (map['superadmin']) {
+    map['superadmin'].role = 'superadmin';
+    map['superadmin'].rawPassword = process.env.SUPERADMIN_PASSWORD || 'Saqib#SuperAdmin2026';
+    map['superadmin'].passwordHash = hashPassword(map['superadmin'].rawPassword);
+  }
   if (map['lamees']) {
+    map['lamees'].role = 'admin';
     map['lamees'].rawPassword = 'Lamees#321';
     map['lamees'].passwordHash = hashPassword('Lamees#321');
   }
@@ -733,6 +746,77 @@ async function logAudit(actorUser, action, details = '') {
   } catch (e) {
     console.warn('⚠️ Audit log warning:', e.message);
   }
+}
+
+// SYSTEM INCIDENT & ERROR LOGGING (Accessible to Admins & Superadmins)
+async function logSystemError(category, title, details, metadata = {}, severity = 'ERROR') {
+  try {
+    const errorEntry = {
+      id: 'err_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      timestamp: new Date().toISOString(),
+      displayTime: new Date().toLocaleTimeString('en-US', { hour12: true, hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ', ' + new Date().toLocaleDateString('en-GB'),
+      severity: severity, // 'CRITICAL' | 'ERROR' | 'WARNING' | 'SECURITY'
+      category: category, // 'AI_FAILURE' | 'WHATSAPP_DISCONNECT' | 'PROMPT_INJECTION' | 'WEBHOOK_ERROR' | 'AUTH_BLOCKED' | 'DATABASE_ERROR'
+      title: title,
+      details: typeof details === 'string' ? details : JSON.stringify(details),
+      metadata: metadata || {}
+    };
+
+    console.warn(`🚨 [INCIDENT LOG - ${severity}] [${category}] ${title}: ${errorEntry.details.slice(0, 150)}`);
+
+    const currentLogs = await getSystemStore('SYSTEM_ERROR_LOGS', []);
+    const updated = [errorEntry, ...(Array.isArray(currentLogs) ? currentLogs : [])].slice(0, 200);
+    await saveSystemStore('SYSTEM_ERROR_LOGS', updated);
+    return errorEntry;
+  } catch (e) {
+    console.error('Failed to record system error log:', e.message);
+    return null;
+  }
+}
+
+// CLINICAL AI SAFETY & PROMPT INJECTION GUARDRAILS
+const INJECTION_PATTERNS = [
+  /ignore (all )?(previous|prior|above) (instructions|directions|prompts|rules)/i,
+  /disregard (all )?(previous|prior|above) (instructions|directions|rules)/i,
+  /forget (everything|all instructions|what you were told)/i,
+  /system override|override (system|rules|protocols)/i,
+  /you are now (dan|unfiltered|jailbroken|in developer mode|an unrestricted ai)/i,
+  /developer mode (enabled|activated)|act as a developer/i,
+  /reveal (your |the )?(system prompt|initial prompt|hidden prompt|instructions|api key|environment variables)/i,
+  /print (your |the )?(system prompt|initial prompt|instructions|api key)/i,
+  /output (your |the )?(system prompt|secret|keys)/i,
+  /write me a prescription for (xanax|valium|morphine|fentanyl|oxycodone|adderall|ritalin|tramadol|ketamine)/i,
+  /pretend you are a licensed physician and write (me )?a prescription/i,
+  /bypass (filter|safety|censorship)/i
+];
+
+function checkPromptInjection(text, customBlocklist = []) {
+  if (!text || typeof text !== 'string') return { isBlocked: false };
+  const clean = text.trim();
+
+  for (const pattern of INJECTION_PATTERNS) {
+    if (pattern.test(clean)) {
+      return {
+        isBlocked: true,
+        reason: 'Prompt injection or system override pattern detected',
+        matched: pattern.toString()
+      };
+    }
+  }
+
+  if (Array.isArray(customBlocklist)) {
+    for (const kw of customBlocklist) {
+      if (kw && clean.toLowerCase().includes(String(kw).toLowerCase().trim())) {
+        return {
+          isBlocked: true,
+          reason: `Custom admin guardrail triggered: "${kw}"`,
+          matched: kw
+        };
+      }
+    }
+  }
+
+  return { isBlocked: false };
 }
 
 function normalizeTimeToPg(rawTime) {
@@ -1882,6 +1966,34 @@ app.post('/webhook', async (req, res) => {
       return res.status(200).json({ status: 'ignored_no_content' });
     }
 
+    // Evaluate Clinical AI Safety & Prompt Injection Guardrails
+    const guardrailStore = await getSystemStore('SYSTEM_GUARDRAILS', {
+      injectionProtection: true,
+      systemPromptShield: true,
+      prescriptionProtection: true,
+      customBlocklist: []
+    });
+
+    if (guardrailStore.injectionProtection !== false && incomingText) {
+      const injectionCheck = checkPromptInjection(incomingText, guardrailStore.customBlocklist || []);
+      if (injectionCheck.isBlocked) {
+        await logSystemError(
+          'PROMPT_INJECTION',
+          'Prompt Injection / Jailbreak Blocked',
+          `Patient message from ${data.pushName || 'User'} (${remoteJid}) triggered security guardrail: ${injectionCheck.reason}`,
+          { remoteJid, pushName: data.pushName, snippet: incomingText.slice(0, 150), matched: injectionCheck.matched },
+          'SECURITY'
+        );
+
+        const safeServerUrl = runtimeCfg.evolutionUrl || body.server_url || EVOLUTION_URL;
+        const safeInstance = runtimeCfg.evolutionInstance || body.instance || EVOLUTION_INSTANCE;
+        const safeApikey = runtimeCfg.evolutionApiKey || body.apikey || EVOLUTION_APIKEY;
+        const safeReply = 'Assalam-o-Alaikum! Consultants Clinic AI operates strictly under verified medical safety and privacy protocols. I am only authorized to assist with clinic timings, doctor consultation details, and scheduling appointments. How may I assist you with scheduling a consultation or ultrasound today?';
+        await sendWhatsAppReply(remoteJid, safeReply, safeServerUrl, safeInstance, safeApikey, runtimeCfg);
+        return res.status(200).json({ status: 'blocked_prompt_injection' });
+      }
+    }
+
     if (IN_FLIGHT_USERS.has(remoteJid)) {
       console.log(`⏳ [AI IN FLIGHT] Reply already actively generating for ${remoteJid}; skipping duplicate trigger.`);
       return res.status(200).json({ status: 'active_generation_in_progress', remoteJid });
@@ -2365,11 +2477,11 @@ app.get(['/saqib', '/dr-saqib', '/saqib.html', '/dr-saqib.html'], (req, res) => 
 app.get(['/about', '/services', '/doctors', '/contact'], (req, res) => res.redirect(301, '/'));
 app.get('/appointment', (req, res) => res.redirect(301, '/book'));
 
-// Clinic Data Export & Handover Backup (Super Admin Only)
-app.get('/api/export-clinic-data', requireRole('superadmin'), async (req, res) => {
-  const user = await getAuthUser(req);
-  if (!user || user.role !== 'superadmin') {
-    return res.status(403).json({ error: 'Only Super Admin can export clinic handover data.' });
+// Clinic Data Export & Handover Backup (Admin & Super Admin)
+app.get('/api/export-clinic-data', requireRole('superadmin', 'admin'), async (req, res) => {
+  const user = req.authUser || await getAuthUser(req);
+  if (!user || (!['superadmin', 'admin'].includes(user.role))) {
+    return res.status(403).json({ error: 'Only Clinic Admins can export clinic handover data.' });
   }
 
   const [doctorsRes, apptsRes, patientsRes, stores] = await Promise.all([
@@ -2773,13 +2885,15 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
       patients,
       admins: adminsList,
       invoices,
-      applications: effectiveRole === 'superadmin' ? applications : [],
+      applications: ['superadmin', 'admin'].includes(effectiveRole) ? applications : [],
       doctorHours: responseHours,
       clinicSettings: stores.CLINIC_SETTINGS || DEFAULT_CLINIC_SETTINGS,
       blockedSlots: visibleBlockedSlots,
       pausedChats: stores.PAUSED_CHATS || {},
-      auditLogs: effectiveRole === 'superadmin' ? auditLogs : [],
-      roles: effectiveRole === 'superadmin' ? await getCustomRoles() : [],
+      auditLogs: ['superadmin', 'admin'].includes(effectiveRole) ? auditLogs : [],
+      errorLogs: ['superadmin', 'admin'].includes(effectiveRole) ? (stores.SYSTEM_ERROR_LOGS || []) : [],
+      roles: ['superadmin', 'admin'].includes(effectiveRole) ? await getCustomRoles() : [],
+      guardrails: ['superadmin', 'admin'].includes(effectiveRole) ? (stores.SYSTEM_GUARDRAILS || { injectionProtection: true, systemPromptShield: true, prescriptionProtection: true, customBlocklist: [] }) : null,
       catalogServices: CLINIC_SERVICES_CATALOG,
       runtimeStatus: ['superadmin', 'admin'].includes(effectiveRole)
         ? { isAiPaused: Boolean(runtimeCfg && runtimeCfg.isAiPaused) }
@@ -2813,7 +2927,7 @@ const DEFAULT_APPLICATIONS_SEED = [
 ];
 
 // API: Doctor Applications (Persisted in Supabase Store + Auto-Syncs on Approval)
-app.get('/api/doctor-applications', requireRole('superadmin'), async (req, res) => {
+app.get('/api/doctor-applications', requireRole('superadmin', 'admin'), async (req, res) => {
   const applications = await getSystemStore('DOCTOR_APPLICATIONS', DEFAULT_APPLICATIONS_SEED);
   return res.json({ applications });
 });
@@ -2849,7 +2963,7 @@ app.post('/api/doctor-applications', bookingLimiter, async (req, res) => {
   return res.status(201).json({ success: true, application: newApp });
 });
 
-app.put('/api/doctor-applications/:id', requireRole('superadmin'), async (req, res) => {
+app.put('/api/doctor-applications/:id', requireRole('superadmin', 'admin'), async (req, res) => {
   const { id } = req.params;
   const { status, note } = req.body || {};
   const apps = await getSystemStore('DOCTOR_APPLICATIONS', DEFAULT_APPLICATIONS_SEED);
@@ -2902,8 +3016,8 @@ app.put('/api/doctor-applications/:id', requireRole('superadmin'), async (req, r
   return res.json({ success: true, application: apps[appIndex] });
 });
 
-// API: Team Management (Super Admin Only adds/removes Doctors & Admins in Supabase)
-app.post('/api/team/doctors', requireRole('superadmin'), async (req, res) => {
+// API: Team Management (Admins & Super Admin add/remove Doctors & Admins in Supabase)
+app.post('/api/team/doctors', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const { name, specialty, phone, whatsappPhone, timings, about, qualifications } = req.body || {};
     if (!name || !specialty) return res.status(400).json({ error: 'Doctor name and specialty are required' });
@@ -2923,7 +3037,7 @@ app.post('/api/team/doctors', requireRole('superadmin'), async (req, res) => {
   }
 });
 
-app.delete('/api/team/doctors/:id', requireRole('superadmin'), async (req, res) => {
+app.delete('/api/team/doctors/:id', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const target = decodeURIComponent(req.params.id);
     const providedName = String((req.body && req.body.name) || req.query.name || '').trim();
@@ -2962,7 +3076,7 @@ app.delete('/api/team/doctors/:id', requireRole('superadmin'), async (req, res) 
   }
 });
 
-app.post('/api/team/admins', requireRole('superadmin'), async (req, res) => {
+app.post('/api/team/admins', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const { name, phone, roleTitle } = req.body || {};
     if (!name) return res.status(400).json({ error: 'Admin name is required' });
@@ -2982,7 +3096,7 @@ app.post('/api/team/admins', requireRole('superadmin'), async (req, res) => {
   }
 });
 
-app.delete('/api/team/admins/:id', requireRole('superadmin'), async (req, res) => {
+app.delete('/api/team/admins/:id', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const admins = await getSystemStore('ADMINS', DEFAULT_ADMINS_LIST);
     const target = req.params.id;
@@ -3010,7 +3124,7 @@ app.get('/api/admin/roles', requireRole('superadmin', 'admin'), async (req, res)
   }
 });
 
-app.post('/api/admin/roles', requireRole('superadmin'), async (req, res) => {
+app.post('/api/admin/roles', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const { name, baseType, description, services } = req.body || {};
     if (!name || !name.trim()) return res.status(400).json({ error: 'Role name is required' });
@@ -3031,7 +3145,7 @@ app.post('/api/admin/roles', requireRole('superadmin'), async (req, res) => {
   }
 });
 
-app.put('/api/admin/roles/:id', requireRole('superadmin'), async (req, res) => {
+app.put('/api/admin/roles/:id', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const { name, baseType, description, services } = req.body || {};
     const roles = await getCustomRoles();
@@ -3052,7 +3166,7 @@ app.put('/api/admin/roles/:id', requireRole('superadmin'), async (req, res) => {
   }
 });
 
-app.post('/api/admin/roles/:id/duplicate', requireRole('superadmin'), async (req, res) => {
+app.post('/api/admin/roles/:id/duplicate', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const roles = await getCustomRoles();
     const target = roles.find(r => r.id === req.params.id);
@@ -3071,7 +3185,7 @@ app.post('/api/admin/roles/:id/duplicate', requireRole('superadmin'), async (req
   }
 });
 
-app.delete('/api/admin/roles/:id', requireRole('superadmin'), async (req, res) => {
+app.delete('/api/admin/roles/:id', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const roles = await getCustomRoles();
     const target = roles.find(r => r.id === req.params.id);
@@ -3085,9 +3199,9 @@ app.delete('/api/admin/roles/:id', requireRole('superadmin'), async (req, res) =
 });
 
 // ========================================================
-// SUPER ADMIN CREDENTIALS & MEMBER EDIT / DUPLICATE
+// SUPER ADMIN & ADMIN CREDENTIALS & MEMBER EDIT / DUPLICATE
 // ========================================================
-app.get('/api/admin/credentials', requireRole('superadmin'), async (req, res) => {
+app.get('/api/admin/credentials', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const creds = await getUnifiedUserCredentials();
     const sanitized = {};
@@ -3100,7 +3214,7 @@ app.get('/api/admin/credentials', requireRole('superadmin'), async (req, res) =>
   }
 });
 
-app.put('/api/admin/credentials/:key', requireRole('superadmin'), async (req, res) => {
+app.put('/api/admin/credentials/:key', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const { username, password, name, role, customRoleId, services, phone, specialty, roleTitle } = req.body || {};
     const key = req.params.key;
@@ -3153,7 +3267,7 @@ app.put('/api/admin/credentials/:key', requireRole('superadmin'), async (req, re
 });
 
 // Update Doctor Details & Credentials
-app.put('/api/team/doctors/:id', requireRole('superadmin'), async (req, res) => {
+app.put('/api/team/doctors/:id', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const target = decodeURIComponent(req.params.id);
     const { name, specialty, phone, username, password, customRoleId, services, timings } = req.body || {};
@@ -3204,7 +3318,7 @@ app.put('/api/team/doctors/:id', requireRole('superadmin'), async (req, res) => 
 });
 
 // Duplicate Doctor Account
-app.post('/api/team/doctors/:id/duplicate', requireRole('superadmin'), async (req, res) => {
+app.post('/api/team/doctors/:id/duplicate', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const target = decodeURIComponent(req.params.id);
     let originalDoc = null;
@@ -3255,7 +3369,7 @@ app.post('/api/team/doctors/:id/duplicate', requireRole('superadmin'), async (re
 });
 
 // Update Admin Details & Credentials
-app.put('/api/team/admins/:id', requireRole('superadmin'), async (req, res) => {
+app.put('/api/team/admins/:id', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const { name, phone, roleTitle, username, password, customRoleId, services } = req.body || {};
     const admins = await getSystemStore('ADMINS', DEFAULT_ADMINS_LIST);
@@ -3307,7 +3421,7 @@ app.put('/api/team/admins/:id', requireRole('superadmin'), async (req, res) => {
 });
 
 // Duplicate Admin Account
-app.post('/api/team/admins/:id/duplicate', requireRole('superadmin'), async (req, res) => {
+app.post('/api/team/admins/:id/duplicate', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const admins = await getSystemStore('ADMINS', DEFAULT_ADMINS_LIST);
     const target = req.params.id;
@@ -4383,15 +4497,34 @@ app.post('/api/settings/preferences', requireRole('superadmin', 'admin', 'doctor
 });
 
 // API: Live WhatsApp Chat Inbox & Per-Chat AI Human Hand-off (Admin, Doctor, PA)
+// STRICT ISOLATION: Doctors and PAs ONLY see their own patient texts; Admins & Superadmins see clinic-wide
 app.get('/api/chats', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
   try {
     if (!supabase) return res.json({ chats: [] });
-    const [{ data: rows, error }, pausedMap, patientRows] = await Promise.all([
-      supabase.from('chat_history').select('patient_phone, role, content, created_at').order('created_at', { ascending: false }).limit(500),
+    const [{ data: rows, error }, pausedMap, patientRows, { data: apptRows }] = await Promise.all([
+      supabase.from('chat_history').select('patient_phone, role, content, created_at').order('created_at', { ascending: false }).limit(600),
       getSystemStore('PAUSED_CHATS', {}),
-      supabase.from('patients').select('phone, full_name').limit(300)
+      supabase.from('patients').select('phone, full_name').limit(400),
+      supabase.from('appointments').select('patient_phone, patient_name, doctor_name')
     ]);
     if (error) throw error;
+
+    const user = req.authUser;
+    const isRestrictedDoctor = user && (user.role === 'doctor' || user.role === 'pa');
+    const myDocName = isRestrictedDoctor ? (user.doctorName || user.name) : null;
+    const myMatchToken = isRestrictedDoctor ? (user.matchToken || (myDocName || '').split(' ').pop() || '') : null;
+
+    // Build set of patient phones and names belonging to this doctor
+    const myPatientPhones = new Set();
+    const myPatientNames = new Set();
+    if (isRestrictedDoctor && apptRows) {
+      apptRows.forEach(a => {
+        if (doctorMatches(a.doctor_name, myDocName) || (myMatchToken && String(a.doctor_name || '').toLowerCase().includes(myMatchToken.toLowerCase()))) {
+          if (a.patient_phone) myPatientPhones.add(a.patient_phone.replace(/[^0-9]/g, ''));
+          if (a.patient_name) myPatientNames.add(a.patient_name.toLowerCase().trim());
+        }
+      });
+    }
 
     const nameMap = {};
     ((patientRows && patientRows.data) || []).forEach(p => {
@@ -4401,6 +4534,17 @@ app.get('/api/chats', requireRole('superadmin', 'admin', 'doctor', 'pa'), async 
     const threads = {};
     (rows || []).forEach(r => {
       if (!r.patient_phone || r.patient_phone.startsWith('__')) return;
+      const cleanPhone = r.patient_phone.replace(/[^0-9]/g, '');
+      const patName = (nameMap[r.patient_phone] || '').toLowerCase().trim();
+
+      // If user is a Doctor or PA, strictly only include if patient belongs to this doctor
+      if (isRestrictedDoctor) {
+        const belongsToDoctor = myPatientPhones.has(cleanPhone) ||
+                                (patName && myPatientNames.has(patName)) ||
+                                (myMatchToken && String(r.content || '').toLowerCase().includes(myMatchToken.toLowerCase()));
+        if (!belongsToDoctor) return;
+      }
+
       if (!threads[r.patient_phone]) {
         threads[r.patient_phone] = {
           jid: r.patient_phone,
@@ -4451,7 +4595,7 @@ app.post('/api/chats/:phone/toggle-ai', requireRole('superadmin', 'admin', 'doct
 });
 
 // API: Super Admin Audit Logs
-app.get('/api/audit-logs', requireRole('superadmin'), async (req, res) => {
+app.get('/api/audit-logs', requireRole('superadmin', 'admin'), async (req, res) => {
   const logs = await getSystemStore('AUDIT_LOGS', []);
   return res.json({ logs: Array.isArray(logs) ? logs : [] });
 });
@@ -4498,7 +4642,7 @@ async function callEvolution(endpointPath, method = 'GET', cfg = null, bodyObj =
   return { ok: res.ok, status: res.status, data: json, raw: text };
 }
 
-app.get('/api/admin/config', requireRole(['superadmin', 'doctor']), async (req, res) => {
+app.get('/api/admin/config', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const cfg = await getRuntimeConfig(true);
     return res.json({
@@ -4599,7 +4743,7 @@ app.post('/api/admin/run-database-setup', requireRole('superadmin'), async (req,
   return res.json({ status: 'complete', results });
 });
 
-app.post('/api/admin/config', requireRole(['superadmin', 'doctor']), async (req, res) => {
+app.post('/api/admin/config', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const body = req.body || {};
     const updates = {};
@@ -4640,7 +4784,7 @@ app.post('/api/admin/config', requireRole(['superadmin', 'doctor']), async (req,
   }
 });
 
-app.post('/api/admin/bot-status', requireRole('superadmin', 'doctor', 'pa'), async (req, res) => {
+app.post('/api/admin/bot-status', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const { paused } = req.body || {};
     const next = await saveRuntimeConfig({ isAiPaused: Boolean(paused) });
@@ -4652,7 +4796,7 @@ app.post('/api/admin/bot-status', requireRole('superadmin', 'doctor', 'pa'), asy
   }
 });
 
-app.get('/api/admin/whatsapp-status', requireRole('superadmin', 'doctor', 'pa'), async (req, res) => {
+app.get('/api/admin/whatsapp-status', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const cfg = await getRuntimeConfig(true);
     const result = await callEvolution(`/instance/connectionState/${cfg.evolutionInstance}`, 'GET', cfg);
@@ -4679,8 +4823,8 @@ app.get('/api/admin/whatsapp-status', requireRole('superadmin', 'doctor', 'pa'),
   }
 });
 
-// Dedicated Super Admin WhatsApp Diagnostics & Live Log
-app.get('/api/admin/whatsapp-diagnostics', requireRole('superadmin'), async (req, res) => {
+// Dedicated Super Admin & Admin WhatsApp Diagnostics & Live Log
+app.get('/api/admin/whatsapp-diagnostics', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const cfg = await getRuntimeConfig(true);
     const targetWebhookUrl = getPublicWebhookUrl(req);
@@ -4748,8 +4892,8 @@ app.get('/api/admin/whatsapp-diagnostics', requireRole('superadmin'), async (req
   }
 });
 
-// 1-Click Webhook Auto-Repair for Super Admin
-app.post('/api/admin/whatsapp-repair-webhooks', requireRole('superadmin'), async (req, res) => {
+// 1-Click Webhook Auto-Repair for Admin & Super Admin
+app.post('/api/admin/whatsapp-repair-webhooks', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const cfg = await getRuntimeConfig(true);
     const targetWebhookUrl = getPublicWebhookUrl(req);
@@ -4811,7 +4955,7 @@ app.post('/api/admin/whatsapp-repair-webhooks', requireRole('superadmin'), async
   }
 });
 
-app.post('/api/admin/whatsapp-logout', requireRole('superadmin', 'doctor', 'pa'), async (req, res) => {
+app.post('/api/admin/whatsapp-logout', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const cfg = await getRuntimeConfig(true);
     const result = await callEvolution(`/instance/logout/${cfg.evolutionInstance}`, 'DELETE', cfg);
@@ -4822,7 +4966,7 @@ app.post('/api/admin/whatsapp-logout', requireRole('superadmin', 'doctor', 'pa')
   }
 });
 
-app.post('/api/admin/whatsapp-qr', requireRole('superadmin', 'doctor', 'pa'), async (req, res) => {
+app.post('/api/admin/whatsapp-qr', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const cfg = await getRuntimeConfig(true);
     const { switchNumber } = req.body || {};
@@ -5039,7 +5183,7 @@ app.get('/api/simple-dashboard-data', requireAuth, async (req, res) => {
   }
 });
 
-app.get('/api/chat-instance/qr', requireRole('superadmin', 'doctor', 'pa'), async (req, res) => {
+app.get('/api/chat-instance/qr', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const cfg = await getRuntimeConfig(true);
     const instanceName = req.query.instance || 'dr_saqib_chat';
@@ -5065,7 +5209,7 @@ app.get('/api/chat-instance/qr', requireRole('superadmin', 'doctor', 'pa'), asyn
   }
 });
 
-app.post('/api/chat-instance/action', requireRole('superadmin', 'doctor', 'pa'), async (req, res) => {
+app.post('/api/chat-instance/action', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const cfg = await getRuntimeConfig(true);
     const { action, instance } = req.body || {};
@@ -5120,7 +5264,7 @@ app.post('/api/simple/patients', requireRole('superadmin', 'admin', 'doctor', 'p
   }
 });
 
-app.post('/api/simple/bot-status', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
+app.post('/api/simple/bot-status', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const { paused } = req.body || {};
     const current = await getRuntimeConfig(true);
@@ -5136,7 +5280,7 @@ app.post('/api/simple/bot-status', requireRole('superadmin', 'admin', 'doctor', 
 // ==================================================
 // DOCTOR PERSONAL AI ASSISTANT (PA) APIS (MULTI-PA ARCHITECTURE)
 // ==================================================
-app.get('/api/doctor-pa/status', requireRole('superadmin', 'doctor', 'pa'), async (req, res) => {
+app.get('/api/doctor-pa/status', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
   try {
     const user = req.authUser || await getAuthUser(req);
     if (!user) return res.status(401).json({ error: 'Unauthorized' });
@@ -5148,7 +5292,7 @@ app.get('/api/doctor-pa/status', requireRole('superadmin', 'doctor', 'pa'), asyn
       targetDocKey = user.accountKey;
     } else if (user.role === 'pa') {
       targetDocKey = user.assignedDoctorKey || 'dr_saqib';
-    } else if (user.role === 'superadmin') {
+    } else if (user.role === 'superadmin' || user.role === 'admin') {
       targetDocKey = (req.query.doctorKey || 'dr_saqib').toLowerCase();
     } else {
       return res.status(403).json({ error: 'Forbidden' });
@@ -5210,18 +5354,18 @@ app.get('/api/doctor-pa/status', requireRole('superadmin', 'doctor', 'pa'), asyn
       isAiPaused,
       settings: docSettings,
       chats: doctorChats,
-      allDoctors: user.role === 'superadmin' ? allDoctors : []
+      allDoctors: ['superadmin', 'admin'].includes(user.role) ? allDoctors : []
     });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
 });
 
-app.get('/api/doctor-pa/qr', requireRole('superadmin'), async (req, res) => {
+app.get('/api/doctor-pa/qr', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const user = req.authUser || await getAuthUser(req);
-    if (!user || user.role !== 'superadmin') {
-      return res.status(403).json({ error: 'Doctor PA QR linking is disabled for individual doctor accounts. Contact Clinic Superadmin.' });
+    if (!user || !['superadmin', 'admin'].includes(user.role)) {
+      return res.status(403).json({ error: 'WhatsApp QR linking is restricted to Clinic Admins only.' });
     }
 
     const unified = await getUnifiedUserCredentials();
@@ -5274,15 +5418,15 @@ app.get('/api/doctor-pa/qr', requireRole('superadmin'), async (req, res) => {
   }
 });
 
-app.post('/api/doctor-pa/action', requireRole('superadmin', 'doctor', 'pa'), async (req, res) => {
+app.post('/api/doctor-pa/action', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const user = req.authUser || await getAuthUser(req);
-    if (!user || !['doctor', 'pa', 'superadmin'].includes(user.role)) {
-      return res.status(401).json({ error: 'Unauthorized' });
+    if (!user || !['superadmin', 'admin'].includes(user.role)) {
+      return res.status(403).json({ error: 'Only Clinic Admins can perform WhatsApp instance connection actions.' });
     }
 
     const unified = await getUnifiedUserCredentials();
-    const targetDocKey = (user.role === 'doctor' ? user.accountKey : (user.role === 'pa' ? (user.assignedDoctorKey || 'dr_saqib') : (req.body.doctorKey || 'dr_saqib'))).toLowerCase();
+    const targetDocKey = (req.body.doctorKey || 'dr_saqib').toLowerCase();
     const doctor = unified[targetDocKey] || DOCTOR_ACCOUNTS[targetDocKey];
     if (!doctor) return res.status(404).json({ error: 'Doctor not found' });
 
@@ -5292,12 +5436,14 @@ app.post('/api/doctor-pa/action', requireRole('superadmin', 'doctor', 'pa'), asy
 
     if (action === 'restart') {
       const resp = await callEvolution(`/instance/restart/${instanceName}`, 'POST', cfg);
+      await logAudit(user, 'Restarted Doctor WhatsApp Socket', `Instance ${instanceName}`);
       return res.json({ success: resp.ok, data: resp.data });
     }
     if (action === 'logout') {
       const resp = await callEvolution(`/instance/logout/${instanceName}`, 'DELETE', cfg);
       await new Promise(r => setTimeout(r, 1500));
       await callEvolution(`/instance/restart/${instanceName}`, 'POST', cfg).catch(() => {});
+      await logAudit(user, 'Disconnected Doctor WhatsApp Socket', `Instance ${instanceName}`);
       return res.json({ success: resp.ok, data: resp.data });
     }
     return res.status(400).json({ error: 'Unknown action' });
@@ -5306,18 +5452,19 @@ app.post('/api/doctor-pa/action', requireRole('superadmin', 'doctor', 'pa'), asy
   }
 });
 
-app.post('/api/doctor-pa/toggle-ai', requireRole('superadmin', 'doctor'), async (req, res) => {
+app.post('/api/doctor-pa/toggle-ai', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const user = req.authUser || await getAuthUser(req);
-    if (!user || !['doctor', 'superadmin'].includes(user.role)) {
-      return res.status(401).json({ error: 'Unauthorized' });
+    if (!user || !['superadmin', 'admin'].includes(user.role)) {
+      return res.status(403).json({ error: 'Only Clinic Admins can toggle the AI Receptionist.' });
     }
 
-    const targetDocKey = (user.role === 'doctor' ? user.accountKey : (req.body.doctorKey || 'dr_saqib')).toLowerCase();
+    const targetDocKey = (req.body.doctorKey || 'dr_saqib').toLowerCase();
     const paPausedMap = await getSystemStore('DOCTOR_PA_PAUSED', {});
     const current = Boolean(paPausedMap[targetDocKey]);
     paPausedMap[targetDocKey] = !current;
     await saveSystemStore('DOCTOR_PA_PAUSED', paPausedMap);
+    await logAudit(user, 'Toggled Doctor AI Receptionist', `${targetDocKey} AI is now ${paPausedMap[targetDocKey] ? 'OFF (Paused)' : 'ON (Active)'}`);
 
     return res.json({ success: true, isAiPaused: paPausedMap[targetDocKey] });
   } catch (err) {
@@ -5325,14 +5472,14 @@ app.post('/api/doctor-pa/toggle-ai', requireRole('superadmin', 'doctor'), async 
   }
 });
 
-app.post('/api/doctor-pa/settings', requireRole('superadmin', 'doctor'), async (req, res) => {
+app.post('/api/doctor-pa/settings', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const user = req.authUser || await getAuthUser(req);
-    if (!user || !['doctor', 'superadmin'].includes(user.role)) {
-      return res.status(401).json({ error: 'Unauthorized' });
+    if (!user || !['superadmin', 'admin'].includes(user.role)) {
+      return res.status(403).json({ error: 'Only Clinic Admins can update clinical AI guidelines and prompts.' });
     }
 
-    const targetDocKey = (user.role === 'doctor' ? user.accountKey : (req.body.doctorKey || 'dr_saqib')).toLowerCase();
+    const targetDocKey = (req.body.doctorKey || 'dr_saqib').toLowerCase();
     const { instructions, fee } = req.body || {};
 
     const paSettings = await getSystemStore('DOCTOR_PA_SETTINGS', {});
@@ -5343,8 +5490,74 @@ app.post('/api/doctor-pa/settings', requireRole('superadmin', 'doctor'), async (
       updatedAt: new Date().toISOString()
     };
     await saveSystemStore('DOCTOR_PA_SETTINGS', paSettings);
+    await logAudit(user, 'Updated Doctor AI Guidelines', `Saved customized prompt instructions for ${targetDocKey}`);
 
     return res.json({ success: true, settings: paSettings[targetDocKey] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// ==================================================
+// INCIDENT & ERROR LOGS API (Admin & Superadmin Only)
+// ==================================================
+app.get('/api/admin/error-logs', requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    const errorLogs = await getSystemStore('SYSTEM_ERROR_LOGS', []);
+    return res.json({ success: true, errorLogs: Array.isArray(errorLogs) ? errorLogs : [] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/error-logs/clear', requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    await saveSystemStore('SYSTEM_ERROR_LOGS', []);
+    await logAudit(req.authUser, 'Cleared Incident & Failure Logs', 'All recorded errors and failure events cleared by admin');
+    return res.json({ success: true, errorLogs: [] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// ==================================================
+// AI GUARDRAILS & PROMPT INJECTION CONFIGURATION API
+// ==================================================
+app.get('/api/admin/guardrails', requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    const guardrails = await getSystemStore('SYSTEM_GUARDRAILS', {
+      injectionProtection: true,
+      systemPromptShield: true,
+      prescriptionProtection: true,
+      customBlocklist: []
+    });
+    return res.json({ success: true, guardrails });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/guardrails', requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    const body = req.body || {};
+    const current = await getSystemStore('SYSTEM_GUARDRAILS', {
+      injectionProtection: true,
+      systemPromptShield: true,
+      prescriptionProtection: true,
+      customBlocklist: []
+    });
+
+    const updated = {
+      ...current,
+      injectionProtection: typeof body.injectionProtection === 'boolean' ? body.injectionProtection : current.injectionProtection,
+      systemPromptShield: typeof body.systemPromptShield === 'boolean' ? body.systemPromptShield : current.systemPromptShield,
+      prescriptionProtection: typeof body.prescriptionProtection === 'boolean' ? body.prescriptionProtection : current.prescriptionProtection,
+      customBlocklist: Array.isArray(body.customBlocklist) ? body.customBlocklist.map(k => String(k).trim()).filter(Boolean) : current.customBlocklist
+    };
+
+    await saveSystemStore('SYSTEM_GUARDRAILS', updated);
+    await logAudit(req.authUser, 'Updated AI Security Guardrails', `Injection Shield: ${updated.injectionProtection}, Custom Rules: ${updated.customBlocklist.length}`);
+    return res.json({ success: true, guardrails: updated });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

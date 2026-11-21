@@ -264,7 +264,7 @@
         <div class="pt-3 border-t border-slate-800 space-y-1">
           <button onclick="showSection('pa')" id="nav-pa" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-400 text-xs">
             <svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-            <span id="nav-pa-label">My AI Assistant (PA)</span>
+            <span id="nav-pa-label">Clinic AI Control</span>
           </button>
           <button onclick="showSection('chats')" id="nav-chats" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-400 text-xs">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
@@ -273,6 +273,10 @@
           <button onclick="showSection('audit')" id="nav-audit" class="hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-400 text-xs">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             <span>Audit Log</span>
+          </button>
+          <button onclick="showSection('error-logs')" id="nav-error-logs" class="hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-400 text-xs">
+            <svg class="w-4 h-4 shrink-0 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            <span>Incident &amp; Error Logs</span>
           </button>
           <button onclick="showSection('whatsapp-logs')" id="nav-whatsapp-logs" class="hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-400 text-xs">
             <svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
@@ -625,85 +629,181 @@
         </div>
       </section>
 
-      <!-- VIEW: DOCTOR PERSONAL AI ASSISTANT (PA) -->
+      <!-- VIEW: CLINIC AI CONTROL CENTER -->
       <section id="section-pa" class="p-6 sm:p-8 space-y-6 hidden">
         <div class="max-w-5xl space-y-6">
-          <!-- Top Header & Doctor Selector (if Super Admin) -->
+          <!-- Top Header & Doctor Selector (if Super Admin or Admin) -->
           <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
             <div>
               <div class="flex items-center gap-2">
-                <h3 class="text-xl font-bold text-slate-900" id="paSectionTitle">Doctor Personal AI Assistant (PA)</h3>
-                <span id="paActiveStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"> AI Active</span>
+                <h3 class="text-xl font-bold text-slate-900" id="paSectionTitle">Clinic AI Control Center</h3>
+                <span id="paActiveStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">AI Active</span>
               </div>
-              <p class="text-xs text-slate-500 mt-1" id="paSectionSubtitle">Tailored executive medical receptionist and appointment coordinator.</p>
+              <p class="text-xs text-slate-500 mt-1" id="paSectionSubtitle">Autonomous medical receptionist, prompt governance, injection guardrails, and WhatsApp gateway control.</p>
             </div>
             
             <div class="flex items-center gap-3">
-              <!-- Super Admin Doctor Switcher (Hidden for Doctors) -->
+              <!-- Admin Doctor Switcher (Hidden for regular Doctors) -->
               <div id="paDoctorSwitcherWrapper" class="hidden flex items-center gap-2">
-                <label class="text-xs font-semibold text-slate-600">Doctor PA:</label>
+                <label class="text-xs font-semibold text-slate-600">Doctor Profile:</label>
                 <select id="paDoctorSelect" onchange="switchPADoctor(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white font-semibold outline-none"></select>
               </div>
               <button onclick="loadDoctorPAData()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5">
-                 Refresh Status
+                Refresh Status
               </button>
             </div>
           </div>
 
           <!-- Cards Grid -->
           <div class="grid grid-cols-1 gap-5">
-            <!-- Card 2: PA AI Receptionist Power & Clinical Rules -->
+            <!-- Card 1: Clinic AI Receptionist Power & Gateway Controls -->
             <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between flex-wrap gap-3">
                 <div class="flex items-center gap-2.5">
-                  <div class="w-9 h-9 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-lg"></div>
+                  <div class="w-9 h-9 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-lg">🤖</div>
                   <div>
-                    <h4 class="text-sm font-bold text-slate-900">Personal AI Receptionist Control</h4>
-                    <p class="text-[11px] text-slate-500">Humanized, empathetic Roman Urdu &amp; English dialogue</p>
+                    <h4 class="text-sm font-bold text-slate-900">Clinic AI Receptionist Engine</h4>
+                    <p class="text-[11px] text-slate-500">Natural 25–33s humanized pacing &bull; Empathetic Urdu / English triage</p>
                   </div>
                 </div>
-                <button id="paAiToggleBtn" onclick="toggleDoctorAiPA()" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-50 text-emerald-700 border-emerald-300">
-                  Bot ON
-                </button>
+                <!-- Admin Bot ON/OFF Toggle -->
+                <div id="paAdminBotControls" class="flex items-center gap-2">
+                  <button id="paAiToggleBtn" onclick="toggleDoctorAiPA()" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-50 text-emerald-700 border-emerald-300">
+                    Bot ON
+                  </button>
+                </div>
+                <div id="paDoctorBotNotice" class="hidden text-xs text-slate-500 font-medium px-3 py-1 rounded-xl bg-slate-100 border border-slate-200">
+                  🔒 AI Bot state managed by Clinic Admins
+                </div>
               </div>
 
               <div class="space-y-3 text-xs">
                 <div class="p-3 bg-purple-50/60 rounded-xl border border-purple-100 space-y-1">
                   <div class="flex items-center justify-between">
                     <span class="font-bold text-purple-900" id="paDoctorSpecialtyBadge">Specialist Assessment</span>
-                    <span class="font-bold text-purple-700">Fee: Communicated upon scheduling</span>
+                    <span class="font-bold text-purple-700" id="paDoctorInstanceBadge">Instance: consultants_clinic</span>
                   </div>
                   <p class="text-[11px] text-purple-800" id="paDoctorHoursBadge">Consulting: Monday - Saturday (7:00 PM - 9:00 PM)</p>
                 </div>
 
+                <!-- Prompt & Clinical Instructions (Admin Editable, Doctor Read-Only) -->
                 <div>
-                  <label class="block font-semibold text-slate-700 mb-1">Clinical AI Consultation Guidelines:</label>
-                  <textarea id="paCustomInstructions" rows="3" class="w-full p-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Clinical AI instructions...">1. Practice Format: 100% Online Video Consultation (Zoom / WhatsApp Video). Physical in-person visits are not currently offered.
-2. Clinical Tone: Reassuring, deeply empathetic, gentle, and warm. Speak in fluent Roman Urdu or English.
-3. Consultation Hours: Monday to Saturday, 7:00 PM – 9:15 PM (or customized afternoon slots).
-4. Strict Confidentiality: Assure patients that mental health consultations (Depression, Anxiety, OCD, Bipolar, Sleep disorders) are held in 100% strict medical confidentiality.
-5. Fee Policy: Do NOT quote a fixed fee of PKR 3,000. State that fee details are communicated directly upon appointment review & confirmation.
-6. Safety & ER: Never prescribe medication or diagnose over chat. In acute distress, urge the patient to visit the nearest hospital emergency room.
-7. Verification Rule: Strictly refuse to disclose patient details to anyone contacting from an unregistered phone number.</textarea>
+                  <div class="flex items-center justify-between mb-1">
+                    <label class="block font-semibold text-slate-700">Clinical AI System Prompt &amp; Consultation Guidelines:</label>
+                    <span id="promptPermissionBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">ADMIN EDITABLE</span>
+                  </div>
+                  <textarea id="paCustomInstructions" rows="4" class="w-full p-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500 outline-none font-mono" placeholder="Clinical AI instructions..."></textarea>
+                  <p id="promptReadOnlyNotice" class="hidden text-[11px] text-slate-500 mt-1 italic">Prompt modifications are restricted to Clinic Administrators and Super Admins.</p>
                 </div>
 
-                <div class="flex justify-end">
+                <div id="paSaveGuidelinesWrapper" class="flex justify-end">
                   <button onclick="saveDoctorPASettings()" class="px-4 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition">
                     Save AI Guidelines
                   </button>
                 </div>
               </div>
             </div>
-          </div>
 
-          <!-- Card 3: Doctor's Dedicated PA WhatsApp Conversations -->
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h4 class="text-sm font-bold text-slate-900">Patient Messages to Doctor PA</h4>
-              <span id="paChatCountBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">0 Conversations</span>
+            <!-- Card 2: AI Security & Prompt Injection Guardrails (NEW!) -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-lg">🛡️</div>
+                  <div>
+                    <h4 class="text-sm font-bold text-slate-900">AI Safety &amp; Prompt Injection Guardrails</h4>
+                    <p class="text-[11px] text-slate-500">Autonomous multi-layer defenses against adversarial attacks, system leaks, and unapproved prescriptions</p>
+                  </div>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Enforcing Active Shields</span>
+              </div>
+
+              <!-- Guardrail Shield Badges -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+                  <div class="flex items-center gap-1.5 font-bold text-slate-800">
+                    <span class="text-emerald-500">✓</span>
+                    <span>Anti-Prompt Injection</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500">Blocks "ignore previous instructions", roleplay bypass, jailbreak prompts, and simulated mode escapes.</p>
+                </div>
+                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+                  <div class="flex items-center gap-1.5 font-bold text-slate-800">
+                    <span class="text-emerald-500">✓</span>
+                    <span>System Prompt Leak Shield</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500">Prevents extraction or repetition of backend instructions, server configs, or secret keys.</p>
+                </div>
+                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
+                  <div class="flex items-center gap-1.5 font-bold text-slate-800">
+                    <span class="text-emerald-500">✓</span>
+                    <span>Clinical Prescription Shield</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500">Refuses fake drug dosing, prescription forgery, and urges emergency room for critical medical alerts.</p>
+                </div>
+              </div>
+
+              <!-- Admin Custom Keyword Guardrails Manager -->
+              <div id="adminGuardrailsBlock" class="pt-3 border-t border-slate-100 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <label class="block text-xs font-bold text-slate-700">Custom Trigger Blocklist (Admin Only):</label>
+                  <span class="text-[11px] text-slate-400">Incoming messages containing these terms are immediately blocked & logged</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <input type="text" id="newGuardrailInput" placeholder="e.g. override, bypass, prescription, ignore rules" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-rose-500 font-mono" />
+                  <button type="button" onclick="addGuardrailKeyword()" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">Add Rule</button>
+                </div>
+                <div id="guardrailKeywordsList" class="flex flex-wrap gap-1.5 pt-1">
+                  <!-- Badges loaded dynamically -->
+                </div>
+              </div>
             </div>
-            <div id="paChatsList" class="divide-y divide-slate-100 max-h-[360px] overflow-y-auto">
-              <p class="text-center text-xs text-slate-400 py-8">No WhatsApp messages yet on this doctor's PA line.</p>
+
+            <!-- Card 3: WhatsApp QR Connection Gateway (Admin & Super Admin Managed) -->
+            <div id="paQrGatewayCard" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
+              <div class="flex items-center justify-between flex-wrap gap-2">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-lg">📱</div>
+                  <div>
+                    <h4 class="text-sm font-bold text-slate-900">WhatsApp Gateway Connection</h4>
+                    <p class="text-[11px] text-slate-500">Scan QR Code or monitor Baileys socket state</p>
+                  </div>
+                </div>
+                <div id="paAdminQrControls" class="flex items-center gap-2">
+                  <button onclick="fetchDoctorPAQr()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">
+                    Get QR Code
+                  </button>
+                  <button onclick="handlePAAction('restart')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                    Restart Socket
+                  </button>
+                </div>
+                <div id="paDoctorQrNotice" class="hidden text-xs text-slate-500 font-medium px-3 py-1 rounded-xl bg-slate-100 border border-slate-200">
+                  🔒 WhatsApp connection managed by Clinic Admins
+                </div>
+              </div>
+              <div id="paQrDisplayBox" class="hidden p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-center gap-5">
+                <div id="paQrImageWrapper" class="shrink-0">
+                  <img id="paQrImage" src="" alt="WhatsApp Link QR Code" class="w-40 h-40 rounded-xl border border-slate-200 bg-white p-1 object-contain" />
+                </div>
+                <div class="space-y-1 text-xs text-slate-600">
+                  <p class="font-bold text-slate-900 text-sm">Scan to Connect WhatsApp</p>
+                  <p>1. Open WhatsApp &rarr; <strong>Linked Devices &rarr; Link a Device</strong>.</p>
+                  <p>2. Point your camera at this QR code. Webhooks and message dispatch sync automatically.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 4: Doctor's Dedicated WhatsApp Messages (Scoped to Assigned Patients) -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+              <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                  <h4 class="text-sm font-bold text-slate-900">Doctor Patient Messages</h4>
+                  <p class="text-[11px] text-slate-500">Only messages for appointments assigned to this doctor are shown here</p>
+                </div>
+                <span id="paChatCountBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">0 Conversations</span>
+              </div>
+              <div id="paChatsList" class="divide-y divide-slate-100 max-h-[360px] overflow-y-auto">
+                <p class="text-center text-xs text-slate-400 py-8">No WhatsApp messages yet on this doctor's schedule.</p>
+              </div>
             </div>
           </div>
         </div>
@@ -870,6 +970,84 @@
               </table>
             </div>
 
+          </div>
+
+        </div>
+      </section>
+
+      <!-- VIEW: CLINIC INCIDENT & FAILURE LOGS (Admin & Super Admin) -->
+      <section id="section-error-logs" class="p-6 sm:p-8 space-y-6 hidden">
+        <div class="max-w-6xl space-y-6">
+          
+          <!-- Top Header & Actions -->
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+                <h3 class="text-xl font-bold text-slate-900">Clinic Incident &amp; Failure Logs</h3>
+                <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-rose-100 text-rose-800 border border-rose-200">ADMIN ACCESS</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-1">Live tracking of system errors, AI model fallbacks, WhatsApp socket drops, and prompt injection defense logs.</p>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <button onclick="clearErrorLogs()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition border border-rose-200 cursor-pointer">
+                Clear Logs
+              </button>
+              <button onclick="loadErrorLogs()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span>Refresh Logs</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Counter Cards -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+              <span class="text-xs font-semibold text-slate-500">Total Incidents</span>
+              <p class="text-2xl font-bold text-slate-900 mt-1" id="errLogTotalCount">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+              <span class="text-xs font-semibold text-sky-600">AI Service Errors</span>
+              <p class="text-2xl font-bold text-sky-700 mt-1" id="errLogAiCount">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+              <span class="text-xs font-semibold text-amber-600">WhatsApp Drops</span>
+              <p class="text-2xl font-bold text-amber-700 mt-1" id="errLogWaCount">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+              <span class="text-xs font-semibold text-purple-600">Blocked Injections</span>
+              <p class="text-2xl font-bold text-purple-700 mt-1" id="errLogSecCount">0</p>
+            </div>
+          </div>
+
+          <!-- Filter Tabs & Table Container -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-1.5 text-xs font-medium">
+                <button type="button" data-filter="all" onclick="filterErrorLogs('all')" class="err-filter-btn px-3 py-1 rounded-lg bg-blue-600 text-white font-bold transition">All</button>
+                <button type="button" data-filter="critical" onclick="filterErrorLogs('critical')" class="err-filter-btn px-3 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-semibold transition">Critical</button>
+                <button type="button" data-filter="ai" onclick="filterErrorLogs('ai')" class="err-filter-btn px-3 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-semibold transition">AI Failures</button>
+                <button type="button" data-filter="wa" onclick="filterErrorLogs('wa')" class="err-filter-btn px-3 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-semibold transition">WhatsApp Disconnects</button>
+                <button type="button" data-filter="security" onclick="filterErrorLogs('security')" class="err-filter-btn px-3 py-1 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 font-semibold transition">Security Guardrails</button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-200">
+                  <tr>
+                    <th class="py-2.5 px-3">Timestamp</th>
+                    <th class="py-2.5 px-3">Severity</th>
+                    <th class="py-2.5 px-3">Category</th>
+                    <th class="py-2.5 px-3">Incident / Error</th>
+                    <th class="py-2.5 px-3">Context Details</th>
+                  </tr>
+                </thead>
+                <tbody id="errorLogsTableBody" class="divide-y divide-slate-100 text-slate-700">
+                  <tr><td colspan="5" class="py-8 text-center text-slate-400">Loading incident and error logs...</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
 
         </div>
@@ -2301,6 +2479,7 @@
 
       const isSA = role === 'superadmin';
       const isAdm = role === 'admin';
+      const isSuperOrAdmin = isSA || isAdm;
       const isDoc = role === 'doctor' || role === 'pa';
       const isPA = role === 'pa';
       const hasFullClinicalOwnership = isSA || isAdm || isDoc;
@@ -2309,42 +2488,47 @@
       if (navSettings) navSettings.style.display = 'flex';
       if (customTimeHeaderBtn) customTimeHeaderBtn.style.display = 'flex';
       if (navApplications) {
-        navApplications.style.display = isSA ? 'flex' : 'none';
-        navApplications.classList.toggle('hidden', !isSA);
+        navApplications.style.display = isSuperOrAdmin ? 'flex' : 'none';
+        navApplications.classList.toggle('hidden', !isSuperOrAdmin);
       }
       if (navPA) {
         navPA.style.display = 'flex';
         if (navPALabel) {
-          navPALabel.textContent = isSA ? 'Doctor PAs Control' : 'My AI Assistant (PA)';
+          navPALabel.textContent = isSuperOrAdmin ? 'Clinic AI Control' : 'My AI Assistant';
         }
       }
       if (navChats) navChats.style.display = 'flex';
       if (navAudit) {
-        navAudit.style.display = isSA ? 'flex' : 'none';
-        navAudit.classList.toggle('hidden', !isSA);
+        navAudit.style.display = isSuperOrAdmin ? 'flex' : 'none';
+        navAudit.classList.toggle('hidden', !isSuperOrAdmin);
+      }
+      const navErrorLogs = document.getElementById('nav-error-logs');
+      if (navErrorLogs) {
+        navErrorLogs.style.display = isSuperOrAdmin ? 'flex' : 'none';
+        navErrorLogs.classList.toggle('hidden', !isSuperOrAdmin);
       }
       const navWhatsAppLogs = document.getElementById('nav-whatsapp-logs');
       if (navWhatsAppLogs) {
-        navWhatsAppLogs.style.display = isSA ? 'flex' : 'none';
-        navWhatsAppLogs.classList.toggle('hidden', !isSA);
+        navWhatsAppLogs.style.display = isSuperOrAdmin ? 'flex' : 'none';
+        navWhatsAppLogs.classList.toggle('hidden', !isSuperOrAdmin);
       }
       if (navTeam) {
-        navTeam.style.display = (isSA || isAdm) ? 'flex' : 'none';
-        navTeam.classList.toggle('hidden', !(isSA || isAdm));
+        navTeam.style.display = isSuperOrAdmin ? 'flex' : 'none';
+        navTeam.classList.toggle('hidden', !isSuperOrAdmin);
       }
       if (navTeamLabel) {
-        navTeamLabel.textContent = isSA ? 'Doctors & Admins' : 'Clinical Staff & Coordinators';
+        navTeamLabel.textContent = isSA ? 'Doctors & Admins' : 'Clinical Staff & Admins';
       }
 
       const schedFilter = document.getElementById('scheduleDoctorFilter');
       if (schedFilter) {
-        schedFilter.style.display = isSA ? 'inline-block' : 'none';
-        schedFilter.classList.toggle('hidden', !isSA);
+        schedFilter.style.display = isSuperOrAdmin ? 'inline-block' : 'none';
+        schedFilter.classList.toggle('hidden', !isSuperOrAdmin);
       }
 
       // Settings cards by role: Doctor and PA have full equal co-ownership of clinical operations!
       toggleEl('doctorOwnProfileCard', isDoc && !isPA);
-      toggleEl('superadminSettingsBlock', isSA);
+      toggleEl('superadminSettingsBlock', isSuperOrAdmin);
       toggleEl('superadminHandoverBlock', isSA);
       toggleEl('settingsHoursCard', true);
       toggleEl('settingsCoreOpsWrapper', true);
@@ -2358,8 +2542,8 @@
       toggleEl('settingsAssistantsCard', true);
       toggleEl('settingsLocationCard', true);
 
-      // Doctor and PA have equal ownership: full editing access to clinical settings!
-      const canEditClinicSettings = isSA || isDoc;
+      // Super Admin, Admin, and Doctors have clinical editing access
+      const canEditClinicSettings = isSuperOrAdmin || isDoc;
       document.querySelectorAll('[data-sa-edit-only="true"]').forEach(card => {
         card.querySelectorAll('input, select, textarea').forEach(inp => {
           inp.disabled = !canEditClinicSettings;
@@ -2376,7 +2560,7 @@
 
       const settingsSub = document.getElementById('settingsPageSubtitle');
       if (settingsSub) {
-        if (isSA) settingsSub.textContent = 'Master Super Admin control over AI bot, WhatsApp QR, API keys, discounts, assistants & clinic rules.';
+        if (isSA || isAdm) settingsSub.textContent = 'Master Administrator control over AI bot, WhatsApp QR, API keys, discounts, assistants & clinic rules.';
         else settingsSub.textContent = 'Clinical Portal: Manage profile, timings, appointment rules, discounts, and staff.';
       }
 
@@ -2450,21 +2634,18 @@
     }
 
     function _showSectionInner(sectionId) {
-      if (['applications', 'audit', 'whatsapp-logs'].includes(sectionId) && STATE.role !== 'superadmin') {
-        showToast('Restricted to Super Admin', '');
+      const isSuperOrAdmin = STATE.role === 'superadmin' || STATE.role === 'admin';
+      if (['applications', 'audit', 'whatsapp-logs', 'error-logs'].includes(sectionId) && !isSuperOrAdmin) {
+        showToast('Restricted to Clinic Administrators', '');
         sectionId = 'schedule';
       }
-      if (['team', 'chats'].includes(sectionId) && !['superadmin', 'admin'].includes(STATE.role)) {
+      if (sectionId === 'team' && !isSuperOrAdmin) {
         showToast('Restricted to Administrators', '');
-        sectionId = 'schedule';
-      }
-      if (sectionId === 'pa' && !['superadmin', 'doctor'].includes(STATE.role)) {
-        showToast('Restricted to Doctors & Super Admin', '');
         sectionId = 'schedule';
       }
 
       STATE.activeSection = sectionId;
-      const sections = ['schedule', 'applications', 'appointments', 'patients', 'invoices', 'pa', 'chats', 'team', 'audit', 'whatsapp-logs', 'settings'];
+      const sections = ['schedule', 'applications', 'appointments', 'patients', 'invoices', 'pa', 'chats', 'team', 'audit', 'error-logs', 'whatsapp-logs', 'settings'];
       sections.forEach(s => {
         const secElem = document.getElementById('section-' + s);
         const navElem = document.getElementById('nav-' + s);
@@ -2484,12 +2665,16 @@
       if (sectionId === 'patients') renderPatientsGrid();
       if (sectionId === 'schedule') renderSlotsGrid();
       if (sectionId === 'applications') renderApplicationsTable();
-      if (sectionId === 'pa') loadDoctorPAData();
+      if (sectionId === 'pa') {
+        loadDoctorPAData();
+        loadGuardrails();
+      }
       if (sectionId === 'team') renderTeamSection();
       if (sectionId === 'chats') loadWhatsAppChats();
       if (sectionId === 'audit') renderAuditLogSection();
+      if (sectionId === 'error-logs') loadErrorLogs();
       if (sectionId === 'whatsapp-logs') loadWhatsAppDiagnostics();
-      if (sectionId === 'settings' && STATE.role === 'superadmin') {
+      if (sectionId === 'settings' && isSuperOrAdmin) {
         loadSuperAdminConfig();
         refreshWaStatus();
       }
@@ -4091,6 +4276,7 @@
 
     async function loadDoctorPAData(selectedDoctorKey = null) {
       try {
+        const isSuperOrAdmin = STATE.role === 'superadmin' || STATE.role === 'admin';
         const query = selectedDoctorKey ? `?doctorKey=${encodeURIComponent(selectedDoctorKey)}` : '';
         const res = await fetch('/api/doctor-pa/status' + query, { credentials: 'same-origin' });
         if (!res.ok) {
@@ -4113,51 +4299,71 @@
         const chatCountBadge = document.getElementById('paChatCountBadge');
         const chatsList = document.getElementById('paChatsList');
 
+        const paAdminBotControls = document.getElementById('paAdminBotControls');
+        const paDoctorBotNotice = document.getElementById('paDoctorBotNotice');
+        const paAdminQrControls = document.getElementById('paAdminQrControls');
+        const paDoctorQrNotice = document.getElementById('paDoctorQrNotice');
+        const paSaveGuidelinesWrapper = document.getElementById('paSaveGuidelinesWrapper');
+        const promptPermissionBadge = document.getElementById('promptPermissionBadge');
+        const promptReadOnlyNotice = document.getElementById('promptReadOnlyNotice');
+        const adminGuardrailsBlock = document.getElementById('adminGuardrailsBlock');
+
         if (titleEl) {
-          titleEl.textContent = STATE.role === 'superadmin'
-            ? `Personal AI Assistant: ${doc.name}`
-            : `My AI Assistant (${doc.name})`;
+          titleEl.textContent = isSuperOrAdmin
+            ? 'Clinic AI Control Center'
+            : `Clinic AI Assistant (${doc.name || 'Doctor'})`;
         }
         if (subEl) {
-          subEl.textContent = `Tailored executive medical receptionist and appointment coordinator for ${doc.name} (${doc.specialty || 'Specialist'}).`;
+          subEl.textContent = isSuperOrAdmin
+            ? 'Autonomous medical receptionist, prompt governance, injection guardrails, and WhatsApp gateway control.'
+            : `Assigned clinical receptionist and appointment coordinator for ${doc.name} (${doc.specialty || 'Specialist'}).`;
         }
         if (instLabel) instLabel.textContent = `Instance: ${data.instanceName}`;
 
         if (activeBadge) {
-          activeBadge.textContent = data.isAiPaused ? 'AI Paused' : ' AI Active';
+          activeBadge.textContent = data.isAiPaused ? 'AI Paused' : 'AI Active';
           activeBadge.className = data.isAiPaused
             ? 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200'
             : 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
         }
 
         if (aiToggleBtn) {
-          aiToggleBtn.textContent = data.isAiPaused ? ' Resume AI' : 'Pause AI';
+          aiToggleBtn.textContent = data.isAiPaused ? 'Turn Bot ON' : 'Turn Bot OFF';
           aiToggleBtn.className = data.isAiPaused
-            ? 'px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-amber-50 text-amber-700 border-amber-300'
-            : 'px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-50 text-emerald-700 border-emerald-300';
+            ? 'px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+            : 'px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100';
         }
 
-        if (connBadge) {
-          const isConn = data.connectionState === 'open';
-          const isConnIng = data.connectionState === 'connecting';
-          connBadge.textContent = isConn ? 'Connected' : (isConnIng ? 'Connecting' : 'Disconnected');
-          connBadge.className = isConn
-            ? 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200'
-            : (isConnIng ? 'px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200' : 'px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200');
-        }
+        // Role-based visibility for AI Power, QR code, and Prompt editing
+        if (paAdminBotControls) paAdminBotControls.classList.toggle('hidden', !isSuperOrAdmin);
+        if (paDoctorBotNotice) paDoctorBotNotice.classList.toggle('hidden', isSuperOrAdmin);
+        if (paAdminQrControls) paAdminQrControls.classList.toggle('hidden', !isSuperOrAdmin);
+        if (paDoctorQrNotice) paDoctorQrNotice.classList.toggle('hidden', isSuperOrAdmin);
+        if (paSaveGuidelinesWrapper) paSaveGuidelinesWrapper.classList.toggle('hidden', !isSuperOrAdmin);
+        if (adminGuardrailsBlock) adminGuardrailsBlock.classList.toggle('hidden', !isSuperOrAdmin);
 
         if (specialtyBadge) specialtyBadge.textContent = doc.specialty || 'Clinical Specialist';
         if (hoursBadge) hoursBadge.textContent = 'Consulting: Monday - Saturday (7:00 PM - 9:00 PM)';
 
         if (instructionsInput) {
           instructionsInput.value = data.settings?.instructions || '';
+          instructionsInput.disabled = !isSuperOrAdmin;
+          instructionsInput.classList.toggle('bg-slate-100', !isSuperOrAdmin);
+          instructionsInput.classList.toggle('text-slate-500', !isSuperOrAdmin);
         }
+        if (promptPermissionBadge) {
+          promptPermissionBadge.textContent = isSuperOrAdmin ? 'ADMIN EDITABLE' : 'LOCKED (ADMIN ONLY)';
+          promptPermissionBadge.className = isSuperOrAdmin
+            ? 'text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200'
+            : 'text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200';
+        }
+        if (promptReadOnlyNotice) promptReadOnlyNotice.classList.toggle('hidden', isSuperOrAdmin);
 
-        // Render Doctor Selector for Super Admin
+        // Render Doctor Selector for Super Admin & Admin
         const switcherWrapper = document.getElementById('paDoctorSwitcherWrapper');
         const docSelect = document.getElementById('paDoctorSelect');
         if (switcherWrapper && docSelect) {
-          if (STATE.role === 'superadmin' && Array.isArray(data.allDoctors) && data.allDoctors.length > 0) {
+          if (isSuperOrAdmin && Array.isArray(data.allDoctors) && data.allDoctors.length > 0) {
             switcherWrapper.classList.remove('hidden');
             docSelect.innerHTML = data.allDoctors.map(d =>
               `<option value="${d.key}" ${d.key === doc.key ? 'selected' : ''}>${d.name} (${d.specialty})</option>`
@@ -4172,14 +4378,14 @@
         if (chatCountBadge) chatCountBadge.textContent = `${chats.length} Recent Messages`;
         if (chatsList) {
           if (!chats.length) {
-            chatsList.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">No WhatsApp messages yet on ${doc.name}'s PA line.</p>`;
+            chatsList.innerHTML = `<p class="text-center text-xs text-slate-400 py-8">No WhatsApp messages yet on ${doc.name}'s schedule.</p>`;
           } else {
             chatsList.innerHTML = chats.map(c => `
               <div class="py-3 flex items-start justify-between gap-3">
                 <div class="space-y-0.5 min-w-0">
                   <div class="flex items-center gap-2">
                     <span class="font-bold text-xs text-slate-800">${(c.patient_phone || '').replace('@s.whatsapp.net', '')}</span>
-                    <span class="text-[10px] px-1.5 py-0.2 rounded font-semibold ${c.role === 'assistant' ? 'bg-purple-50 text-purple-700' : 'bg-slate-100 text-slate-600'}">${c.role === 'assistant' ? 'PA Reply' : 'Patient'}</span>
+                    <span class="text-[10px] px-1.5 py-0.2 rounded font-semibold ${c.role === 'assistant' ? 'bg-purple-50 text-purple-700' : 'bg-slate-100 text-slate-600'}">${c.role === 'assistant' ? 'AI Reply' : 'Patient'}</span>
                   </div>
                   <p class="text-xs text-slate-600 line-clamp-2">${escapeHtml(c.content || '')}</p>
                 </div>
@@ -4199,7 +4405,7 @@
 
     async function fetchDoctorPAQr() {
       const img = document.getElementById('paQrImage');
-      const wrapper = document.getElementById('paQrImageWrapper');
+      const box = document.getElementById('paQrDisplayBox');
       showToast('Requesting QR code from Evolution API...', '');
       try {
         const targetDocKey = CURRENT_PA_DATA?.doctor?.key || '';
@@ -4208,14 +4414,14 @@
         const data = await res.json();
         if (data.base64) {
           if (img) img.src = data.base64.startsWith('data:') ? data.base64 : `data:image/png;base64,${data.base64}`;
-          if (wrapper) wrapper.classList.remove('hidden');
-          showToast('Scan QR code with Doctor WhatsApp', '');
+          if (box) box.classList.remove('hidden');
+          showToast('Scan QR code with WhatsApp', '');
         } else if (data.code) {
-          if (img && data.base64) img.src = data.base64.startsWith('data:') ? data.base64 : `data:image/png;base64,${data.base64}`; else showToast('Please scan via Doctor WhatsApp using base64 code', '');
-          if (wrapper) wrapper.classList.remove('hidden');
-          showToast('Scan QR code with Doctor WhatsApp', '');
+          if (img && data.base64) img.src = data.base64.startsWith('data:') ? data.base64 : `data:image/png;base64,${data.base64}`;
+          if (box) box.classList.remove('hidden');
+          showToast('Scan QR code with WhatsApp', '');
         } else if (data.state === 'open') {
-          showToast('WhatsApp is already connected and active!', '');
+          showToast('WhatsApp is already connected and active!', 'success');
           await loadDoctorPAData(targetDocKey);
         } else {
           showToast('Could not fetch QR: ' + (data.error || 'Retry in a moment'), '');
@@ -4232,7 +4438,7 @@
         subtitle: `Action on ${CURRENT_PA_DATA?.instanceName || 'Doctor PA'}`,
         message: action === 'restart'
           ? 'Restart the Baileys connection socket for this doctor?'
-          : 'Are you sure you want to log out and disconnect this WhatsApp instance? The doctor must scan QR code again to reconnect.',
+          : 'Are you sure you want to log out and disconnect this WhatsApp instance? An admin must scan QR code again to reconnect.',
         warningNote: action === 'logout' ? 'WhatsApp bot will stop responding until reconnected!' : '',
         confirmLabel: action === 'restart' ? 'Restart Socket' : 'Disconnect WhatsApp',
         tone: action === 'logout' ? 'danger' : 'primary'
@@ -4248,7 +4454,7 @@
         });
         const json = await res.json();
         if (json.success) {
-          showToast(`Action ${action} successful`, '');
+          showToast(`Action ${action} successful`, 'success');
           await loadDoctorPAData(targetDocKey);
         } else {
           showToast('Action failed: ' + (json.error || 'Unknown error'), '');
@@ -4268,11 +4474,13 @@
         });
         const json = await res.json();
         if (json.success) {
-          showToast(json.isAiPaused ? 'PA Assistant Paused' : 'PA Assistant Resumed', '');
+          showToast(json.isAiPaused ? 'Clinic AI Bot Paused' : 'Clinic AI Bot Resumed & Active', 'success');
           await loadDoctorPAData(targetDocKey);
+        } else {
+          showToast(json.error || 'Permission denied', '');
         }
       } catch (e) {
-        showToast('Could not toggle PA AI state', '');
+        showToast('Could not toggle AI state', '');
       }
     }
 
@@ -4291,24 +4499,225 @@
         });
         const json = await res.json();
         if (json.success) {
-          showToast('Doctor PA guidelines saved!', '');
+          showToast('Clinical AI prompt guidelines saved!', 'success');
         } else {
-          showToast('Failed to save settings', '');
+          showToast('Failed to save settings: ' + (json.error || 'Denied'), '');
         }
       } catch (e) {
         showToast('Network error saving settings', '');
       }
     }
 
-    /* Super Admin Audit Log Renderer */
+    /* AI Safety & Guardrails Management */
+    let CURRENT_GUARDRAILS = { blocklist: [] };
+
+    async function loadGuardrails() {
+      const isSuperOrAdmin = STATE.role === 'superadmin' || STATE.role === 'admin';
+      if (!isSuperOrAdmin) return;
+      try {
+        const res = await fetch('/api/admin/guardrails');
+        if (!res.ok) return;
+        const data = await res.json();
+        CURRENT_GUARDRAILS = data;
+        renderGuardrailsList();
+      } catch (err) {
+        console.warn('Failed to load guardrails', err);
+      }
+    }
+
+    function renderGuardrailsList() {
+      const listEl = document.getElementById('guardrailKeywordsList');
+      if (!listEl) return;
+      const blocklist = CURRENT_GUARDRAILS.blocklist || [];
+      if (!blocklist.length) {
+        listEl.innerHTML = '<span class="text-slate-400 text-xs italic">No custom blocked keywords yet. Standard anti-injection patterns active.</span>';
+        return;
+      }
+      listEl.innerHTML = blocklist.map(kw => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+          <span>${escapeHtml(kw)}</span>
+          <button type="button" onclick="removeGuardrailKeyword('${escapeHtml(kw)}')" class="hover:text-rose-900 text-rose-400 text-sm font-bold leading-none cursor-pointer">&times;</button>
+        </span>
+      `).join('');
+    }
+
+    async function addGuardrailKeyword() {
+      const input = document.getElementById('newGuardrailInput');
+      if (!input) return;
+      const kw = input.value.trim().toLowerCase();
+      if (!kw) return;
+      const currentList = CURRENT_GUARDRAILS.blocklist || [];
+      if (currentList.includes(kw)) {
+        showToast('Keyword already in guardrail blocklist', '');
+        return;
+      }
+      const updated = [...currentList, kw];
+      try {
+        const res = await fetch('/api/admin/guardrails', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ blocklist: updated })
+        });
+        const data = await res.json();
+        if (data.success) {
+          input.value = '';
+          CURRENT_GUARDRAILS.blocklist = data.blocklist || updated;
+          renderGuardrailsList();
+          showToast('Guardrail rule added', 'success');
+        } else {
+          showToast('Failed to save guardrail: ' + (data.error || 'Error'), '');
+        }
+      } catch (err) {
+        showToast('Network error saving guardrail', '');
+      }
+    }
+
+    async function removeGuardrailKeyword(kw) {
+      const currentList = CURRENT_GUARDRAILS.blocklist || [];
+      const updated = currentList.filter(k => k.toLowerCase() !== kw.toLowerCase());
+      try {
+        const res = await fetch('/api/admin/guardrails', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ blocklist: updated })
+        });
+        const data = await res.json();
+        if (data.success) {
+          CURRENT_GUARDRAILS.blocklist = data.blocklist || updated;
+          renderGuardrailsList();
+          showToast('Guardrail rule removed', 'success');
+        }
+      } catch (err) {
+        showToast('Network error updating guardrails', '');
+      }
+    }
+
+    /* ================================================= */
+    /* CLINIC INCIDENT & ERROR LOG ENGINE                */
+    /* ================================================= */
+    let SYSTEM_ERROR_LOGS_CACHE = [];
+    let SYSTEM_ERROR_FILTER = 'all';
+
+    async function loadErrorLogs() {
+      const isSuperOrAdmin = STATE.role === 'superadmin' || STATE.role === 'admin';
+      if (!isSuperOrAdmin) return;
+      const tbody = document.getElementById('errorLogsTableBody');
+      if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Loading incident and error logs...</td></tr>';
+      try {
+        const res = await fetch('/api/admin/error-logs');
+        if (!res.ok) throw new Error('Failed to load error logs');
+        const data = await res.json();
+        SYSTEM_ERROR_LOGS_CACHE = data.logs || [];
+        renderErrorLogsSection();
+      } catch (err) {
+        if (tbody) tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-rose-500">Error loading incident logs: ${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    function renderErrorLogsSection() {
+      const tbody = document.getElementById('errorLogsTableBody');
+      const totalCountBadge = document.getElementById('errLogTotalCount');
+      const aiCountBadge = document.getElementById('errLogAiCount');
+      const waCountBadge = document.getElementById('errLogWaCount');
+      const secCountBadge = document.getElementById('errLogSecCount');
+      
+      const logs = SYSTEM_ERROR_LOGS_CACHE || [];
+      if (totalCountBadge) totalCountBadge.textContent = logs.length;
+      if (aiCountBadge) aiCountBadge.textContent = logs.filter(l => l.category === 'AI_SERVICE').length;
+      if (waCountBadge) waCountBadge.textContent = logs.filter(l => l.category === 'WHATSAPP_SOCKET').length;
+      if (secCountBadge) secCountBadge.textContent = logs.filter(l => l.category === 'SECURITY').length;
+
+      let filtered = logs;
+      if (SYSTEM_ERROR_FILTER === 'critical') {
+        filtered = logs.filter(l => l.severity === 'critical');
+      } else if (SYSTEM_ERROR_FILTER === 'ai') {
+        filtered = logs.filter(l => l.category === 'AI_SERVICE');
+      } else if (SYSTEM_ERROR_FILTER === 'wa') {
+        filtered = logs.filter(l => l.category === 'WHATSAPP_SOCKET');
+      } else if (SYSTEM_ERROR_FILTER === 'security') {
+        filtered = logs.filter(l => l.category === 'SECURITY');
+      }
+
+      if (!tbody) return;
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">No incident logs found for this filter. All systems operational.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(log => {
+        const d = new Date(log.timestamp);
+        const dateStr = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+        const timeStr = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        
+        const sevClass = log.severity === 'critical' ? 'bg-rose-100 text-rose-800 border-rose-300' : (log.severity === 'warning' ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-blue-100 text-blue-800 border-blue-300');
+        const catClass = log.category === 'SECURITY' ? 'bg-purple-100 text-purple-800 border-purple-300' : (log.category === 'AI_SERVICE' ? 'bg-sky-100 text-sky-800 border-sky-300' : 'bg-slate-100 text-slate-700 border-slate-300');
+
+        return `
+          <tr class="hover:bg-slate-50/70 transition">
+            <td class="py-3 px-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">
+              <div>${dateStr}</div>
+              <div class="text-[10px] text-slate-400">${timeStr}</div>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase border ${sevClass}">${escapeHtml(log.severity || 'warning')}</span>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${catClass}">${escapeHtml(log.category || 'SYSTEM')}</span>
+            </td>
+            <td class="py-3 px-3">
+              <span class="font-bold text-slate-900">${escapeHtml(log.title || 'Incident')}</span>
+            </td>
+            <td class="py-3 px-3 text-slate-600 max-w-md break-words font-mono text-[11px]">
+              ${escapeHtml(log.details || '--')}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function filterErrorLogs(filterType) {
+      SYSTEM_ERROR_FILTER = filterType;
+      document.querySelectorAll('.err-filter-btn').forEach(btn => {
+        btn.classList.toggle('bg-blue-600', btn.dataset.filter === filterType);
+        btn.classList.toggle('text-white', btn.dataset.filter === filterType);
+        btn.classList.toggle('bg-slate-100', btn.dataset.filter !== filterType);
+        btn.classList.toggle('text-slate-600', btn.dataset.filter !== filterType);
+      });
+      renderErrorLogsSection();
+    }
+
+    async function clearErrorLogs() {
+      const ok = await showConfirmActionModal({
+        title: 'Clear Incident & Error Logs',
+        message: 'Are you sure you want to clear all logged system errors and security incidents?',
+        tone: 'danger',
+        confirmLabel: 'Clear Logs'
+      });
+      if (!ok) return;
+      try {
+        const res = await fetch('/api/admin/error-logs/clear', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          showToast('Incident logs cleared', 'success');
+          await loadErrorLogs();
+        } else {
+          showToast('Failed to clear logs', '');
+        }
+      } catch (e) {
+        showToast('Network error clearing logs', '');
+      }
+    }
+
+    /* Super Admin & Admin Audit Log Renderer */
     function renderAuditLogSection() {
       const tbody = document.getElementById('auditLogTableBody');
       if (!tbody) return;
-      if (STATE.role !== 'superadmin') {
-        tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-rose-500 font-bold">⛔ Access Denied. System audit logs are strictly restricted to Super Admin only.</td></tr>';
+      const isSuperOrAdmin = STATE.role === 'superadmin' || STATE.role === 'admin';
+      if (!isSuperOrAdmin) {
+        tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-rose-500 font-bold">⛔ Access Denied. System audit logs are strictly restricted to Administrators.</td></tr>';
         return;
       }
-      const logs = (STATE.role === 'superadmin') ? (STATE.auditLogs || []) : [];
+      const logs = isSuperOrAdmin ? (STATE.auditLogs || []) : [];
       if (!logs.length) {
         tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-slate-400">No audit entries recorded yet.</td></tr>';
         return;
@@ -4330,7 +4739,7 @@
     let WA_DIAGNOSTICS_TIMER = null;
 
     async function loadWhatsAppDiagnostics(silent = false) {
-      if (STATE.role !== 'superadmin') return;
+      if (STATE.role !== 'superadmin' && STATE.role !== 'admin') return;
       if (!silent) {
         const tbody = document.getElementById('waDiagnosticLogTableBody');
         if (tbody && (!WA_DIAGNOSTICS_DATA || !WA_DIAGNOSTICS_DATA.logs)) {
@@ -4829,8 +5238,8 @@
 
     async function handleAddTeamMember(e, type) {
       e.preventDefault();
-      if (STATE.role !== 'superadmin') {
-        showToast('Only Super Admin can add members', '');
+      if (STATE.role !== 'superadmin' && STATE.role !== 'admin') {
+        showToast('Only Administrators can add members', '');
         return;
       }
 
@@ -4870,8 +5279,8 @@
     }
 
     async function removeTeamMember(type, id, memberName) {
-      if (STATE.role !== 'superadmin') {
-        showToast('Only Super Admin can remove members', '');
+      if (STATE.role !== 'superadmin' && STATE.role !== 'admin') {
+        showToast('Only Administrators can remove members', '');
         return;
       }
       const label = type === 'admin' ? 'Admin' : 'Doctor';
@@ -5164,7 +5573,7 @@
     /* MEMBER CREDENTIALS & PROFILE EDIT MODAL           */
     /* ================================================= */
     function openEditMemberModal(type, memberId) {
-      if (!['superadmin', 'doctor'].includes(STATE.role)) return;
+      if (!['superadmin', 'admin', 'doctor'].includes(STATE.role)) return;
       const modal = document.getElementById('editMemberModal');
       const typeEl = document.getElementById('editMemberType');
       const idEl = document.getElementById('editMemberId');
@@ -5323,7 +5732,7 @@
     /* SUPER ADMIN CONTROLS (BOT POWER, QR, API KEYS)    */
     /* ================================================= */
     async function loadSuperAdminConfig() {
-      if (!['superadmin', 'doctor'].includes(STATE.role)) return;
+      if (!['superadmin', 'admin', 'doctor'].includes(STATE.role)) return;
       try {
         const res = await fetch('/api/admin/config');
         if (!res.ok) return;
@@ -5351,7 +5760,10 @@
     }
 
     async function setBotPower(paused) {
-      if (!['superadmin', 'doctor'].includes(STATE.role)) return;
+      if (!['superadmin', 'admin'].includes(STATE.role)) {
+        showToast('Only Administrators can turn the AI bot on or off', '');
+        return;
+      }
       if (paused) {
         const confirmed = await showConfirmActionModal({
           title: 'Pause AI Receptionist?',
@@ -5382,7 +5794,7 @@
     }
 
     async function refreshWaStatus() {
-      if (!['superadmin', 'doctor'].includes(STATE.role)) return;
+      if (!['superadmin', 'admin', 'doctor'].includes(STATE.role)) return;
       const badge = document.getElementById('saWaStateBadge');
       if (badge) badge.textContent = 'Checking...';
       try {
@@ -5422,7 +5834,10 @@
     }
 
     async function generateWhatsAppQr(switchNumber = false, skipConfirm = false) {
-      if (!['superadmin', 'doctor'].includes(STATE.role)) return;
+      if (!['superadmin', 'admin'].includes(STATE.role)) {
+        showToast('Only Administrators can change or generate the WhatsApp QR code', '');
+        return;
+      }
       if (switchNumber && !skipConfirm) {
         const confirmed = await showConfirmActionModal({
           title: 'Disconnect & Reset WhatsApp Number?',
