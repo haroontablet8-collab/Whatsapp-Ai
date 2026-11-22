@@ -2461,6 +2461,7 @@
     window.addEventListener('DOMContentLoaded', async () => {
       updateDateSubtitle();
       await loadDashboardFromBackend();
+      try { restoreTabFromHash(); } catch (e) {}
     });
 
     // Real-Time Background Auto-Sync: Updates schedule & appointments silently without page refresh
@@ -4076,13 +4077,47 @@
     /* URL HASH NAVIGATION PERSISTENCE                                           */
     /* ========================================================================== */
     function restoreTabFromHash() {
-      const hash = (window.location.hash || '').replace('#', '').trim().toLowerCase();
+      let rawHash = (window.location.hash || '').replace('#', '').trim().toLowerCase();
+      if (!rawHash) return;
+      const aliasMap = {
+        'setting': 'settings',
+        'settings': 'settings',
+        'appointment': 'appointments',
+        'appointments': 'appointments',
+        'patient': 'patients',
+        'patients': 'patients',
+        'prescription': 'prescriptions',
+        'prescriptions': 'prescriptions',
+        'rx': 'prescriptions',
+        'invoice': 'invoices',
+        'invoices': 'invoices',
+        'receipt': 'invoices',
+        'receipts': 'invoices',
+        'billing': 'invoices',
+        'chat': 'chats',
+        'chats': 'chats',
+        'ai': 'pa',
+        'pa': 'pa',
+        'schedule': 'schedule',
+        'today': 'schedule',
+        'audit': 'audit',
+        'error-logs': 'error-logs',
+        'whatsapp-logs': 'whatsapp-logs',
+        'team': 'team'
+      };
+      const target = aliasMap[rawHash] || rawHash;
       const valid = ['schedule', 'appointments', 'patients', 'prescriptions', 'invoices', 'settings', 'chats', 'pa', 'audit', 'error-logs', 'whatsapp-logs', 'team'];
-      if (hash && valid.includes(hash)) {
-        showSection(hash);
+      if (target && valid.includes(target)) {
+        const isSuperOrAdmin = STATE.role === 'superadmin' || STATE.role === 'admin';
+        if (!isSuperOrAdmin && ['pa', 'audit', 'error-logs', 'whatsapp-logs'].includes(target)) {
+          showSection('schedule');
+          return;
+        }
+        showSection(target);
       }
     }
     window.addEventListener('hashchange', restoreTabFromHash);
+    try { restoreTabFromHash(); } catch (e) {}
 
     /* ========================================================================== */
     /* SAVE THERMAL RECEIPT SLIP (TEXT & DOWNLOAD)                               */
