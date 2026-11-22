@@ -2460,7 +2460,16 @@
 
         STATE.doctors = data.doctors || [];
         STATE.admins = data.admins || [];
-        STATE.patients = data.patients || [];
+        let backendPatients = data.patients || [];
+        if (window._pinnedLocalPatients && window._pinnedLocalPatients.size > 0) {
+          const currentPhones = new Set(backendPatients.map(p => (p.phone || '').replace(/\D/g, '')));
+          window._pinnedLocalPatients.forEach((p, ph) => {
+            if (!currentPhones.has(ph)) {
+              backendPatients.unshift(p);
+            }
+          });
+        }
+        STATE.patients = backendPatients;
         STATE.applications = data.applications || [];
         STATE.doctorHours = data.doctorHours || {};
         STATE.clinicSettings = data.clinicSettings || {};
@@ -2604,6 +2613,24 @@
           rescheduleRequest: a.rescheduleRequest || null
         }));
 
+        // Preserve optimistic appointments not yet returned by backend
+        const incomingIds = new Set(newAppointments.map(a => a.id));
+        const pendingLocal = (appointments || []).filter(a => a && a.id && String(a.id).startsWith('apt_') && !incomingIds.has(a.id));
+        if (pendingLocal.length > 0) {
+          newAppointments = [...pendingLocal, ...newAppointments];
+        }
+
+        // Preserve locally registered patients not yet returned by backend
+        let incomingPatients = data.patients || STATE.patients || [];
+        if (window._pinnedLocalPatients && window._pinnedLocalPatients.size > 0) {
+          const currentPhones = new Set(incomingPatients.map(p => (p.phone || '').replace(/\D/g, '')));
+          window._pinnedLocalPatients.forEach((p, ph) => {
+            if (!currentPhones.has(ph)) {
+              incomingPatients.unshift(p);
+            }
+          });
+        }
+
         // Footprint diff check to prevent unnecessary DOM re-renders
         const oldFootprint = appointments.map(a => `${a.id}:${a.status}:${a.date}:${a.time}`).join('|');
         const newFootprint = newAppointments.map(a => `${a.id}:${a.status}:${a.date}:${a.time}`).join('|');
@@ -2612,8 +2639,9 @@
 
         if (oldFootprint !== newFootprint || oldBlocks !== newBlocks) {
           appointments = newAppointments;
+          STATE.appointments = appointments;
           STATE.blockedSlots = data.blockedSlots || [];
-          STATE.patients = data.patients || STATE.patients;
+          STATE.patients = incomingPatients;
           renderSlotsGrid();
           renderAppointmentsTable();
           renderPatientsGrid();
@@ -3619,10 +3647,19 @@
       populateModalAppointmentTypes();
 
       const docs = STATE.doctors.length ? STATE.doctors : [{ name: STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa' }];
-      const selectedDoc = overrideDoctor || STATE.currentDoctor || docs[0].name;
+      const selectedDoc = (STATE.role === 'doctor')
+        ? (STATE.currentDoctor || STATE.userName)
+        : (overrideDoctor || STATE.currentDoctor || docs[0].name);
+
       if (docSelect) {
         docSelect.innerHTML = docs.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
-        if (docs.some(d => d.name === selectedDoc)) docSelect.value = selectedDoc;
+        const matched = docs.find(d => d.name === selectedDoc || slotDoctorMatch(d.name, selectedDoc));
+        if (matched) {
+          docSelect.value = matched.name;
+        } else {
+          docSelect.innerHTML = `<option value="${selectedDoc}">${selectedDoc}</option>` + docSelect.innerHTML;
+          docSelect.value = selectedDoc;
+        }
         docSelect.disabled = (STATE.role === 'doctor');
       }
       if (docWrapper && STATE.role === 'doctor') {
@@ -3673,7 +3710,10 @@
 
       const patientName = document.getElementById('modalPatientName').value.trim();
       const patientPhone = document.getElementById('modalPatientPhone').value.trim();
-      const doctorName = document.getElementById('modalDoctorSelect')?.value || STATE.currentDoctor;
+      let doctorName = document.getElementById('modalDoctorSelect')?.value || STATE.currentDoctor;
+      if (STATE.role === 'doctor') {
+        doctorName = STATE.currentDoctor || STATE.userName;
+      }
       const appointmentDate = document.getElementById('modalBookingDate')?.value || STATE.selectedDate;
       const service = document.getElementById('modalAppointmentType').value;
       const notes = document.getElementById('modalNotes')?.value.trim() || '';
@@ -3712,6 +3752,7 @@
         rescheduleRequest: null
       };
       appointments = [localApt, ...appointments];
+      STATE.appointments = appointments;
       closeBookingModal();
       renderAppointmentsTable();
       renderSlotsGrid();
@@ -3803,8 +3844,20 @@
         STATE.patients = [localPat, ...(STATE.patients || []).filter(p => (p.phone || '').replace(/\D/g, '') !== cleanDigits)];
         renderPatientsGrid();
 
+        // Pin locally added patient across background syncs so they never disappear
+        if (!window._pinnedLocalPatients) window._pinnedLocalPatients = new Map();
+        window._pinnedLocalPatients.set(cleanDigits, localPat);
+
         // Sync with backend in background
         loadDashboardFromBackend().then(() => {
+          if (window._pinnedLocalPatients && window._pinnedLocalPatients.size > 0) {
+            const currentPhones = new Set((STATE.patients || []).map(p => (p.phone || '').replace(/\D/g, '')));
+            window._pinnedLocalPatients.forEach((p, ph) => {
+              if (!currentPhones.has(ph)) {
+                STATE.patients.unshift(p);
+              }
+            });
+          }
           renderPatientsGrid();
         });
 

@@ -29,7 +29,7 @@
   <!-- Precompiled Stylesheets (Fast, CSP-compliant, No FOUC) -->
   <link rel="stylesheet" href="assets/css/site.min.css" />
   <link rel="stylesheet" href="css/style.css" />
-  <script src="js/main.js" defer></script>
+  <script src="js/main.js?v=20261122c" defer></script>
 </head>
 
 <body class="bg-background text-primary font-sans antialiased bg-medical-grid pb-14 md:pb-0">
@@ -261,7 +261,6 @@
             </button>
             <div class="absolute top-3 right-3 bg-primary text-white text-[11px] font-bold px-3 py-1 rounded-full shadow">
               Sir Ganga Ram
-            </div>
             </div>
           </div>
           
@@ -985,7 +984,7 @@
   <!-- ============================================================== -->
   <!-- MODAL: DOCTOR WEEKLY SCHEDULE POPUP (MONDAY TO SUNDAY)          -->
   <!-- ============================================================== -->
-  <div id="doctorWeeklyScheduleModal" onclick="if (event.target === this) closeDoctorWeeklySchedule()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
+  <div id="doctorWeeklyScheduleModal" onclick="if (event.target === this) closeDoctorWeeklySchedule()" style="display: none; background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 99999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
     <div class="bg-white rounded-3xl max-w-md w-full my-4 sm:my-8 shadow-2xl border border-secondary/40 overflow-hidden relative flex flex-col">
       <!-- Modal Header -->
       <div class="px-6 py-4 bg-primary text-white flex items-center justify-between shrink-0">
@@ -1020,6 +1019,82 @@
     </div>
   </div>
 
+  <script>
+    // Inline failsafe for weekly schedule modal (ensures zero cache / load delay issues)
+    window.__DOCTOR_SCHEDULES = window.__DOCTOR_SCHEDULES || {};
+    window.openDoctorWeeklySchedule = function(docName) {
+      var modal = document.getElementById('doctorWeeklyScheduleModal');
+      if (!modal) return;
+      var doc = window.__DOCTOR_SCHEDULES[docName] || { name: docName, specialty: 'Consultant Specialist' };
+      if (typeof Object.values === 'function' && !doc.clinicHours) {
+        var found = Object.values(window.__DOCTOR_SCHEDULES).find(function(d) {
+          return d && d.name && (d.name.includes(docName) || docName.includes(d.name));
+        });
+        if (found) doc = found;
+      }
+      var nameEl = document.getElementById('schedDocName');
+      var specEl = document.getElementById('schedDocSpecialty');
+      var bookBtn = document.getElementById('schedBookBtn');
+      var rowsContainer = document.getElementById('weeklyScheduleRows');
+
+      if (nameEl) nameEl.textContent = doc.name || docName;
+      if (specEl) specEl.textContent = (doc.specialty || 'Consultant Specialist') + (doc.hospital ? ' · ' + doc.hospital : '');
+      if (bookBtn) bookBtn.href = 'appointment.html?doctor=' + encodeURIComponent(doc.name || docName);
+
+      if (rowsContainer) {
+        var days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        var labels = { 'Mon': 'Monday', 'Tue': 'Tuesday', 'Wed': 'Wednesday', 'Thu': 'Thursday', 'Fri': 'Friday', 'Sat': 'Saturday', 'Sun': 'Sunday' };
+        var hours = doc.clinicHours || {};
+        var defHours = {
+          'Mon': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+          'Tue': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+          'Wed': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+          'Thu': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+          'Fri': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+          'Sat': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+          'Sun': { isOpen: false, start: '', end: '' }
+        };
+        rowsContainer.innerHTML = days.map(function(d) {
+          var data = hours[d] || defHours[d];
+          var badge = '', time = '';
+          if (data.isOnLeave || data.onLeave) {
+            badge = '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">On Leave</span>';
+            time = '<span class="text-amber-700 font-semibold italic">Leave</span>';
+          } else if (data.isOpen === false) {
+            badge = '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Closed</span>';
+            time = '<span class="text-slate-400 font-medium">Closed</span>';
+          } else {
+            badge = '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Open</span>';
+            var s = data.start || '7:00 PM', e = data.end || '9:00 PM';
+            time = '<span class="font-bold text-slate-800">' + s + ' – ' + e + '</span>';
+            if (data.hasEvening && data.eveStart && data.eveEnd) {
+              time += '<br><span class="text-[10px] text-slate-500 font-medium">' + data.eveStart + ' – ' + data.eveEnd + '</span>';
+            }
+          }
+          return '<div class="flex items-center justify-between p-2.5 rounded-xl border border-secondary/30 bg-background/50 hover:bg-secondary/10 transition">' +
+            '<div class="flex items-center gap-2">' +
+              '<span class="w-2 h-2 rounded-full ' + (data.isOpen !== false && !data.isOnLeave ? 'bg-emerald-500' : 'bg-slate-300') + '"></span>' +
+              '<span class="font-bold text-slate-800">' + labels[d] + '</span>' +
+            '</div>' +
+            '<div class="text-right flex items-center gap-2">' +
+              '<span class="text-xs">' + time + '</span>' + badge +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
+
+      modal.classList.remove('hidden');
+      modal.style.display = 'flex';
+    };
+
+    window.closeDoctorWeeklySchedule = function() {
+      var modal = document.getElementById('doctorWeeklyScheduleModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.style.display = 'none';
+      }
+    };
+  </script>
 </body>
 </html>
 

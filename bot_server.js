@@ -3024,6 +3024,7 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
     const storeSpec = {
       DOCTOR_HOURS: {},
       DOCTOR_META: {},
+      DOCTOR_PATIENTS: {},
       RESCHEDULE_REQUESTS: {},
       APPOINTMENT_META: {},
       BLOCKED_SLOTS: [],
@@ -3155,12 +3156,17 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
     if (patientsRes && patientsRes.data) {
       let realPatients = patientsRes.data.filter(p => p.phone && !p.phone.startsWith('__'));
       if (effectiveRole === 'doctor' || effectiveRole === 'pa') {
-        const docApptPhones = new Set(appointments.map(a => a.patient_phone).filter(Boolean));
+        const docApptPhones = new Set(appointments.map(a => (a.patient_phone || '').replace(/@.+/, '')).filter(Boolean));
         const docApptNames = new Set(appointments.map(a => (a.patient_name || '').toLowerCase().trim()).filter(Boolean));
-        realPatients = realPatients.filter(p =>
-          docApptPhones.has(p.phone) ||
-          docApptNames.has((p.full_name || '').toLowerCase().trim())
-        );
+        const docKey = (authUser.doctorName || authUser.name || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
+        const docPatientsMap = stores.DOCTOR_PATIENTS || {};
+        const myRegisteredPhones = new Set((docPatientsMap[docKey] || []).map(ph => String(ph).replace(/@.+/, '')));
+
+        realPatients = realPatients.filter(p => {
+          const ph = (p.phone || '').replace(/@.+/, '');
+          const nm = (p.full_name || '').toLowerCase().trim();
+          return docApptPhones.has(ph) || docApptNames.has(nm) || myRegisteredPhones.has(ph);
+        });
       }
       const noteMap = {};
       realPatients.forEach(p => { if (p.phone) noteMap[p.phone] = p.notes; });
@@ -4162,12 +4168,31 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
     const b = req.body || {};
     const patientName = (b.patientName || b.patient_name || '').trim();
     const patientPhone = (b.patientPhone || b.patient_phone || '').trim();
-    const doctorName = (b.doctorName || b.doctor_name || 'Prof. Dr. Saqib Bajwa').trim();
+    let doctorName = (b.doctorName || b.doctor_name || 'Prof. Dr. Saqib Bajwa').trim();
+    if (authUser && authUser.role === 'doctor') {
+      doctorName = authUser.name || doctorName;
+    } else if (authUser && authUser.role === 'pa') {
+      doctorName = authUser.doctorName || authUser.name || doctorName;
+    }
     const appointmentDate = b.appointmentDate || b.appointment_date;
     const appointmentTime = b.appointmentTime || b.appointment_time;
     const service = b.service || b.symptoms || 'Psychiatric Consultation';
     const notes = b.notes || b.symptoms || '';
     const channel = b.channel || 'website';
+
+    // Link patient to the authenticated doctor/PA so the patient record remains visible in directory
+    if (authUser && (authUser.role === 'doctor' || authUser.role === 'pa')) {
+      const docKey = (authUser.doctorName || authUser.name || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
+      if (docKey) {
+        const docPatientsMap = await getSystemStore('DOCTOR_PATIENTS', {});
+        if (!Array.isArray(docPatientsMap[docKey])) docPatientsMap[docKey] = [];
+        const cleanDigits = String(patientPhone).replace(/@.+/, '').replace(/\D/g, '');
+        if (cleanDigits && !docPatientsMap[docKey].includes(cleanDigits)) {
+          docPatientsMap[docKey].push(cleanDigits);
+          await saveSystemStore('DOCTOR_PATIENTS', docPatientsMap);
+        }
+      }
+    }
 
     if (!patientName || !patientPhone || !doctorName) {
       return res.status(400).json({ error: 'Patient name, phone, and doctor are required' });
@@ -4648,6 +4673,20 @@ app.post('/api/patients', requireRole('superadmin', 'admin', 'doctor', 'pa'), as
     const cleanPhone = String(phone).trim();
     if (cleanPhone.startsWith('__')) {
       return res.status(400).json({ error: 'Invalid phone number' });
+    }
+
+    // Link patient to the authenticated doctor/PA so the record remains visible
+    if (req.authUser && (req.authUser.role === 'doctor' || req.authUser.role === 'pa')) {
+      const docKey = (req.authUser.doctorName || req.authUser.name || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
+      if (docKey) {
+        const docPatientsMap = await getSystemStore('DOCTOR_PATIENTS', {});
+        if (!Array.isArray(docPatientsMap[docKey])) docPatientsMap[docKey] = [];
+        const cleanDigits = cleanPhone.replace(/@.+/, '');
+        if (!docPatientsMap[docKey].includes(cleanDigits)) {
+          docPatientsMap[docKey].push(cleanDigits);
+          await saveSystemStore('DOCTOR_PATIENTS', docPatientsMap);
+        }
+      }
     }
     if (supabase) {
       const { data, error } = await supabase.from('patients').upsert([{
@@ -6196,6 +6235,20 @@ app.post('/api/simple/patients', requireRole('superadmin', 'admin', 'doctor', 'p
     const cleanPhone = String(phone).trim();
     if (cleanPhone.startsWith('__')) {
       return res.status(400).json({ error: 'Invalid phone number' });
+    }
+
+    // Link patient to the authenticated doctor/PA so the record remains visible
+    if (req.authUser && (req.authUser.role === 'doctor' || req.authUser.role === 'pa')) {
+      const docKey = (req.authUser.doctorName || req.authUser.name || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
+      if (docKey) {
+        const docPatientsMap = await getSystemStore('DOCTOR_PATIENTS', {});
+        if (!Array.isArray(docPatientsMap[docKey])) docPatientsMap[docKey] = [];
+        const cleanDigits = cleanPhone.replace(/@.+/, '');
+        if (!docPatientsMap[docKey].includes(cleanDigits)) {
+          docPatientsMap[docKey].push(cleanDigits);
+          await saveSystemStore('DOCTOR_PATIENTS', docPatientsMap);
+        }
+      }
     }
     if (supabase) {
       const { data, error } = await supabase.from('patients').upsert([{

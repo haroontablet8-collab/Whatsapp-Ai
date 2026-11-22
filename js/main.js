@@ -774,10 +774,15 @@ window.openDoctorWeeklySchedule = function(docName) {
   }
 
   modal.classList.remove('hidden');
+  modal.style.display = 'flex';
 };
 
 window.closeDoctorWeeklySchedule = function() {
-  document.getElementById('doctorWeeklyScheduleModal')?.classList.add('hidden');
+  const modal = document.getElementById('doctorWeeklyScheduleModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.style.display = 'none';
+  }
 };
 
 async function syncPublicDoctorsDirectory() {
