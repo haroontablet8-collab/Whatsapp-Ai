@@ -1131,14 +1131,12 @@ async function getActiveDoctors() {
 
   const dbDocs = (!docsRes.error && docsRes.data) ? docsRes.data : [];
   
-  // Merge Supabase docs with master faculty so no doctors are ever lost
+  // Only keep and update the authentic clinic faculty
   const merged = [...CLINIC_MASTER_FACULTY];
   dbDocs.forEach(d => {
     const idx = merged.findIndex(m => m.name.toLowerCase().includes(d.name.toLowerCase()) || d.name.toLowerCase().includes(m.name.toLowerCase()));
     if (idx >= 0) {
       merged[idx] = { ...merged[idx], ...d };
-    } else {
-      merged.push(d);
     }
   });
 

@@ -538,135 +538,15 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 4b. Live Sync Approved/Added/Deactivated Doctors from Database to Public Website Pages
-  (async function syncPublicDoctorsFromDb() {
-    const doctorsGrid = document.getElementById('doctors-grid');
-    const homeDoctorsGrid = document.getElementById('home-doctors-grid');
-    const doctorSelect = document.querySelector('#appointment-form select[name="selected_doctor"]');
-    if (!doctorsGrid && !homeDoctorsGrid && !doctorSelect) return;
-
-    try {
-      const res = await fetch('/api/doctors');
-      if (!res.ok) return;
-      const data = await res.json();
-      const allActive = data.doctors || [];
-      if (!allActive.length) return;
-      const dbDoctors = allActive.filter(d => !(d.name || '').toLowerCase().includes('(testing)'));
-
-      const normalize = (s) => (s || '').toLowerCase().replace(/prof\.|dr\.|\s+/g, '').replace(/[^a-z0-9]/g, '');
-      const lastToken = (s) => {
-        const cleaned = (s || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z\s]/g, ' ').trim().split(/\s+/).filter(Boolean);
-        return cleaned.length ? cleaned[cleaned.length - 1] : '';
-      };
-      const namesMatch = (a, b) => {
-        const na = normalize(a);
-        const nb = normalize(b);
-        if (!na || !nb) return false;
-        if (na === nb || na.includes(nb) || nb.includes(na)) return true;
-        const la = lastToken(a);
-        const lb = lastToken(b);
-        return la.length >= 4 && la === lb;
-      };
-
-      // 1. Sync Appointment Booking Dropdown (keep all authentic clinic doctors active)
-      if (doctorSelect) {
-        Array.from(doctorSelect.options).forEach(opt => {
-          opt.hidden = false;
-          opt.disabled = false;
-        });
-
-        const existingOpts = Array.from(doctorSelect.options).map(o => o.value + ' ' + o.text);
-        const urlParams = new URLSearchParams(window.location.search);
-        const doctorParam = urlParams.get('doctor') || '';
-
-        dbDoctors.forEach(doc => {
-          const alreadyExists = existingOpts.some(optText => namesMatch(doc.name, optText.split('(')[0].split('–')[0]));
-          if (!alreadyExists) {
-            const opt = document.createElement('option');
-            opt.value = `${doc.name} (${doc.specialty || 'Specialist'})`;
-            opt.textContent = `${doc.name} – ${doc.specialty || 'Consultant Specialist'}`;
-            if (doctorParam && doc.name.toLowerCase().includes(doctorParam.toLowerCase())) {
-              opt.selected = true;
-            }
-            doctorSelect.appendChild(opt);
-          }
-        });
-      }
-
-      // 2. Sync Doctors Directory Grid (doctors.html) & Home Grid (index.html)
-      const mapCategory = (spec) => {
-        const s = (spec || '').toLowerCase();
-        if (s.includes('surg')) return 'surgery';
-        if (s.includes('gastro') || s.includes('liver')) return 'gastro';
-        if (s.includes('radio') || s.includes('ultra')) return 'radiology';
-        if (s.includes('gynae') || s.includes('obst')) return 'gynae';
-        if (s.includes('psych')) return 'psychiatry';
-        if (s.includes('cardio') || s.includes('diabet')) return 'cardiology';
-        return 'specialist';
-      };
-
-      const renderDynamicCard = (doc) => {
-        const waNum = (doc.whatsappPhone || doc.phone || '03210420707').replace(/\D/g, '').replace(/^0/, '92');
-        const cat = mapCategory(doc.specialty);
-        const article = document.createElement('article');
-        article.setAttribute('data-doctor-category', cat);
-        article.className = 'medical-card flex flex-col overflow-hidden';
-        article.innerHTML = `
-          <div class="aspect-[4/5] overflow-hidden relative bg-gradient-to-br from-primary/10 via-secondary/40 to-primary/5 flex items-center justify-center">
-            <div class="text-center p-6">
-              <div class="w-24 h-24 rounded-full bg-primary text-white font-serif font-bold text-3xl flex items-center justify-center mx-auto shadow-lg border-4 border-white">
-                ${(doc.name || 'D').replace(/^(Prof\.|Dr\.)\s*/i, '').charAt(0).toUpperCase()}
-              </div>
-              <p class="text-xs font-bold text-primary/70 uppercase tracking-widest mt-3">${doc.department || 'Consultant Specialist'}</p>
-            </div>
-            <div class="absolute top-3 left-3 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-primary shadow flex items-center gap-1.5">
-              <span class="pulse-available"></span> ${doc.timings || 'Daily 7 - 9 PM'}
-            </div>
-            <div class="absolute top-3 right-3 bg-primary text-white text-[11px] font-bold px-3 py-1 rounded-full shadow">Consultants Clinic</div>
-          </div>
-          <div class="p-6 flex flex-col flex-grow">
-            <div class="flex flex-wrap items-center gap-2 mb-2">
-              <span class="badge-specialty">${doc.specialty || 'Specialist'}</span>
-              <span class="badge-hospital">Consultants Clinic</span>
-            </div>
-            <h3 class="text-xl font-serif font-bold text-primary">${doc.name}</h3>
-            <p class="text-xs font-bold text-accent mt-0.5 mb-2">${doc.qualifications || 'Consultant Specialist'}</p>
-            <p class="text-sm text-primary/75 mb-4 leading-relaxed line-clamp-3">${doc.about || 'Providing expert specialist clinical consultations at Consultants Clinic Lahore.'}</p>
-            <div class="mt-auto space-y-2 pt-2 border-t border-secondary/40">
-              <a href="https://wa.me/${waNum}?text=${encodeURIComponent('Hello, I would like info regarding ' + doc.name + ' at Consultants Clinic.')}"
-                 target="_blank" rel="noopener noreferrer"
-                 class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm">
-                Talk with ${doc.name}
-              </a>
-              <a href="appointment.html?doctor=${encodeURIComponent(doc.name)}"
-                 class="w-full py-2.5 px-4 rounded-xl bg-primary hover:bg-primary-light text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm">
-                Get Appointment
-              </a>
-            </div>
-          </div>
-        `;
-        return article;
-      };
-
-      [doctorsGrid, homeDoctorsGrid].forEach(grid => {
-        if (!grid) return;
-        // Always keep all authentic clinic doctor cards visible
-        Array.from(grid.children).forEach(card => {
-          card.style.display = '';
-        });
-
-        const existingTitles = Array.from(grid.querySelectorAll('h3')).map(h => h.textContent.trim());
-        dbDoctors.forEach(doc => {
-          const exists = existingTitles.some(t => namesMatch(doc.name, t));
-          if (!exists) {
-            grid.appendChild(renderDynamicCard(doc));
-          }
-        });
-      });
-    } catch (e) {
-      console.warn('Public doctors sync note:', e);
-    }
-  })();
+  // 4b. Ensure all authentic clinic doctors remain permanently visible
+  const doctorsGrid = document.getElementById('doctors-grid');
+  const homeDoctorsGrid = document.getElementById('home-doctors-grid');
+  [doctorsGrid, homeDoctorsGrid].forEach(grid => {
+    if (!grid) return;
+    Array.from(grid.children).forEach(card => {
+      card.style.display = '';
+    });
+  });
 
   // 5. Contact Form Handler - Send Inquiry via WhatsApp
   const contactForm = document.getElementById('contact-form');
