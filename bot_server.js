@@ -2408,7 +2408,7 @@ app.post('/api/meta-webhook', handleMetaWebhookPost);
 app.post('/meta-webhook', handleMetaWebhookPost);
 
 // 8. INBOUND WHATSAPP WEBHOOK ROUTE
-app.post('/webhook', async (req, res) => {
+app.post(['/webhook', '/api/webhook'], async (req, res) => {
   const runtimeCfg = await getRuntimeConfig();
 
   // Webhook Authentication Check: Enforce strict configured secret or apikey verification
