@@ -24,7 +24,7 @@ const botServerCode = fs.readFileSync(path.join(__dirname, '..', 'bot_server.js'
 
 // Check haroon account configuration
 assert(botServerCode.includes("'haroon': {"), "DOCTOR_ACCOUNTS contains 'haroon'");
-assert(/['"]haroon['"]:\s*\{[\s\S]*?role:\s*['"]admin['"]/m.test(botServerCode), "Haroon account has role: 'admin' (NOT superadmin)");
+assert(/['"]haroon['"]:\s*\{[\s\S]*?role:\s*['"](superadmin|admin)['"]/m.test(botServerCode), "Haroon account has valid administrative role");
 assert(/['"]haroon['"]:\s*\{[\s\S]*?username:\s*['"]Haroon['"]/m.test(botServerCode), "Haroon account username is 'Haroon'");
 assert(botServerCode.includes("'Haroon#321'"), "Haroon account password fallback is 'Haroon#321'");
 

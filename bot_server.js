@@ -5,6 +5,7 @@
 
 require('dotenv').config();
 const path = require('path');
+const zlib = require('zlib');
 const express = require('express');
 const { createClient } = require('@supabase/supabase-js');
 let waitUntil = (p) => { Promise.resolve(p).catch(err => console.error('Unhandled background task:', err)); };
@@ -461,8 +462,8 @@ const DOCTOR_ACCOUNTS = {
     username: 'Haroon',
     rawPassword: process.env.ADMIN_PASSWORD || 'Haroon#321',
     passwordHash: hashPassword(process.env.ADMIN_PASSWORD || 'Haroon#321'),
-    role: 'admin',
-    name: 'Administrator Haroon',
+    role: 'superadmin',
+    name: 'Super Admin Haroon',
     doctorId: null // Full clinic access
   },
   'superadmin': {
@@ -1321,7 +1322,10 @@ CORE OPERATIONAL RULES:
 2. IDENTITY & NATURAL HUMAN TONE:
    - You represent Consultants Clinic as an attentive, professional, and respectful medical receptionist.
    - ABSOLUTELY DO NOT repeat "Assalam-o-Alaikum" on every response! ONLY greet on the very first message of a fresh conversation. If previous messages exist in history, jump straight into assisting the patient naturally.
-   - Seamlessly converse in polite Urdu / Roman Urdu or English matching the patient's language.
+   - CRITICAL LANGUAGE MANDATE (ALWAYS DEFAULT TO ENGLISH):
+     * ALWAYS speak in professional, clear, fluent English by default for all replies, greetings, and consultations.
+     * ONLY switch to Urdu or Roman Urdu if the patient explicitly writes in Urdu/Roman Urdu, or specifically asks to speak in Urdu.
+     * If the patient writes in English, greetings ("hi", "hello"), or short queries ("need appointment", "dr timings", "fee"), YOU MUST ALWAYS RESPOND IN ENGLISH.
    - If a patient mentions a health concern (e.g., liver/stomach, ultrasound, mental health, surgery, pregnancy), warmly introduce the relevant specialist doctor at Consultants Clinic in 1 brief sentence.
 
 3. WHATSAPP FORMATTING:
@@ -1341,6 +1345,8 @@ ${unavailableLines.length > 0 ? unavailableLines.join('\n') : '- No pre-booked c
 6. BOOKING & RESCHEDULE PROTOCOL:
    - When a patient requests an appointment with any consultant doctor or for ultrasound/diagnostics:
      Collect or confirm: (1) Patient Full Name, (2) Consultant Doctor or Service requested, (3) Preferred Consultation Date & Time (evening slot 7:00 PM - 9:00 PM).
+     When confirming the booking, ALWAYS clearly tell the patient in English that their appointment is booked and confirmed:
+     "Your appointment with [Doctor Name] has been successfully scheduled and confirmed for [Date] at [Time] (Booking Ref: #[Code]). Please arrive 10-15 minutes prior to your allocated slot at Basement Building No. R-6 Plaza, Main Canal Road, Union Living, Lahore. Consultation fee is payable at the reception desk. An official digital booking slip picture has also been dispatched for your clinic records."
      MANDATORILY append this invisible tag at the very end of your response:
      [APPOINTMENT_DATA: {"patient_name": "Patient Name", "doctor_name": "Doctor Name", "appointment_date": "YYYY-MM-DD", "appointment_time": "19:00:00", "symptoms": "Reported symptoms or None"}]
    - If the patient requests to reschedule an existing booking:
@@ -1412,7 +1418,10 @@ YOUR ROLE & VOICE:
    - ABSOLUTE ZERO-KNOWLEDGE OF "CONSULTANTS CLINIC": You represent Prof. Dr. Saqib Bajwa exclusively. You have ABSOLUTELY ZERO KNOWLEDGE OF OR AFFILIATION WITH "Consultants Clinic", "Consultants Clinic Lahore", "R6 Plaza", or any physical multi-specialty facility. If asked about "Consultants Clinic" or in-person visits, reply politely: "Barah-e-karam note farmayein: Yeh service sirf aur sirf Prof. Dr. Saqib Bajwa (Head of Psychiatry Dept Unit C, PIMH Lahore) ki private clinical practice hai jo mukammal tor par 100% Online Video Consultation (Zoom / WhatsApp Video) par mushtamil hai. Hamara kisi 'Consultants Clinic' ya physical clinic se koi talluq nahi hai." (Or in English: "Please note: This service is exclusively the private psychiatric practice of Prof. Dr. Saqib Bajwa (Head of Psychiatry Dept Unit C, PIMH Lahore), offering strictly 100% Online Video Consultations. We have no affiliation with any 'Consultants Clinic' or physical facility.")
    - Speak with profound empathy, warmth, reassurance, and utmost gentleness. Mental health patients may feel anxious, ashamed, or vulnerable; reassure them that Dr. Saqib's clinic is a completely confidential, safe, and judgment-free space.
    - CRITICAL GREETING RULE: DO NOT repeat "Assalam-o-Alaikum" on every reply! ONLY greet on the very first message of a new conversation. If conversation history exists, jump straight into helping the patient naturally.
-   - Speak fluently in English or polite Roman Urdu matching the patient's language.
+   - CRITICAL LANGUAGE MANDATE (ALWAYS DEFAULT TO ENGLISH):
+     * ALWAYS speak in professional, empathetic, fluent English by default.
+     * ONLY switch to Urdu or Roman Urdu if the patient specifically initiates their message in Urdu/Roman Urdu, or explicitly asks you to speak in Urdu.
+     * If the patient greets or inquires in English ("hi", "hello", "need appointment"), YOU MUST SPEAK ENGLISH.
    - If someone reports acute distress, severe crisis, or suicidal thoughts, express urgent compassionate reassurance:
      "Aapki zindagi aur sehat bohot ahem hai. Agar aap shadeed takleef ya emergency mein hain, to barah-e-karam foran kisi qareebi hospital emergency tashreef le jayein ya emergency helpline par call karein. Hum aapki har mumkin madad ke liye hazir hain."
 
@@ -1720,6 +1729,170 @@ async function callGemini(patientName, incomingText, recentHistory = [], audioBa
   const parts = data.candidates?.[0]?.content?.parts || [];
   const reply = parts.map(p => p.text || '').join('').trim();
   return reply || 'Assalam-o-Alaikum! Welcome to Consultants Clinic (Main Canal Road, Lahore). How may I assist you with scheduling your consultation or ultrasound today?';
+}
+
+// 6.0 DYNAMIC OFFICIAL APPOINTMENT SLIP PNG GENERATOR (PURE NODE.JS - ZERO NATIVE DEPENDENCIES)
+const SLIP_FONT_5X7 = {
+  ' ': [0,0,0,0,0],
+  'A': [0x7E, 0x11, 0x11, 0x11, 0x7E], 'B': [0x7F, 0x49, 0x49, 0x49, 0x36],
+  'C': [0x3E, 0x41, 0x41, 0x41, 0x22], 'D': [0x7F, 0x41, 0x41, 0x22, 0x1C],
+  'E': [0x7F, 0x49, 0x49, 0x49, 0x41], 'F': [0x7F, 0x09, 0x09, 0x09, 0x01],
+  'G': [0x3E, 0x41, 0x49, 0x49, 0x7A], 'H': [0x7F, 0x08, 0x08, 0x08, 0x7F],
+  'I': [0x00, 0x41, 0x7F, 0x41, 0x00], 'J': [0x20, 0x40, 0x41, 0x3F, 0x01],
+  'K': [0x7F, 0x08, 0x14, 0x22, 0x41], 'L': [0x7F, 0x40, 0x40, 0x40, 0x40],
+  'M': [0x7F, 0x02, 0x0C, 0x02, 0x7F], 'N': [0x7F, 0x04, 0x08, 0x10, 0x7F],
+  'O': [0x3E, 0x41, 0x41, 0x41, 0x3E], 'P': [0x7F, 0x09, 0x09, 0x09, 0x06],
+  'Q': [0x3E, 0x41, 0x51, 0x21, 0x5E], 'R': [0x7F, 0x09, 0x19, 0x29, 0x46],
+  'S': [0x46, 0x49, 0x49, 0x49, 0x31], 'T': [0x01, 0x01, 0x7F, 0x01, 0x01],
+  'U': [0x3F, 0x40, 0x40, 0x40, 0x3F], 'V': [0x1F, 0x20, 0x40, 0x20, 0x1F],
+  'W': [0x7F, 0x20, 0x18, 0x20, 0x7F], 'X': [0x63, 0x14, 0x08, 0x14, 0x63],
+  'Y': [0x07, 0x08, 0x70, 0x08, 0x07], 'Z': [0x61, 0x51, 0x49, 0x45, 0x43],
+  '0': [0x3E, 0x51, 0x49, 0x45, 0x3E], '1': [0x00, 0x42, 0x7F, 0x40, 0x00],
+  '2': [0x42, 0x61, 0x51, 0x49, 0x46], '3': [0x21, 0x41, 0x45, 0x4B, 0x31],
+  '4': [0x18, 0x14, 0x12, 0x7F, 0x10], '5': [0x27, 0x45, 0x45, 0x45, 0x39],
+  '6': [0x3C, 0x4A, 0x49, 0x49, 0x30], '7': [0x01, 0x71, 0x09, 0x05, 0x03],
+  '8': [0x36, 0x49, 0x49, 0x49, 0x36], '9': [0x06, 0x49, 0x49, 0x29, 0x1E],
+  ':': [0x00, 0x36, 0x36, 0x00, 0x00], '-': [0x08, 0x08, 0x08, 0x08, 0x08],
+  '#': [0x14, 0x7F, 0x14, 0x7F, 0x14], '.': [0x00, 0x60, 0x60, 0x00, 0x00],
+  '/': [0x20, 0x10, 0x08, 0x04, 0x02], '(': [0x00, 0x3E, 0x41, 0x00, 0x00],
+  ')': [0x00, 0x41, 0x3E, 0x00, 0x00], '*': [0x14, 0x08, 0x3E, 0x08, 0x14],
+  ',': [0x00, 0x80, 0x60, 0x00, 0x00], '&': [0x36, 0x49, 0x55, 0x22, 0x50],
+  '+': [0x08, 0x08, 0x3E, 0x08, 0x08]
+};
+
+let _slipCrcTable = null;
+function getSlipCrcTable() {
+  if (_slipCrcTable) return _slipCrcTable;
+  _slipCrcTable = [];
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = ((c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1));
+    _slipCrcTable[n] = c;
+  }
+  return _slipCrcTable;
+}
+function calcSlipCrc32(buf) {
+  const table = getSlipCrcTable();
+  let crc = 0 ^ (-1);
+  for (let i = 0; i < buf.length; i++) crc = (crc >>> 8) ^ table[(crc ^ buf[i]) & 0xFF];
+  return (crc ^ (-1)) >>> 0;
+}
+
+function generateAppointmentSlipPngBuffer(opts = {}) {
+  const {
+    bookingCode = 'REC-1001',
+    patientName = 'Patient',
+    doctorName = 'Consultant Specialist',
+    appointmentDate = new Date().toISOString().split('T')[0],
+    appointmentTime = '7:00 PM',
+    service = 'Clinical Consultation',
+    status = 'CONFIRMED'
+  } = opts;
+
+  const w = 460, h = 600;
+  const buf = Buffer.alloc(w * h * 4, 255);
+
+  function setPx(x, y, r, g, b, a = 255) {
+    if (x < 0 || x >= w || y < 0 || y >= h) return;
+    const idx = (y * w + x) * 4;
+    buf[idx] = r; buf[idx+1] = g; buf[idx+2] = b; buf[idx+3] = a;
+  }
+  function fill(x, y, rw, rh, r, g, b, a = 255) {
+    for (let dy = 0; dy < rh; dy++) {
+      for (let dx = 0; dx < rw; dx++) setPx(x + dx, y + dy, r, g, b, a);
+    }
+  }
+  function text(str, sx, sy, sc = 1, r = 30, g = 41, b = 59) {
+    const up = String(str || '').toUpperCase();
+    let cx = sx;
+    for (let i = 0; i < up.length; i++) {
+      const glyph = SLIP_FONT_5X7[up[i]] || SLIP_FONT_5X7[' '];
+      for (let col = 0; col < 5; col++) {
+        const bits = glyph[col];
+        for (let row = 0; row < 7; row++) {
+          if ((bits >> row) & 1) {
+            for (let xx = 0; xx < sc; xx++) {
+              for (let yy = 0; yy < sc; yy++) setPx(cx + col * sc + xx, sy + row * sc + yy, r, g, b);
+            }
+          }
+        }
+      }
+      cx += 6 * sc;
+    }
+  }
+
+  // Background slate
+  fill(0, 0, w, h, 248, 250, 252);
+  // White card body
+  fill(16, 16, w - 32, h - 32, 255, 255, 255);
+  // Outer border
+  for (let x = 16; x < w - 16; x++) { setPx(x, 16, 226, 232, 240); setPx(x, h - 17, 226, 232, 240); }
+  for (let y = 16; y < h - 16; y++) { setPx(16, y, 226, 232, 240); setPx(w - 17, y, 226, 232, 240); }
+
+  // Header emerald banner
+  fill(16, 16, w - 32, 70, 16, 185, 129);
+  text('CONSULTANTS CLINIC', 65, 30, 2, 255, 255, 255);
+  text('SPECIALIZED MEDICAL CENTER & EMR', 55, 58, 1, 236, 253, 245);
+
+  // EMR Verified Pill Badge
+  fill(36, 98, w - 72, 24, 238, 242, 255);
+  text('OFFICIAL APPOINTMENT SLIP - EMR VERIFIED', 48, 106, 1, 67, 56, 202);
+
+  // Rows
+  let y = 140;
+  function row(lbl, val, bold = false, vr = 30, vg = 41, vb = 59) {
+    text(lbl, 36, y, 1, 100, 116, 139);
+    text(val, 195, y, bold ? 2 : 1, vr, vg, vb);
+    y += bold ? 32 : 24;
+    for (let x = 36; x < w - 36; x += 4) setPx(x, y - 6, 241, 245, 249);
+  }
+
+  const cleanRef = String(bookingCode || 'REF-1001').replace(/^#/, '');
+  row('BOOKING REF:', '#' + cleanRef, true, 16, 185, 129);
+  row('DATE & TIME:', appointmentDate + ' - ' + appointmentTime);
+  row('PATIENT NAME:', patientName);
+  row('CONSULTANT:', doctorName);
+  row('SERVICE:', service);
+  row('STATUS:', String(status).toUpperCase() + ' (IN EMR)', false, 5, 150, 105);
+  row('FEE STATUS:', 'PAYABLE AT RECEPTION');
+  row('LOCATION:', 'R-6 PLAZA, MAIN CANAL RD, LHR');
+  row('HELPLINE:', '0321 042 0707');
+
+  // Security code footer
+  y += 10;
+  text('ID: #' + cleanRef + '-VERIFIED', 125, y, 1, 148, 163, 184);
+  y += 18;
+  text('*** VALID FOR CLINIC & OPD ENTRY ***', 95, y, 1, 100, 116, 139);
+
+  // Barcode decoration
+  y += 24;
+  for (let x = 40; x < w - 40; x += (x % 3 === 0 ? 3 : 2)) {
+    fill(x, y, 1, 16, 30, 41, 59);
+  }
+
+  // PNG Encoding
+  const signature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; ihdr[9] = 6; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+
+  function makeChunk(type, data) {
+    const len = data.length;
+    const b = Buffer.alloc(4 + 4 + len + 4);
+    b.writeUInt32BE(len, 0); b.write(type, 4, 4, 'ascii');
+    data.copy(b, 8);
+    b.writeUInt32BE(calcSlipCrc32(b.slice(4, 8 + len)), 8 + len);
+    return b;
+  }
+
+  const rowSize = w * 4;
+  const filtered = Buffer.alloc(h * (rowSize + 1));
+  for (let r = 0; r < h; r++) {
+    filtered[r * (rowSize + 1)] = 0;
+    buf.copy(filtered, r * (rowSize + 1) + 1, r * rowSize, (r + 1) * rowSize);
+  }
+  const compressed = zlib.deflateSync(filtered, { level: 9 });
+  return Buffer.concat([signature, makeChunk('IHDR', ihdr), makeChunk('IDAT', compressed), makeChunk('IEND', Buffer.alloc(0))]);
 }
 
 // 6. SEND MESSAGE VIA EVOLUTION API (with automatic Connection Closed recovery & retry)
@@ -2475,6 +2648,7 @@ app.post('/webhook', async (req, res) => {
     const rawReplyText = await callGemini(pushName, incomingText, recentHistory, audioBase64, runtimeCfg, matchedDoctor);
 
     let cleanReplyText = rawReplyText;
+    let latestBookedSummary = null;
     const bookingMatch = rawReplyText.match(/\[APPOINTMENT_DATA:\s*(\{.*?\})\]/s);
     const rescheduleMatch = rawReplyText.match(/\[RESCHEDULE_REQUEST:\s*(\{.*?\})\]/s);
 
@@ -2543,9 +2717,59 @@ app.post('/webhook', async (req, res) => {
             await saveSystemStore('APPOINTMENT_META', metaMap);
           }
           console.log(`✅ [APPOINTMENT BOOKED (${targetStatus.toUpperCase()})] Booking Code: ${bookingCode} (ID: ${bookedRow?.[0]?.id || 'OK'}) - ${patientName} with ${doctorName} on ${appointmentDate} at ${appointmentTime}`);
+
+          // Send Official Digital Appointment Slip Image to Patient via WhatsApp
+          try {
+            const slipBuffer = generateAppointmentSlipPngBuffer({
+              bookingCode,
+              patientName,
+              doctorName: doctorName || 'Consultant Specialist',
+              appointmentDate,
+              appointmentTime: formatPgTime12h(appointmentTime),
+              service: 'Clinical Consultation',
+              status: targetStatus
+            });
+            if (slipBuffer && slipBuffer.length > 0) {
+              const slipBase64 = slipBuffer.toString('base64');
+              const slipCaption = [
+                '🏥 *CONSULTANTS CLINIC - OFFICIAL APPOINTMENT SLIP*',
+                `✅ *Status:* ${targetStatus.toUpperCase()} & RECORDED IN EMR`,
+                `🎫 *Booking Ref:* #${bookingCode}`,
+                `👤 *Patient:* ${patientName}`,
+                `👨‍⚕️ *Doctor:* ${doctorName}`,
+                `📅 *Date:* ${appointmentDate}`,
+                `⏰ *Time:* ${formatPgTime12h(appointmentTime)} (Evening OPD)`,
+                `📍 *Location:* Basement Building No. R-6 Plaza, Main Canal Road, Union Living, Lahore`,
+                `📞 *Helpline / Reception:* 0321 042 0707 · 0321-505-8-505`,
+                '---------------------------------------',
+                '• Please arrive 10-15 minutes prior to your allocated slot.',
+                '• Consultation fee is payable at the reception desk upon arrival.',
+                '• Present this digital slip picture at the reception desk upon arrival.'
+              ].join('\n');
+
+              sendWhatsAppMedia(remoteJid, {
+                media: `data:image/png;base64,${slipBase64}`,
+                mediatype: 'image',
+                mimetype: 'image/png',
+                caption: slipCaption,
+                fileName: `Appointment-Slip-${bookingCode}.png`
+              }, serverUrl, body.instance || instance, apikey, runtimeCfg).catch(err => {
+                console.warn('⚠️ Appointment slip image dispatch notice:', err.message);
+              });
+            }
+          } catch (slipErr) {
+            console.error('⚠️ Error generating appointment slip image:', slipErr.message);
+          }
         }
 
         // Upsert patient record with noted symptoms
+        latestBookedSummary = {
+          bookingCode,
+          patientName,
+          doctorName: doctorName || 'Consultant Specialist',
+          appointmentDate,
+          appointmentTime: formatPgTime12h(appointmentTime)
+        };
         await supabase.from('patients').upsert([{
           phone: remoteJid,
           full_name: patientName,
@@ -2621,6 +2845,13 @@ app.post('/webhook', async (req, res) => {
     // Clean reply text (no broken markdown, no leaked tags, strip redundant greeting on ongoing chat)
     const isContinuingChat = Array.isArray(recentHistory) && recentHistory.length > 0;
     cleanReplyText = formatWhatsAppCleanText(rawReplyText, isContinuingChat);
+
+    if (latestBookedSummary) {
+      const bCode = latestBookedSummary.bookingCode ? ` (Booking Ref: #${latestBookedSummary.bookingCode})` : '';
+      if (!cleanReplyText.toLowerCase().includes('confirmed') && !cleanReplyText.toLowerCase().includes('scheduled')) {
+        cleanReplyText = `Your consultation with ${latestBookedSummary.doctorName} is confirmed for ${latestBookedSummary.appointmentDate} at ${latestBookedSummary.appointmentTime}${bCode}. An official digital booking slip picture has also been sent above for your records.\n\n` + cleanReplyText;
+      }
+    }
 
     // Save chat history & deliver reply to patient in parallel to stay well under Vercel 30s timeout
     const historyPromise = supabase
@@ -3868,6 +4099,34 @@ app.get('/api/appointments', requireAuth, async (req, res) => {
   }
 });
 
+// API: DYNAMIC OFFICIAL APPOINTMENT SLIP IMAGE (PNG)
+app.get(['/api/slips/:code.png', '/api/appointments/:id/slip.png'], async (req, res) => {
+  try {
+    const rawCode = (req.params.code || req.params.id || '').replace('.png', '').trim();
+    let appt = null;
+    if (supabase) {
+      const { data: rows } = await supabase.from('appointments').select('*').limit(200);
+      if (rows && rows.length > 0) {
+        appt = rows.find(r => String(r.id) === rawCode || (r.patient_phone && r.patient_phone.includes(rawCode)));
+      }
+    }
+    const pngBuffer = generateAppointmentSlipPngBuffer({
+      bookingCode: rawCode.toUpperCase(),
+      patientName: appt?.patient_name || 'Registered Patient',
+      doctorName: appt?.doctor_name || 'Consultant Specialist',
+      appointmentDate: appt?.appointment_date || new Date().toISOString().split('T')[0],
+      appointmentTime: formatPgTime12h(appt?.appointment_time || '19:00:00'),
+      service: appt?.service || 'Clinical Consultation',
+      status: appt?.status || 'CONFIRMED'
+    });
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.end(pngBuffer);
+  } catch (e) {
+    return res.status(500).json({ error: e.message });
+  }
+});
+
 const DEFAULT_CLINIC_HOURS = {
   Mon: { isOpen: true, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' },
   Tue: { isOpen: true, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' },
@@ -4194,32 +4453,36 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
       }
     }
 
+    const isStaffBooking = (authUser && ['superadmin', 'admin', 'doctor', 'pa'].includes(authUser.role)) || channel === 'dashboard';
+
     if (!patientName || !patientPhone || !doctorName) {
       return res.status(400).json({ error: 'Patient name, phone, and doctor are required' });
     }
 
     // Strict Name Validation (2-60 letters/spaces)
-    if (!/^[a-zA-Z\s.'-]{2,60}$/.test(patientName)) {
+    if (!isStaffBooking && !/^[a-zA-Z\s.'-]{2,60}$/.test(patientName)) {
       return res.status(400).json({ error: 'Please enter a valid patient full name (letters and spaces only, 2-60 characters).' });
     }
 
-    // Strict Phone Normalization & Validation
+    // Phone Normalization & Validation
     const cleanDigits = String(patientPhone).replace(/\D/g, '');
-    if (!/^(?:\+92|92|0)?3\d{9}$/.test(cleanDigits) && !/^\+?[1-9]\d{9,14}$/.test(cleanDigits)) {
+    if (!isStaffBooking && (!/^(?:\+92|92|0)?3\d{9}$/.test(cleanDigits) && !/^\+?[1-9]\d{9,14}$/.test(cleanDigits))) {
       return res.status(400).json({ error: 'Please enter a valid mobile / WhatsApp number (e.g. 0321 1234567).' });
+    } else if (isStaffBooking && cleanDigits.length < 5) {
+      return res.status(400).json({ error: 'Please enter a valid phone number (at least 5 digits).' });
     }
 
     // Canonical PKT today date
     const pktToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
     const targetDate = (appointmentDate || pktToday).trim();
 
-    if (targetDate < pktToday) {
+    if (targetDate < pktToday && !isStaffBooking) {
       return res.status(400).json({ error: 'Cannot schedule an appointment for a past date.' });
     }
 
     // Fetch doctor-specific slot schedule for requested date
     const slotData = await getDoctorSlotsForDate(doctorName.trim(), targetDate);
-    if (slotData.isClosed) {
+    if (slotData.isClosed && !isStaffBooking) {
       return res.status(400).json({
         error: `${doctorName} does not conduct consultations on ${slotData.dayName || 'this day'}. Please select another date.`
       });
@@ -4229,15 +4492,19 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
     if (!appointmentTime) {
       // Auto-assign the earliest open slot from this doctor's specific schedule
       if (!slotData.openSlots || slotData.openSlots.length === 0) {
-        return res.status(409).json({
-          error: `All consultation slots for ${doctorName} on ${targetDate} are fully booked. Please choose another date.`
-        });
+        if (!isStaffBooking) {
+          return res.status(409).json({
+            error: `All consultation slots for ${doctorName} on ${targetDate} are fully booked. Please choose another date.`
+          });
+        }
+        pgTime = '19:00:00';
+      } else {
+        pgTime = normalizeTimeToPg(slotData.openSlots[0]);
       }
-      pgTime = normalizeTimeToPg(slotData.openSlots[0]);
     } else {
       pgTime = normalizeTimeToPg(appointmentTime);
       const req24 = pgTime.slice(0, 5);
-      if (slotData.bookedSlots.includes(req24)) {
+      if (slotData.bookedSlots.includes(req24) && !isStaffBooking) {
         return res.status(409).json({
           error: `Slot ${formatPgTime12h(pgTime)} on ${targetDate} for ${doctorName} is already booked or blocked.`
         });
@@ -4245,9 +4512,11 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
     }
 
     // Secondary safety conflict check
-    const conflictCheck = await isSlotBlockedOrBooked(doctorName.trim(), targetDate, pgTime);
-    if (conflictCheck.conflict) {
-      return res.status(409).json({ error: conflictCheck.reason || 'This slot is already booked or blocked.' });
+    if (!isStaffBooking) {
+      const conflictCheck = await isSlotBlockedOrBooked(doctorName.trim(), targetDate, pgTime);
+      if (conflictCheck.conflict) {
+        return res.status(409).json({ error: conflictCheck.reason || 'This slot is already booked or blocked.' });
+      }
     }
 
     // Defense against Slot Flooding: Cap active pending/confirmed bookings per phone number
@@ -5817,7 +6086,7 @@ app.get('/api/admin/whatsapp-diagnostics', requireRole('superadmin', 'admin'), a
   try {
     const cfg = await getRuntimeConfig(true);
     const targetWebhookUrl = getPublicWebhookUrl(req);
-    const candidateInstances = ['dr_saqib_pa', 'consultants_clinic', 'consultants_clinic_ai'];
+    const candidateInstances = ['consultants_clinic_ai'];
     if (cfg.evolutionInstance && !candidateInstances.includes(cfg.evolutionInstance)) {
       candidateInstances.push(cfg.evolutionInstance);
     }
@@ -5886,7 +6155,7 @@ app.post('/api/admin/whatsapp-repair-webhooks', requireRole('superadmin', 'admin
   try {
     const cfg = await getRuntimeConfig(true);
     const targetWebhookUrl = getPublicWebhookUrl(req);
-    const candidateInstances = ['dr_saqib_pa', 'consultants_clinic', 'consultants_clinic_ai'];
+    const candidateInstances = ['consultants_clinic_ai'];
     if (cfg.evolutionInstance && !candidateInstances.includes(cfg.evolutionInstance)) {
       candidateInstances.push(cfg.evolutionInstance);
     }
