@@ -84,6 +84,19 @@ test.describe('Consultants Clinic E2E Regression Suite', () => {
     await page.locator('input[name="patient_phone"]').fill('03210420707');
     await page.locator('select[name="selected_doctor"]').selectOption('Dr. Iqra Shakoor (Psychiatrist)');
 
+    // Ensure selected consultation date is a regular weekday (Monday-Saturday)
+    const targetDate = new Date();
+    while (targetDate.getDay() === 0) {
+      targetDate.setDate(targetDate.getDate() + 1);
+    }
+    const yyyy = targetDate.getFullYear();
+    const mm = String(targetDate.getMonth() + 1).padStart(2, '0');
+    const dd = String(targetDate.getDate()).padStart(2, '0');
+    const isoDate = `${yyyy}-${mm}-${dd}`;
+    await page.locator('input[name="appointment_date"]').fill(isoDate);
+    await page.locator('input[name="appointment_date"]').dispatchEvent('change');
+    await page.waitForTimeout(600);
+
     // Submit form
     await page.locator('#appointment-submit-btn').click();
 

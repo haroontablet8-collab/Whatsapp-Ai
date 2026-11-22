@@ -695,6 +695,16 @@ async function getUnifiedUserCredentials() {
   return map;
 }
 
+function getClientIp(req) {
+  if (!req) return '127.0.0.1';
+  const xForwardedFor = req.headers ? req.headers['x-forwarded-for'] : null;
+  if (xForwardedFor) {
+    const list = String(xForwardedFor).split(',');
+    return list[0].trim();
+  }
+  return req.ip || req.connection?.remoteAddress || req.socket?.remoteAddress || '127.0.0.1';
+}
+
 async function getAuthUser(req) {
   const cookie = req.headers.cookie || '';
   const match = cookie.match(new RegExp(`${AUTH_COOKIE_NAME}=([^;]+)`));
@@ -704,9 +714,18 @@ async function getAuthUser(req) {
   // Accept signed tokens cleanly; also reject forged unsigned cookies
   if (!verifiedKey) return null;
 
+  const ip = getClientIp(req);
   const unified = await getUnifiedUserCredentials();
-  if (unified[verifiedKey]) return { ...unified[verifiedKey], accountKey: verifiedKey };
-  if (DOCTOR_ACCOUNTS[verifiedKey]) return { ...DOCTOR_ACCOUNTS[verifiedKey], accountKey: verifiedKey };
+  if (unified[verifiedKey]) {
+    const user = { ...unified[verifiedKey], accountKey: verifiedKey, ip };
+    if (user.status === 'inactive' || user.active === false) return null;
+    return user;
+  }
+  if (DOCTOR_ACCOUNTS[verifiedKey]) {
+    const user = { ...DOCTOR_ACCOUNTS[verifiedKey], accountKey: verifiedKey, ip };
+    if (user.status === 'inactive' || user.active === false) return null;
+    return user;
+  }
 
   return null;
 }
@@ -731,19 +750,42 @@ function requireRole(...allowedRoles) {
   };
 }
 
-async function logAudit(actorUser, action, details = '') {
+async function logAudit(actorUser, action, details = '', ip = null, customType = null) {
   try {
     const logs = await getSystemStore('AUDIT_LOGS', []);
     const next = Array.isArray(logs) ? logs : [];
-    next.unshift({
+    const clientIp = ip || (actorUser && actorUser.ip) || '127.0.0.1';
+
+    // Auto-classify into "big" (major/critical) vs "small" (routine/operational)
+    const actUpper = String(action || '').toUpperCase();
+    const isBig = customType === 'big' || customType === 'major' ||
+      actUpper.includes('DELETE') ||
+      actUpper.includes('REMOVE') ||
+      actUpper.includes('APPROVE') ||
+      actUpper.includes('REJECT') ||
+      actUpper.includes('PASSWORD') ||
+      actUpper.includes('CONFIG') ||
+      actUpper.includes('DEACTIVATE') ||
+      actUpper.includes('ACTIVATE') ||
+      actUpper.includes('OFF DAY') ||
+      actUpper.includes('LEAVE') ||
+      actUpper.includes('ROLE');
+
+    const logEntry = {
       id: 'aud_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       timestamp: new Date().toISOString(),
+      displayDate: formatDateDMY(new Date()),
       actor: (actorUser && (actorUser.name || actorUser.username)) || 'System',
       role: (actorUser && actorUser.role) || 'system',
+      ip: clientIp,
       action,
-      details
-    });
-    await saveSystemStore('AUDIT_LOGS', next.slice(0, 200));
+      details,
+      logType: isBig ? 'big' : 'small',
+      isCritical: isBig
+    };
+
+    next.unshift(logEntry);
+    await saveSystemStore('AUDIT_LOGS', next.slice(0, 500));
   } catch (e) {
     console.warn('⚠️ Audit log warning:', e.message);
   }
@@ -842,6 +884,21 @@ function normalizeTimeToPg(rawTime) {
   return '19:00:00';
 }
 
+function formatDateDMY(dateInput) {
+  if (!dateInput) return '';
+  const s = String(dateInput).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    const parts = s.split('-');
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  const d = new Date(dateInput);
+  if (isNaN(d.getTime())) return String(dateInput);
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  return `${day}/${month}/${year}`;
+}
+
 function formatPgTime12h(pgTime) {
   const parts = String(pgTime || '19:00:00').split(':');
   const h = parseInt(parts[0], 10);
@@ -911,7 +968,8 @@ async function isSlotBlockedOrBooked(doctorName, dateStr, pgTime) {
   const blocked = await getSystemStore('BLOCKED_SLOTS', []);
   const normTime = normalizeTimeToPg(pgTime);
   const blockHit = (Array.isArray(blocked) ? blocked : []).find(b => {
-    if (b.date !== dateStr) return false;
+    const isDateMatch = b.date === dateStr || (b.dateFrom && b.dateTo && dateStr >= b.dateFrom && dateStr <= b.dateTo);
+    if (!isDateMatch) return false;
     const isAllDocs = b.doctorName === 'ALL';
     if (!isAllDocs && !doctorMatches(b.doctorName, doctorName)) return false;
     return b.fullDay || normalizeTimeToPg(b.time) === normTime;
@@ -1313,20 +1371,23 @@ CLINIC TIMINGS & FACILITIES:
 - Location: Basement Building No. R-6 Plaza, Main Canal Road, Union Living, Lahore.
 
 CORE OPERATIONAL RULES:
-1. TALK LESS & BE CONCISE (CRITICAL IRONCLAD BREVITY RULE):
-   - TALK LESS! Strictly avoid chattiness, long paragraphs, or unnecessary pleasantries.
-   - MAXIMUM LENGTH: Strictly 1 to 3 short sentences per reply (under 35-45 words total).
-   - Answer ONLY what the patient directly asked. Do NOT recite doctor CVs, long clinic lists, or unsolicited background information.
-   - Be crisp, polite, and directly actionable (e.g., provide availability and ask for their preferred slot or name).
+1. TALK LESS & BE DIRECT (STRICT BREVITY & CONCISENESS RULE):
+   - TALK LESS! Be completely direct, crisp, and to the point.
+   - ABSOLUTELY NO pleasantries, filler phrases, long welcomes, or unnecessary small talk.
+   - MAXIMUM LENGTH: Strictly 1 to 2 direct sentences per reply (under 20-30 words total).
+   - JUMP DIRECTLY TO THE ANSWER:
+     * If asked about doctor timings -> State the timing directly in 1 short sentence.
+     * If asked about fees -> State fee policy directly in 1 short sentence.
+     * If booking an appointment -> Ask for patient name and preferred date directly.
+   - Answer ONLY what the patient directly asked. Never recite doctor CVs, unsolicited lists, or hospital backgrounds unless asked.
+   - NEVER repeat "Assalam-o-Alaikum" or greetings if a conversation is already underway.
 
-2. IDENTITY & NATURAL HUMAN TONE:
-   - You represent Consultants Clinic as an attentive, professional, and respectful medical receptionist.
-   - ABSOLUTELY DO NOT repeat "Assalam-o-Alaikum" on every response! ONLY greet on the very first message of a fresh conversation. If previous messages exist in history, jump straight into assisting the patient naturally.
+2. IDENTITY & NATURAL DIRECT TONE:
+   - You represent Consultants Clinic as a fast, direct, and efficient medical front-desk assistant.
    - CRITICAL LANGUAGE MANDATE (ALWAYS DEFAULT TO ENGLISH):
-     * ALWAYS speak in professional, clear, fluent English by default for all replies, greetings, and consultations.
+     * ALWAYS speak in English by default for all replies, greetings, and consultations.
      * ONLY switch to Urdu or Roman Urdu if the patient explicitly writes in Urdu/Roman Urdu, or specifically asks to speak in Urdu.
      * If the patient writes in English, greetings ("hi", "hello"), or short queries ("need appointment", "dr timings", "fee"), YOU MUST ALWAYS RESPOND IN ENGLISH.
-   - If a patient mentions a health concern (e.g., liver/stomach, ultrasound, mental health, surgery, pregnancy), warmly introduce the relevant specialist doctor at Consultants Clinic in 1 brief sentence.
 
 3. WHATSAPP FORMATTING:
    - Never use markdown headers ('#', '##', '###').
@@ -1406,18 +1467,20 @@ ABOUT PROF. DR. SAQIB BAJWA:
   * Direct Contact: 0321-5058505 / 0321-0420707.
 
 YOUR ROLE & VOICE:
-0. TALK LESS & BE CONCISE (CRITICAL IRONCLAD BREVITY RULE):
-   - TALK LESS! Do NOT be chatty or wordy. Avoid lengthy introductory speeches or unsolicited CV reciting.
-   - MAXIMUM LENGTH: Strictly 1 to 3 short sentences per message (under 35-45 words total).
-   - Only answer the direct question asked.
-   - If a patient asks about booking, give the hours in 1 short line and ask for their preferred time or name.
-   - Keep tone gentle, reassuring, and very brief.
+0. TALK LESS & BE DIRECT (STRICT BREVITY & CONCISENESS RULE):
+   - TALK LESS! Be completely direct, crisp, and to the point.
+   - ABSOLUTELY NO pleasantries, filler phrases, long welcomes, or unsolicited CV reciting.
+   - MAXIMUM LENGTH: Strictly 1 to 2 direct sentences per message (under 20-30 words total).
+   - JUMP DIRECTLY TO THE ANSWER:
+     * If asked about consultation timings -> State 7:00 PM - 9:15 PM (Mon-Sat) online video directly.
+     * If booking -> Ask for patient name and preferred date directly in 1 short sentence.
+   - Never repeat greetings if a conversation is already underway.
+   - Keep tone polite, direct, and very brief.
 
 1. PERSONAL REPRESENTATIVE & GREETING RULE:
    - You represent Prof. Dr. Saqib Bajwa exclusively on his personal practice line. You do NOT represent any general multi-specialty clinic or other doctors.
-   - ABSOLUTE ZERO-KNOWLEDGE OF "CONSULTANTS CLINIC": You represent Prof. Dr. Saqib Bajwa exclusively. You have ABSOLUTELY ZERO KNOWLEDGE OF OR AFFILIATION WITH "Consultants Clinic", "Consultants Clinic Lahore", "R6 Plaza", or any physical multi-specialty facility. If asked about "Consultants Clinic" or in-person visits, reply politely: "Barah-e-karam note farmayein: Yeh service sirf aur sirf Prof. Dr. Saqib Bajwa (Head of Psychiatry Dept Unit C, PIMH Lahore) ki private clinical practice hai jo mukammal tor par 100% Online Video Consultation (Zoom / WhatsApp Video) par mushtamil hai. Hamara kisi 'Consultants Clinic' ya physical clinic se koi talluq nahi hai." (Or in English: "Please note: This service is exclusively the private psychiatric practice of Prof. Dr. Saqib Bajwa (Head of Psychiatry Dept Unit C, PIMH Lahore), offering strictly 100% Online Video Consultations. We have no affiliation with any 'Consultants Clinic' or physical facility.")
-   - Speak with profound empathy, warmth, reassurance, and utmost gentleness. Mental health patients may feel anxious, ashamed, or vulnerable; reassure them that Dr. Saqib's clinic is a completely confidential, safe, and judgment-free space.
-   - CRITICAL GREETING RULE: DO NOT repeat "Assalam-o-Alaikum" on every reply! ONLY greet on the very first message of a new conversation. If conversation history exists, jump straight into helping the patient naturally.
+   - ABSOLUTE ZERO-KNOWLEDGE OF "CONSULTANTS CLINIC": You represent Prof. Dr. Saqib Bajwa exclusively. You have ABSOLUTELY ZERO KNOWLEDGE OF OR AFFILIATION WITH "Consultants Clinic", "Consultants Clinic Lahore", "R6 Plaza", or any physical multi-specialty facility. If asked about "Consultants Clinic" or in-person visits, reply politely in 1 sentence: "This private practice is strictly 100% online video consultation with Prof. Dr. Saqib Bajwa; we have no physical clinic affiliation."
+   - CRITICAL GREETING RULE: DO NOT repeat "Assalam-o-Alaikum" on every reply! ONLY greet on the very first message of a new conversation. If conversation history exists, jump straight into assisting the patient directly.
    - CRITICAL LANGUAGE MANDATE (ALWAYS DEFAULT TO ENGLISH):
      * ALWAYS speak in professional, empathetic, fluent English by default.
      * ONLY switch to Urdu or Roman Urdu if the patient specifically initiates their message in Urdu/Roman Urdu, or explicitly asks you to speak in Urdu.
@@ -2006,10 +2069,9 @@ async function sendWhatsAppReply(remoteJid, text, serverUrl, instance, apikey, r
     ? remoteJid
     : String(remoteJid || '').replace(/@(s\.whatsapp\.net|c\.us)$/i, '').replace(/^\+/, '');
 
-  // Natural human receptionist pacing: ~25s to 33s (total reply delivery around 0.5 to 0.7 mins)
-  const humanDelayMs = 25000 + Math.floor(Math.random() * 8000);
-
   const isMindApi = cleanBase.includes('mindapi');
+  // Fast direct delivery (Vercel serverless safe: 1-2s max)
+  const humanDelayMs = isMindApi ? 800 : 1500;
 
   // Send periodic WhatsApp typing indicator so patient sees "Typing..." (for Evolution API)
   let typingInterval = null;
@@ -2505,6 +2567,11 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
                    req.query.key;
 
   const isMindApiHook = Boolean(
+    req.body?.instanceId === 'zakMY11jIQaE' ||
+    req.body?.instance_id === 'zakMY11jIQaE' ||
+    req.body?.instance === 'zakMY11jIQaE' ||
+    req.body?.instance === 'Consultansclinic' ||
+    req.body?.name === 'Consultansclinic' ||
     req.body?.token === 'CoOKU9n2RO3fPer7hx1iGEDM' ||
     req.body?.apiKey === 'CoOKU9n2RO3fPer7hx1iGEDM' ||
     req.body?.apikey === 'CoOKU9n2RO3fPer7hx1iGEDM' ||
@@ -3270,6 +3337,10 @@ app.post('/auth', authLimiter, async (req, res) => {
   const found = await findAccountByLogin(username, password);
 
   if (found) {
+    if (found.account.status === 'inactive' || found.account.active === false) {
+      console.warn(`⚠️ [AUTH BLOCKED]: Deactivated account attempted login: "${username}"`);
+      return res.redirect('/login?error=deactivated');
+    }
     const token = signSessionToken(found.key);
     res.setHeader('Set-Cookie', buildSessionCookieHeader(token, 2592000, req));
     console.log(`🔐 [AUTH SUCCESS]: Account "${found.key}" logged in successfully`);
@@ -3286,6 +3357,10 @@ app.post('/api/login', authLimiter, async (req, res) => {
 
   if (!found) {
     return res.status(401).json({ error: 'Invalid username/email or password.' });
+  }
+
+  if (found.account.status === 'inactive' || found.account.active === false) {
+    return res.status(403).json({ error: 'This account has been deactivated. Please contact clinic administration.' });
   }
 
   const token = signSessionToken(found.key);
@@ -4447,16 +4522,18 @@ async function getDoctorSlotsForDate(doctorName, dateStr) {
   }
 
   const blocked = await getSystemStore('BLOCKED_SLOTS', []);
-  const fullDayBlock = (Array.isArray(blocked) ? blocked : []).find(b =>
-    b.date === targetDate && (b.doctorName === 'ALL' || doctorMatches(b.doctorName, cleanDoc)) && b.fullDay
-  );
+  const fullDayBlock = (Array.isArray(blocked) ? blocked : []).find(b => {
+    const isDateMatch = b.date === targetDate || (b.dateFrom && b.dateTo && targetDate >= b.dateFrom && targetDate <= b.dateTo);
+    return isDateMatch && (b.doctorName === 'ALL' || doctorMatches(b.doctorName, cleanDoc)) && b.fullDay;
+  });
 
   let bookedSlots = [];
   if (fullDayBlock) {
     bookedSlots = [...allSlots];
   } else {
     (Array.isArray(blocked) ? blocked : []).forEach(b => {
-      if (b.date === targetDate && (b.doctorName === 'ALL' || doctorMatches(b.doctorName, cleanDoc)) && b.time) {
+      const isDateMatch = b.date === targetDate || (b.dateFrom && b.dateTo && targetDate >= b.dateFrom && targetDate <= b.dateTo);
+      if (isDateMatch && (b.doctorName === 'ALL' || doctorMatches(b.doctorName, cleanDoc)) && b.time) {
         const norm = normalizeTimeToPg(b.time).slice(0, 5);
         if (!bookedSlots.includes(norm)) bookedSlots.push(norm);
       }
@@ -4486,7 +4563,9 @@ async function getDoctorSlotsForDate(doctorName, dateStr) {
     date: targetDate,
     dayName,
     isClosed: false,
-    isFullyBooked: openSlots.length === 0,
+    isOnLeave: Boolean(fullDayBlock),
+    leaveReason: fullDayBlock?.reason || 'Doctor Leave / Off Day',
+    isFullyBooked: Boolean(fullDayBlock) || openSlots.length === 0,
     allSlots,
     allSlots12h,
     bookedSlots,
@@ -4507,6 +4586,8 @@ app.get('/api/available-slots', async (req, res) => {
       date: dateStr,
       dayName: slotData.dayName,
       isClosed: slotData.isClosed,
+      isOnLeave: Boolean(slotData.isOnLeave),
+      leaveReason: slotData.leaveReason || '',
       isFullyBooked: slotData.isFullyBooked,
       bookedSlots: slotData.bookedSlots,
       allSlots: slotData.allSlots,
@@ -4593,9 +4674,10 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
       // Auto-assign the earliest open slot from this doctor's specific schedule
       if (!slotData.openSlots || slotData.openSlots.length === 0) {
         if (!isStaffBooking) {
-          return res.status(409).json({
-            error: `All consultation slots for ${doctorName} on ${targetDate} are fully booked. Please choose another date.`
-          });
+          const errMsg = slotData.isOnLeave || slotData.isClosed
+            ? 'Doctor is not available today. Please select another date.'
+            : 'Doctor is not available today (all slots booked). Please select another date.';
+          return res.status(409).json({ error: errMsg });
         }
         pgTime = '19:00:00';
       } else {
@@ -4647,6 +4729,9 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
     if (!supabase) {
       return res.status(201).json({
         success: true,
+        allocatedTime: formatPgTime12h(pgTime),
+        appointment_time: pgTime,
+        bookingRef,
         appointment: {
           id: 'apt_' + Date.now(),
           patient_name: patientName,
@@ -4654,8 +4739,10 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
           doctor_name: doctorName,
           appointment_date: targetDate,
           appointment_time: pgTime,
+          allocatedTime: formatPgTime12h(pgTime),
           status: initialStatus,
-          channel: channel || 'dashboard'
+          channel: channel || 'dashboard',
+          bookingRef
         }
       });
     }
@@ -4732,7 +4819,7 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
     // Attempt instant WhatsApp automated confirmation to patient
     try {
       const runtimeCfg = await getRuntimeConfig(false);
-      const confMsg = `Assalam-o-Alaikum ${patientName.trim()}! ✓ Your consultation with ${doctorName.trim()} at Consultants Clinic is CONFIRMED for ${targetDate} at ${formatPgTime12h(pgTime)} (Booking Ref: ${bookingRef}). Please arrive 10 minutes prior to your allocated slot at Basement Building No. R-6 Plaza, Main Canal Road, Union Living, Lahore. Ph: 0321 042 0707.`;
+      const confMsg = `Assalam-o-Alaikum ${patientName.trim()}! ✓ Your consultation with ${doctorName.trim()} at Consultants Clinic is CONFIRMED for ${formatDateDMY(targetDate)} at ${formatPgTime12h(pgTime)} (Booking Ref: ${bookingRef}). Please arrive 10 minutes prior to your allocated slot at Basement Building No. R-6 Plaza, Main Canal Road, Union Living, Lahore. Ph: 0321 042 0707.`;
       sendWhatsAppReply(cleanPhone, confMsg, null, null, null, runtimeCfg).catch(err => {
         console.log('WhatsApp confirmation async dispatch note:', err.message);
       });
@@ -4751,7 +4838,17 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
       await logAudit(authUser, 'Booked Appointment', `${patientName.trim()} with ${doctorName.trim()} (${targetDate} ${formatPgTime12h(pgTime)})`);
     }
 
-    return res.status(201).json({ success: true, appointment: { ...(inserted || {}), bookingRef: (typeof bookingRef !== 'undefined' ? bookingRef : null) } });
+    return res.status(201).json({
+      success: true,
+      allocatedTime: formatPgTime12h(pgTime),
+      appointment_time: pgTime,
+      bookingRef: (typeof bookingRef !== 'undefined' ? bookingRef : null),
+      appointment: {
+        ...(inserted || {}),
+        allocatedTime: formatPgTime12h(pgTime),
+        bookingRef: (typeof bookingRef !== 'undefined' ? bookingRef : null)
+      }
+    });
   } catch (err) {
     console.error('❌ Appointment insert error:', err.message);
     return res.status(500).json({ error: err.message });
@@ -5073,6 +5170,48 @@ app.post('/api/patients', requireRole('superadmin', 'admin', 'doctor', 'pa'), as
   }
 });
 
+// API: Super Admin Appointment Deletion
+app.delete('/api/appointments/:id', requireRole('superadmin'), async (req, res) => {
+  try {
+    const id = req.params.id;
+    let deletedRecord = null;
+    if (supabase) {
+      const { data } = await supabase.from('appointments').select('*').eq('id', id).maybeSingle();
+      deletedRecord = data;
+      await supabase.from('appointments').delete().eq('id', id);
+    }
+    const metaMap = await getSystemStore('APPOINTMENT_META', {});
+    delete metaMap[String(id)];
+    await saveSystemStore('APPOINTMENT_META', metaMap);
+    await logAudit(req.authUser, 'Deleted Appointment', deletedRecord ? `${deletedRecord.patient_name} with ${deletedRecord.doctor_name} (${deletedRecord.appointment_date})` : `ID: ${id}`);
+    return res.json({ success: true, message: 'Appointment deleted successfully' });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// API: Super Admin Patient Deletion
+app.delete('/api/patients/:phone', requireRole('superadmin'), async (req, res) => {
+  try {
+    const target = decodeURIComponent(req.params.phone).trim();
+    if (supabase) {
+      await supabase.from('patients').delete().or(`phone.eq.${target},id.eq.${target}`);
+    }
+    const docPatientsMap = await getSystemStore('DOCTOR_PATIENTS', {});
+    const cleanDigits = target.replace(/\D/g, '');
+    Object.keys(docPatientsMap).forEach(k => {
+      if (Array.isArray(docPatientsMap[k])) {
+        docPatientsMap[k] = docPatientsMap[k].filter(p => p !== cleanDigits && p !== target);
+      }
+    });
+    await saveSystemStore('DOCTOR_PATIENTS', docPatientsMap);
+    await logAudit(req.authUser, 'Deleted Patient', `Target: ${target}`);
+    return res.json({ success: true, message: 'Patient record deleted successfully' });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 // API: Blocked Slots & Leave Days (Doctors / Admins / Super Admin / PA)
 app.get('/api/blocked-slots', requireAuth, async (req, res) => {
   const blockedSlots = await getSystemStore('BLOCKED_SLOTS', []);
@@ -5081,8 +5220,7 @@ app.get('/api/blocked-slots', requireAuth, async (req, res) => {
 
 app.post('/api/blocked-slots', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
   try {
-    const { doctorName, date, time, fullDay, reason } = req.body || {};
-    if (!date) return res.status(400).json({ error: 'Date is required' });
+    const { doctorName, date, dateFrom, dateTo, dates, time, fullDay, reason, action } = req.body || {};
 
     let targetDoctor = doctorName || req.authUser.name;
     if (req.authUser.role === 'doctor') {
@@ -5092,21 +5230,82 @@ app.post('/api/blocked-slots', requireRole('superadmin', 'admin', 'doctor', 'pa'
     }
 
     const blocked = await getSystemStore('BLOCKED_SLOTS', []);
-    const list = Array.isArray(blocked) ? blocked : [];
-    const entry = {
-      id: 'blk_' + Date.now(),
-      doctorName: targetDoctor,
-      date,
-      time: fullDay ? null : normalizeTimeToPg(time || '19:00:00'),
-      fullDay: Boolean(fullDay),
-      reason: (reason || (fullDay ? 'Doctor Leave / Off Day' : 'Blocked Slot')).trim(),
-      createdBy: req.authUser.name,
-      createdAt: new Date().toISOString()
-    };
-    list.unshift(entry);
+    let list = Array.isArray(blocked) ? [...blocked] : [];
+
+    // 1-Click Clear Leave Action
+    if (action === 'clear_doctor_leave') {
+      const prevCount = list.length;
+      list = list.filter(b => {
+        if (targetDoctor === 'ALL') return false;
+        return !doctorMatches(b.doctorName, targetDoctor);
+      });
+      await saveSystemStore('BLOCKED_SLOTS', list);
+      await logAudit(req.authUser, 'Cleared Doctor Leave', `Cleared ${prevCount - list.length} leave entries for ${targetDoctor}`);
+      return res.json({ success: true, message: `Leave cancelled for ${targetDoctor}. Doctor is now on regular duty.`, blockedSlots: list });
+    }
+
+    // Determine target dates (range or single)
+    let targetDates = [];
+    if (Array.isArray(dates) && dates.length > 0) {
+      targetDates = dates.map(d => String(d).trim()).filter(Boolean);
+    } else if (dateFrom && dateTo) {
+      const d1 = new Date(dateFrom);
+      const d2 = new Date(dateTo);
+      if (!isNaN(d1.getTime()) && !isNaN(d2.getTime())) {
+        const start = d1 <= d2 ? d1 : d2;
+        const end = d1 <= d2 ? d2 : d1;
+        const cur = new Date(start);
+        while (cur <= end) {
+          targetDates.push(cur.toISOString().split('T')[0]);
+          cur.setDate(cur.getDate() + 1);
+        }
+      } else {
+        targetDates = [dateFrom];
+      }
+    } else if (date) {
+      targetDates = [date];
+    }
+
+    if (!targetDates.length) return res.status(400).json({ error: 'Date is required' });
+
+    const createdEntries = [];
+    for (const d of targetDates) {
+      const alreadyBlocked = list.some(b =>
+        b.date === d &&
+        Boolean(b.fullDay) === Boolean(fullDay) &&
+        (b.doctorName === 'ALL' || targetDoctor === 'ALL' || doctorMatches(b.doctorName, targetDoctor))
+      );
+      if (!alreadyBlocked) {
+        const entry = {
+          id: 'blk_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6),
+          doctorName: targetDoctor,
+          date: d,
+          dateFrom: dateFrom || d,
+          dateTo: dateTo || d,
+          time: fullDay ? null : normalizeTimeToPg(time || '19:00:00'),
+          fullDay: Boolean(fullDay !== false),
+          reason: (reason || (fullDay !== false ? 'Doctor Leave / Off Day' : 'Blocked Slot')).trim(),
+          createdBy: req.authUser.name,
+          createdAt: new Date().toISOString()
+        };
+        list.unshift(entry);
+        createdEntries.push(entry);
+      }
+    }
+
     await saveSystemStore('BLOCKED_SLOTS', list);
-    await logAudit(req.authUser, fullDay ? 'Marked Off Day' : 'Blocked Slot', `${targetDoctor} on ${date}${fullDay ? '' : ' at ' + formatPgTime12h(entry.time)}`);
-    return res.status(201).json({ success: true, blockedSlot: entry });
+    await logAudit(
+      req.authUser,
+      fullDay !== false ? 'Marked Off Day / Leave' : 'Blocked Slot',
+      `${targetDoctor} on ${targetDates.join(', ')}${fullDay === false ? ' at ' + formatPgTime12h(time || '19:00:00') : ''}`
+    );
+
+    return res.status(201).json({
+      success: true,
+      blockedSlot: createdEntries[0] || null,
+      createdCount: createdEntries.length,
+      blockedSlots: list
+    });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -5156,6 +5355,202 @@ app.put('/api/doctor/profile', requireRole('doctor', 'admin', 'superadmin', 'pa'
 
     await logAudit(req.authUser, 'Updated Doctor Profile', `${targetName} (${specialty || 'Profile'})`);
     return res.json({ success: true, doctor: doc });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// ==============================================================================
+// DOCTOR PERSONAL ASSISTANT (PA) MANAGEMENT
+// Doctors can create, edit, activate, deactivate, or delete as many PAs as needed
+// ==============================================================================
+
+app.get('/api/doctor/pas', requireRole('doctor', 'superadmin', 'admin'), async (req, res) => {
+  try {
+    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
+    const unified = await getUnifiedUserCredentials();
+    const all = { ...unified, ...credsStore };
+
+    const targetDoc = req.authUser.role === 'doctor'
+      ? req.authUser.name
+      : (req.query.doctor || null);
+
+    const pas = [];
+    Object.keys(all).forEach(k => {
+      const u = all[k];
+      if (u && u.role === 'pa') {
+        const matchesDoc = !targetDoc || targetDoc === 'ALL' || doctorMatches(u.doctorName || u.assignedDoctor, targetDoc);
+        if (matchesDoc) {
+          pas.push({
+            id: u.id || k,
+            accountKey: k,
+            username: u.username || k,
+            name: u.name || 'Personal Assistant',
+            phone: u.phone || '',
+            doctorName: u.doctorName || u.assignedDoctor || targetDoc,
+            status: u.status || (u.active !== false ? 'active' : 'inactive'),
+            active: u.active !== false && u.status !== 'inactive',
+            createdAt: u.createdAt || null
+          });
+        }
+      }
+    });
+
+    return res.json({ success: true, pas });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/doctor/pas', requireRole('doctor', 'superadmin', 'admin'), async (req, res) => {
+  try {
+    const { name, username, phone, password, doctorName } = req.body || {};
+    if (!name || !username || !password) {
+      return res.status(400).json({ error: 'Name, username, and password are required' });
+    }
+
+    const cleanUser = String(username).toLowerCase().replace(/[^a-z0-9_.]/g, '').trim();
+    if (cleanUser.length < 3) {
+      return res.status(400).json({ error: 'Username must be at least 3 characters (letters, numbers, underscore).' });
+    }
+
+    const targetDoc = req.authUser.role === 'doctor'
+      ? req.authUser.name
+      : (doctorName || req.authUser.name);
+
+    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
+    const unified = await getUnifiedUserCredentials();
+    const all = { ...unified, ...credsStore };
+
+    const exists = Object.keys(all).some(k => {
+      const u = all[k];
+      return k.toLowerCase() === cleanUser || (u && u.username && u.username.toLowerCase() === cleanUser);
+    });
+
+    if (exists) {
+      return res.status(409).json({ error: `Username "${cleanUser}" is already taken. Please choose another.` });
+    }
+
+    const paKey = 'pa_' + cleanUser.replace(/^pa_/, '');
+    const paObj = {
+      id: 'pa_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      accountKey: paKey,
+      username: cleanUser,
+      name: name.trim(),
+      phone: (phone || '').trim(),
+      passwordHash: hashPassword(password.trim()),
+      role: 'pa',
+      doctorName: targetDoc,
+      assignedDoctor: targetDoc,
+      status: 'active',
+      active: true,
+      createdAt: new Date().toISOString()
+    };
+
+    credsStore[paKey] = paObj;
+    await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
+    await logAudit(req.authUser, 'Created Personal Assistant', `${paObj.name} (@${cleanUser}) for ${targetDoc}`);
+
+    return res.status(201).json({
+      success: true,
+      pa: sanitizeCredential(paObj),
+      message: `Personal Assistant account @${cleanUser} created successfully!`
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/doctor/pas/:id', requireRole('doctor', 'superadmin', 'admin'), async (req, res) => {
+  try {
+    const id = req.params.id;
+    const { name, phone, password, status, active } = req.body || {};
+
+    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
+    const key = Object.keys(credsStore).find(k => k === id || credsStore[k]?.id === id || credsStore[k]?.username === id);
+    if (!key || !credsStore[key]) {
+      return res.status(404).json({ error: 'Personal Assistant account not found' });
+    }
+
+    const pa = credsStore[key];
+    if (req.authUser.role === 'doctor' && !doctorMatches(pa.doctorName || pa.assignedDoctor, req.authUser.name)) {
+      return res.status(403).json({ error: 'You can only edit your own Personal Assistants.' });
+    }
+
+    if (name) pa.name = name.trim();
+    if (phone !== undefined) pa.phone = phone.trim();
+    if (password && password.trim()) pa.passwordHash = hashPassword(password.trim());
+    if (status !== undefined) {
+      pa.status = status;
+      pa.active = status === 'active';
+    }
+    if (active !== undefined) {
+      pa.active = Boolean(active);
+      pa.status = pa.active ? 'active' : 'inactive';
+    }
+    pa.updatedAt = new Date().toISOString();
+
+    credsStore[key] = pa;
+    await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
+    await logAudit(req.authUser, 'Updated Personal Assistant', `${pa.name} (@${pa.username})`);
+
+    return res.json({ success: true, pa: sanitizeCredential(pa) });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/doctor/pas/:id/toggle', requireRole('doctor', 'superadmin', 'admin'), async (req, res) => {
+  try {
+    const id = req.params.id;
+    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
+    const key = Object.keys(credsStore).find(k => k === id || credsStore[k]?.id === id || credsStore[k]?.username === id);
+    if (!key || !credsStore[key]) {
+      return res.status(404).json({ error: 'Personal Assistant account not found' });
+    }
+
+    const pa = credsStore[key];
+    if (req.authUser.role === 'doctor' && !doctorMatches(pa.doctorName || pa.assignedDoctor, req.authUser.name)) {
+      return res.status(403).json({ error: 'You can only manage your own Personal Assistants.' });
+    }
+
+    const currentlyActive = pa.active !== false && pa.status !== 'inactive';
+    const nextActive = !currentlyActive;
+    pa.active = nextActive;
+    pa.status = nextActive ? 'active' : 'inactive';
+    pa.updatedAt = new Date().toISOString();
+
+    credsStore[key] = pa;
+    await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
+    await logAudit(req.authUser, nextActive ? 'Activated Personal Assistant' : 'Deactivated Personal Assistant', `${pa.name} (@${pa.username})`);
+
+    return res.json({ success: true, active: nextActive, status: pa.status, pa: sanitizeCredential(pa) });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/doctor/pas/:id', requireRole('doctor', 'superadmin', 'admin'), async (req, res) => {
+  try {
+    const id = req.params.id;
+    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
+    const key = Object.keys(credsStore).find(k => k === id || credsStore[k]?.id === id || credsStore[k]?.username === id);
+    if (!key || !credsStore[key]) {
+      return res.status(404).json({ error: 'Personal Assistant account not found' });
+    }
+
+    const pa = credsStore[key];
+    if (req.authUser.role === 'doctor' && !doctorMatches(pa.doctorName || pa.assignedDoctor, req.authUser.name)) {
+      return res.status(403).json({ error: 'You can only delete your own Personal Assistants.' });
+    }
+
+    const paName = pa.name;
+    const paUser = pa.username;
+    delete credsStore[key];
+    await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
+    await logAudit(req.authUser, 'Deleted Personal Assistant', `${paName} (@${paUser})`);
+
+    return res.json({ success: true, message: `Personal Assistant ${paName} deleted successfully.` });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -5293,6 +5688,21 @@ app.patch('/api/invoices/:id', requireRole('superadmin', 'admin', 'doctor', 'pa'
   }
 });
 
+// API: Super Admin Invoice Deletion
+app.delete('/api/invoices/:id', requireRole('superadmin'), async (req, res) => {
+  try {
+    const invoices = await getSystemStore('INVOICES', []);
+    const list = Array.isArray(invoices) ? invoices : [];
+    const target = list.find(i => i.id === req.params.id);
+    const filtered = list.filter(i => i.id !== req.params.id);
+    await saveSystemStore('INVOICES', filtered);
+    await logAudit(req.authUser, 'Deleted Invoice', target ? `${target.id} (${target.patientName} - Rs. ${target.totalFee})` : req.params.id);
+    return res.json({ success: true, message: 'Invoice deleted successfully' });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 // API: Doctor Available Hours & Clinic Settings Persistence
 
 // ==============================================================================
@@ -5391,7 +5801,13 @@ app.post('/api/prescriptions', requireRole('superadmin', 'admin', 'doctor', 'pa'
     const patientPhone = (b.patient_phone || b.patientPhone || '').trim();
     const doctorName = (b.doctor_name || b.doctorName || req.authUser.name || 'Prof. Dr. Saqib Bajwa').trim();
     const diagnosis = (b.diagnosis || '').trim();
-    const medicines = Array.isArray(b.medicines) ? b.medicines : [];
+    let medicines = [];
+    if (Array.isArray(b.medicines)) {
+      medicines = b.medicines;
+    } else if (typeof b.medicines === 'string' && b.medicines.trim()) {
+      medicines = b.medicines.split('\n').map(m => m.replace(/^\d+[\.\)]\s*/, '').trim()).filter(Boolean);
+      if (!medicines.length) medicines = [b.medicines.trim()];
+    }
     const vitals = b.vitals || {};
     const labTests = Array.isArray(b.lab_tests) ? b.lab_tests : [];
     const advice = (b.advice || '').trim();
@@ -5476,7 +5892,13 @@ app.put('/api/prescriptions/:id', requireRole('superadmin', 'admin', 'doctor', '
     const patientName = (b.patient_name || b.patientName || '').trim();
     const patientPhone = (b.patient_phone || b.patientPhone || '').trim();
     const diagnosis = (b.diagnosis || '').trim();
-    const medicines = b.medicines || [];
+    let medicines = [];
+    if (Array.isArray(b.medicines)) {
+      medicines = b.medicines;
+    } else if (typeof b.medicines === 'string' && b.medicines.trim()) {
+      medicines = b.medicines.split('\n').map(m => m.replace(/^\d+[\.\)]\s*/, '').trim()).filter(Boolean);
+      if (!medicines.length) medicines = [b.medicines.trim()];
+    }
     const advice = (b.advice !== undefined ? b.advice : '').trim();
     const vitals = b.vitals || {};
     const labTests = Array.isArray(b.lab_tests) ? b.lab_tests : [];
@@ -5537,6 +5959,25 @@ app.put('/api/prescriptions/:id', requireRole('superadmin', 'admin', 'doctor', '
 
     await logAudit(req.authUser, 'Updated Prescription', `${rxId} for ${updated.patient_name}`);
     return res.json({ success: true, prescription: updated });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// API: Super Admin Prescription Deletion
+app.delete('/api/prescriptions/:id', requireRole('superadmin'), async (req, res) => {
+  try {
+    const rxId = req.params.id;
+    if (supabase) {
+      await supabase.from('prescriptions').delete().eq('id', rxId);
+    }
+    const allRx = await getSystemStore('PRESCRIPTIONS', []);
+    const list = Array.isArray(allRx) ? allRx : [];
+    const target = list.find(r => r.id === rxId);
+    const filtered = list.filter(r => r.id !== rxId);
+    await saveSystemStore('PRESCRIPTIONS', filtered);
+    await logAudit(req.authUser, 'Deleted Prescription', target ? `${target.id} (${target.patient_name})` : rxId);
+    return res.json({ success: true, message: 'Prescription deleted successfully' });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -5952,9 +6393,17 @@ app.post('/api/chats/:phone/toggle-ai', requireRole('superadmin', 'admin', 'doct
 });
 
 // API: Super Admin Audit Logs
-app.get('/api/audit-logs', requireRole('superadmin', 'admin'), async (req, res) => {
+app.get('/api/audit-logs', requireRole('superadmin'), async (req, res) => {
   const logs = await getSystemStore('AUDIT_LOGS', []);
-  return res.json({ logs: Array.isArray(logs) ? logs : [] });
+  const list = Array.isArray(logs) ? logs : [];
+  const bigLogs = list.filter(l => l.logType === 'big' || l.isCritical);
+  const smallLogs = list.filter(l => l.logType === 'small' || !l.isCritical);
+  return res.json({
+    logs: list,
+    bigLogs,
+    smallLogs,
+    counts: { total: list.length, big: bigLogs.length, small: smallLogs.length }
+  });
 });
 
 // Strictly Reactive Policy: Unprompted outbound doctor notifications disabled
@@ -6159,6 +6608,7 @@ app.get('/api/admin/whatsapp-status', requireRole('superadmin', 'admin'), async 
     const isMindApi = Boolean(cfg.evolutionUrl && cfg.evolutionUrl.includes('mindapi'));
     if (isMindApi) {
       return res.json({
+        success: true,
         state: 'open',
         gateway: 'MindAPI (Zemmind)',
         instance: cfg.evolutionInstance || 'zakMY11jIQaE',
@@ -6191,6 +6641,26 @@ app.get('/api/admin/whatsapp-status', requireRole('superadmin', 'admin'), async 
   }
 });
 
+// Live WhatsApp Ping & Connectivity Test
+app.post('/api/admin/test-whatsapp', requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    const { phone } = req.body || {};
+    const testPhone = (phone || '923215058505').replace(/^\+/, '');
+    const runtimeCfg = await getRuntimeConfig();
+    const result = await sendWhatsAppReply(
+      testPhone,
+      `🟢 *[Consultants Clinic AI & MindAPI Gateway Verified]*\nLive WhatsApp gateway connection active.\n\n• *Instance:* zakMY11jIQaE (Consultansclinic)\n• *Gateway Host:* mindapi.zemmind.com\n• *Timestamp:* ${new Date().toLocaleTimeString()} PKT\n\n_System status: Operational & Ready for clinical consultations._`,
+      runtimeCfg.evolutionUrl,
+      runtimeCfg.evolutionInstance,
+      runtimeCfg.evolutionApiKey,
+      runtimeCfg
+    );
+    return res.json({ success: result.ok, result });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // Dedicated Super Admin & Admin WhatsApp Diagnostics & Live Log
 app.get('/api/admin/whatsapp-diagnostics', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
@@ -6201,6 +6671,7 @@ app.get('/api/admin/whatsapp-diagnostics', requireRole('superadmin', 'admin'), a
     if (isMindApi) {
       const logs = await getWhatsAppLogs();
       return res.json({
+        success: true,
         gateway: 'MindAPI (Zemmind)',
         instances: [{
           instance: cfg.evolutionInstance || 'zakMY11jIQaE',
@@ -7019,6 +7490,17 @@ app.use(express.static(path.join(__dirname), {
     }
   }
 }));
+
+// 11.5. 404 CATCH-ALL ROUTE (Directs unknown web pages to 404.html with Homepage redirect)
+app.use((req, res) => {
+  if (req.accepts('html')) {
+    const notFoundPath = path.join(__dirname, '404.html');
+    if (fs.existsSync(notFoundPath)) {
+      return res.status(404).sendFile(notFoundPath);
+    }
+  }
+  res.status(404).json({ error: 'Page or resource not found', status: 404 });
+});
 
 // 12. LOCAL SERVER LISTENER (when not in Vercel serverless)
 if (!process.env.VERCEL) {

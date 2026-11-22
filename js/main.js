@@ -273,16 +273,74 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // 4. Appointment Form - Direct Database Reservation + Automated Slot Allocation
+  function formatDateDMY(dateVal) {
+    if (!dateVal) return '';
+    if (typeof dateVal === 'string') {
+      const s = dateVal.trim();
+      if (/^\d{2}\/\d{2}\/\d{4}$/.test(s)) return s;
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+    }
+    const dt = dateVal instanceof Date ? dateVal : new Date(dateVal);
+    if (!isNaN(dt.getTime())) {
+      const d = String(dt.getDate()).padStart(2, '0');
+      const mo = String(dt.getMonth() + 1).padStart(2, '0');
+      const y = dt.getFullYear();
+      return `${d}/${mo}/${y}`;
+    }
+    return String(dateVal);
+  }
+  window.formatDateDMY = formatDateDMY;
+
+  function formatDateTimeDMY(d = new Date()) {
+    const dt = d instanceof Date ? d : new Date(d);
+    if (isNaN(dt.getTime())) return '';
+    const day = String(dt.getDate()).padStart(2, '0');
+    const month = String(dt.getMonth() + 1).padStart(2, '0');
+    const year = dt.getFullYear();
+    let hours = dt.getHours();
+    const mins = String(dt.getMinutes()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12 || 12;
+    const hoursStr = String(hours).padStart(2, '0');
+    return `${day}/${month}/${year}, ${hoursStr}:${mins} ${ampm}`;
+  }
+
+  function formatTime12h(timeStr, fallback = '07:00 PM') {
+    if (!timeStr || /Evening OPD Slot/i.test(timeStr)) return fallback;
+    const s = String(timeStr).trim();
+    const m12 = s.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (m12) {
+      const h = parseInt(m12[1], 10);
+      const m = m12[2];
+      const ap = m12[3].toUpperCase();
+      return `${String(h).padStart(2, '0')}:${m} ${ap}`;
+    }
+    const m24 = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (m24) {
+      let h = parseInt(m24[1], 10);
+      const m = m24[2];
+      const ap = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${String(h).padStart(2, '0')}:${m} ${ap}`;
+    }
+    return fallback;
+  }
+
   const appointmentForm = document.getElementById('appointment-form');
   if (appointmentForm) {
     const dateInput = document.getElementById('appointment_date_input') || appointmentForm.querySelector('input[name="appointment_date"]');
     const doctorSelect = appointmentForm.querySelector('select[name="selected_doctor"]');
+    const timeSelect = document.getElementById('appointment_time_select') || appointmentForm.querySelector('select[name="appointment_time"]');
+    const slotCountBadge = document.getElementById('slot-count-badge');
     const submitBtn = document.getElementById('appointment-submit-btn') || appointmentForm.querySelector('button[type="submit"]');
     const btnTextSpan = document.getElementById('submit-btn-text') || (submitBtn ? submitBtn.querySelector('span') : null);
     const btnSpinner = document.getElementById('submit-btn-spinner');
     const btnIcon = document.getElementById('submit-btn-icon');
     const dateSpinner = document.getElementById('date-check-spinner');
     const dateStatusBox = document.getElementById('date-status-box');
+
+    let latestAvailableSlots = [];
 
     // Set minimum date to today (Asia/Karachi timezone)
     if (dateInput) {
@@ -331,19 +389,27 @@ document.addEventListener('DOMContentLoaded', () => {
         const dayOfWeek = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
         if (dayOfWeek === 0) {
           isFullyBookedDay = true;
+          latestAvailableSlots = [];
           dateInput.classList.remove('border-secondary', 'border-emerald-500', 'bg-emerald-50/30');
           dateInput.classList.add('border-rose-500', 'bg-rose-50/50');
           if (dateStatusBox) {
             dateStatusBox.innerHTML = `
               <p class="text-rose-600 font-bold flex items-center gap-1.5">
-                <svg class="w-4 h-4 shrink-0 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-                <span>Consultants Clinic OPD is closed on Sundays (Emergency/Triage only). Please select Monday to Saturday.</span>
+                <svg class="w-4 h-4 shrink-0 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Doctor is not available today. Please select another date.</span>
               </p>`;
           }
           if (submitBtn) {
             submitBtn.disabled = true;
             submitBtn.classList.add('opacity-50', 'pointer-events-none');
-            if (btnTextSpan) btnTextSpan.textContent = 'Clinic Closed on Sundays – Choose Mon–Sat';
+            if (btnTextSpan) btnTextSpan.textContent = 'Doctor Not Available Today – Choose Another Date';
+          }
+          if (timeSelect) {
+            timeSelect.innerHTML = '<option value="">Doctor is not available today</option>';
+            timeSelect.disabled = true;
+          }
+          if (slotCountBadge) {
+            slotCountBadge.classList.add('hidden');
           }
           return;
         }
@@ -359,13 +425,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (dateSpinner) dateSpinner.classList.add('hidden');
 
-        if (data.isFullyBooked) {
+        const availableSlots = Array.isArray(data.availableSlots) ? data.availableSlots : [];
+        if (data.isFullyBooked || data.isClosed || Boolean(data.isOnLeave) || availableSlots.length === 0) {
           isFullyBookedDay = true;
+          latestAvailableSlots = [];
           dateInput.classList.remove('border-secondary', 'border-emerald-500', 'bg-emerald-50/30');
           dateInput.classList.add('border-rose-500', 'bg-rose-50/50');
-          const reasonMsg = data.isClosed
-            ? `${data.doctor || 'Consultant'} does not conduct consultations on ${data.dayName || 'this day'}s. Please select another date.`
-            : 'All slots for this consultant on this date are fully booked. Please select another date.';
+          const reasonMsg = 'Doctor is not available today. Please select another date.';
           if (dateStatusBox) {
             dateStatusBox.innerHTML = `
               <p class="text-rose-600 font-bold flex items-center gap-1.5">
@@ -376,24 +442,50 @@ document.addEventListener('DOMContentLoaded', () => {
           if (submitBtn) {
             submitBtn.disabled = true;
             submitBtn.classList.add('opacity-50', 'pointer-events-none');
-            if (btnTextSpan) btnTextSpan.textContent = data.isClosed ? 'Consultant Closed on This Day' : 'Day Fully Booked – Choose Another Date';
+            if (btnTextSpan) btnTextSpan.textContent = 'Doctor Not Available Today – Choose Another Date';
+          }
+          if (timeSelect) {
+            timeSelect.innerHTML = '<option value="">Doctor is not available today</option>';
+            timeSelect.disabled = true;
+          }
+          if (slotCountBadge) {
+            slotCountBadge.classList.add('hidden');
           }
         } else {
           isFullyBookedDay = false;
+          latestAvailableSlots = availableSlots;
           dateInput.classList.remove('border-secondary', 'border-rose-500', 'bg-rose-50/50');
           dateInput.classList.add('border-emerald-500', 'bg-emerald-50/30');
-          const count = data.availableCount || 10;
+          const count = data.availableCount || availableSlots.length;
+          const earliest12h = formatTime12h(availableSlots[0]);
           if (dateStatusBox) {
             dateStatusBox.innerHTML = `
               <p class="text-emerald-700 font-semibold flex items-center gap-1.5">
                 <svg class="w-4 h-4 shrink-0 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span>Slots available! (${count} open slots). Earliest slot will be auto-reserved.</span>
+                <span>Slots available! (${count} open slots). Earliest slot: <strong>${earliest12h}</strong>. Select preferred time or auto-reserve.</span>
               </p>`;
           }
           if (submitBtn) {
             submitBtn.disabled = false;
             submitBtn.classList.remove('opacity-50', 'pointer-events-none');
             if (btnTextSpan) btnTextSpan.textContent = 'Confirm & Book Appointment Directly';
+          }
+          if (timeSelect) {
+            timeSelect.disabled = false;
+            const currentSelected = timeSelect.value;
+            let optionsHtml = `<option value="">⚡ Auto-assign earliest available slot (${earliest12h})</option>`;
+            availableSlots.forEach(slot => {
+              const slot12h = formatTime12h(slot);
+              optionsHtml += `<option value="${slot12h}">${slot12h}</option>`;
+            });
+            timeSelect.innerHTML = optionsHtml;
+            if (currentSelected && availableSlots.some(s => formatTime12h(s) === currentSelected || s === currentSelected)) {
+              timeSelect.value = currentSelected;
+            }
+          }
+          if (slotCountBadge) {
+            slotCountBadge.textContent = `${count} Slots Open`;
+            slotCountBadge.classList.remove('hidden');
           }
         }
       } catch (e) {
@@ -439,6 +531,17 @@ document.addEventListener('DOMContentLoaded', () => {
       const service = 'Consultation';
       const date = (formData.get('appointment_date') || '').toString().trim();
       const notes = (formData.get('notes') || '').toString().trim() || 'None';
+      const rawTimeInput = (formData.get('appointment_time') || '').toString().trim();
+
+      // Resolve selected consultation time slot or auto-assign earliest
+      let chosenSlot = rawTimeInput;
+      if (!chosenSlot && latestAvailableSlots.length > 0) {
+        chosenSlot = formatTime12h(latestAvailableSlots[0]);
+      } else if (chosenSlot) {
+        chosenSlot = formatTime12h(chosenSlot);
+      } else {
+        chosenSlot = '07:00 PM';
+      }
 
       function resetButtonState() {
         isSubmitting = false;
@@ -462,6 +565,8 @@ document.addEventListener('DOMContentLoaded', () => {
             patientPhone: phone,
             doctorName: doctor.replace(/\s*\(.+?\)\s*$/, ''),
             appointmentDate: date,
+            appointment_time: chosenSlot,
+            appointmentTime: chosenSlot,
             service,
             notes,
             channel: 'website'
@@ -482,15 +587,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
       resetButtonState();
 
-      const confirmedTime = bookingResult.allocatedTime || (bookingResult.appointment && bookingResult.appointment.allocatedTime) || 'Evening OPD Slot';
-      const bookingRef = bookingResult.bookingRef || (bookingResult.appointment && (bookingResult.appointment.booking_ref || bookingResult.appointment.bookingRef)) || 'CC-CONFIRMED';
+      const rawAllocated = bookingResult.allocatedTime || 
+        bookingResult.appointment_time || 
+        (bookingResult.appointment && (bookingResult.appointment.allocatedTime || bookingResult.appointment.appointment_time)) || 
+        chosenSlot || 
+        '07:00 PM';
+      const confirmedTime = formatTime12h(rawAllocated, chosenSlot || '07:00 PM');
+      const bookingRef = bookingResult.bookingRef || 
+        (bookingResult.appointment && (bookingResult.appointment.booking_ref || bookingResult.appointment.bookingRef)) || 
+        'CC-CONFIRMED';
+      const formattedDate = formatDateDMY(date);
+      const formattedIssueDate = formatDateTimeDMY(new Date());
 
       const waMessage = `*Appointment Confirmation - Consultants Clinic*\n\n` +
         `*Booking Reference:* ${bookingRef}\n` +
         `*Patient Name:* ${name}\n` +
         `*Phone:* ${phone}\n` +
         `*Doctor:* ${doctor}\n` +
-        `*Date:* ${date}\n` +
+        `*Date:* ${formattedDate}\n` +
         `*Allocated Consultation Slot:* ${confirmedTime}\n` +
         `*Status:* Confirmed & Logged in Database\n\n` +
         `Consultants Clinic (Main Canal Road, Lahore)\n` +
@@ -508,7 +622,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const dName = document.getElementById('confirm-doctor-name');
         if (dName) dName.textContent = doctor;
         const cDate = document.getElementById('confirm-date');
-        if (cDate) cDate.textContent = date;
+        if (cDate) cDate.textContent = formattedDate;
         const timeBadge = document.getElementById('confirm-allocated-time');
         if (timeBadge) timeBadge.textContent = confirmedTime;
         const formattedRef = bookingRef.startsWith('#') ? bookingRef : `#${bookingRef}`;
@@ -516,7 +630,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (refBadge) refBadge.textContent = formattedRef;
         const issueDate = document.getElementById('confirm-issue-date');
         if (issueDate) {
-          issueDate.textContent = new Date().toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+          issueDate.textContent = formattedIssueDate;
         }
         const secCode = document.getElementById('confirm-security-code');
         if (secCode) {
@@ -531,8 +645,9 @@ document.addEventListener('DOMContentLoaded', () => {
           const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
           dateInput.value = todayStr;
         }
+        setTimeout(checkDateAvailability, 150);
       } else {
-        alert(`Appointment successfully confirmed in clinic database!\nReference: ${bookingRef}\nDate: ${date}\nAllocated Time: ${confirmedTime}`);
+        alert(`Appointment successfully confirmed in clinic database!\nReference: ${bookingRef}\nDate: ${formattedDate}\nAllocated Time: ${confirmedTime}`);
         appointmentForm.reset();
       }
     });
