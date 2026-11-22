@@ -1405,8 +1405,8 @@
   <!-- ========================================== -->
   <!-- MODAL: BOOK NEW APPOINTMENT (RESTORED)    -->
   <!-- ========================================== -->
-  <div id="bookingModal" onclick="if (event.target === this) closeBookingModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 z-50 overflow-y-auto hidden">
-    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+  <div id="bookingModal" onclick="if (event.target === this) closeBookingModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
+    <div class="bg-white rounded-2xl max-w-lg w-full my-auto max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
         <div>
           <h3 class="font-bold text-slate-900 text-base">Book Clinical Consultation</h3>
@@ -1486,8 +1486,8 @@
   <!-- ========================================== -->
   <!-- MODAL: ADD PATIENT (RESTORED)             -->
   <!-- ========================================== -->
-  <div id="addPatientModal" onclick="if (event.target === this) closeAddPatientModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 z-50 overflow-y-auto hidden">
-    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+  <div id="addPatientModal" onclick="if (event.target === this) closeAddPatientModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
+    <div class="bg-white rounded-2xl max-w-md w-full my-auto max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
         <div>
           <h3 class="font-bold text-slate-900 text-base">Add New Patient</h3>
@@ -1527,8 +1527,8 @@
   <!-- ========================================== -->
   <!-- MODAL: WRITE CLINICAL PRESCRIPTION         -->
   <!-- ========================================== -->
-  <div id="createPrescriptionModal" onclick="if (event.target === this) closeCreatePrescriptionModal()" class="fixed inset-0 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 z-50 overflow-y-auto hidden">
-    <div style="max-width: 580px; width: 100%;" class="bg-white rounded-3xl max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+  <div id="createPrescriptionModal" onclick="if (event.target === this) closeCreatePrescriptionModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
+    <div style="max-width: 580px; width: 100%;" class="bg-white rounded-2xl my-auto max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
@@ -1582,8 +1582,8 @@
     </div>
   </div>
 
-  <div id="createInvoiceModal" onclick="if (event.target === this) closeCreateInvoiceModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 z-50 overflow-y-auto hidden">
-    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+  <div id="createInvoiceModal" onclick="if (event.target === this) closeCreateInvoiceModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
+    <div class="bg-white rounded-2xl max-w-lg w-full my-auto max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
         <div>
           <h3 class="font-bold text-slate-900 text-base">Create Clinical Invoice &amp; Receipt</h3>
@@ -1693,12 +1693,17 @@
   <!-- ========================================== -->
   <!-- DIGITAL CLINICAL INVOICE & SPREADSHEET     -->
   <!-- ========================================== -->
-  <div id="officialReceiptModal" onclick="if (event.target === this) closeReceiptModal()" class="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto hidden">
-    <div class="max-w-[390px] w-full max-h-[96vh] flex flex-col my-auto transition-all">
+  <div id="officialReceiptModal" onclick="if (event.target === this) closeReceiptModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
+    <div class="max-w-[390px] w-full my-auto flex flex-col transition-all relative">
 
       <!-- Thermal Receipt Slip Card (White with Clean Borders) -->
-      <div id="receiptPrintArea" style="max-width: 380px; width: 100%; margin: 0 auto;" class="flex flex-col drop-shadow-2xl overflow-hidden bg-white rounded-2xl border border-slate-200">
+      <div id="receiptPrintArea" style="max-width: 380px; width: 100%; margin: 0 auto;" class="flex flex-col drop-shadow-2xl overflow-hidden bg-white rounded-2xl border border-slate-200 relative">
         
+        <!-- Top-Right Prominent Close Button -->
+        <button type="button" onclick="closeReceiptModal()" class="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs flex items-center justify-center transition cursor-pointer z-20 shadow-xs" title="Close Receipt">
+          ✕
+        </button>
+
         <!-- Top Clean Serrated Tear Edge -->
         <div style="width: 100%; height: 8px; background: repeating-linear-gradient(90deg, #0f172a 0px, #0f172a 6px, transparent 6px, transparent 12px); opacity: 0.15;"></div>
 
@@ -1830,22 +1835,18 @@
 
       </div>
 
-      <!-- Action Buttons (Share, Save, Print) -->
-      <div style="max-width: 380px; width: 100%; margin: 12px auto 0;" class="flex items-center justify-between gap-2 px-1 no-print">
-        <button type="button" onclick="shareReceiptSlip()" class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
+      <!-- Action Buttons (Share, Save, Close - No Print) -->
+      <div style="max-width: 380px; width: 100%; margin: 12px auto 0;" class="flex items-center justify-between gap-2.5 px-1 no-print">
+        <button type="button" onclick="shareReceiptSlip()" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
           <svg style="width: 15px; height: 15px; min-width: 15px; max-width: 15px; display: inline-block;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
           <span>Share WhatsApp</span>
         </button>
-        <button type="button" onclick="saveReceiptSlip()" class="flex-1 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
+        <button type="button" onclick="saveReceiptSlip()" class="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
           <svg style="width: 15px; height: 15px; min-width: 15px; max-width: 15px; display: inline-block;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
           <span>Save Slip</span>
         </button>
-        <button type="button" onclick="window.print()" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer" title="Print Invoice">
-          <svg style="width: 15px; height: 15px; min-width: 15px; max-width: 15px; display: inline-block;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-          <span>Print</span>
-        </button>
-        <button type="button" onclick="closeReceiptModal()" class="w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-sm flex items-center justify-center transition cursor-pointer backdrop-blur-xs">
-          ✕
+        <button type="button" onclick="closeReceiptModal()" class="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
+          ✕ Close
         </button>
       </div>
 
@@ -1858,8 +1859,8 @@
   <!-- ========================================== -->
   <!-- MODAL: APPOINTMENT STATUS / RESCHEDULE     -->
   <!-- ========================================== -->
-  <div id="appointmentActionModal" onclick="if (event.target === this) closeAppointmentActionModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 z-50 overflow-y-auto hidden">
-    <div class="bg-white rounded-2xl max-w-md w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
+  <div id="appointmentActionModal" onclick="if (event.target === this) closeAppointmentActionModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
+    <div class="bg-white rounded-2xl max-w-md w-full my-auto max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 shrink-0 bg-white sticky top-0 z-20">
         <div>
           <h3 id="actModalTitle" class="font-bold text-slate-900 text-sm sm:text-base">Manage Appointment</h3>
@@ -1913,8 +1914,8 @@
   <!-- ========================================== -->
   <!-- MODAL: BLOCK SLOT / MARK OFF DAY           -->
   <!-- ========================================== -->
-  <div id="blockSlotModal" onclick="if (event.target === this) closeBlockSlotModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50 overflow-y-auto hidden">
-    <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-4">
+  <div id="blockSlotModal" onclick="if (event.target === this) closeBlockSlotModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
+    <div class="bg-white rounded-2xl max-w-md w-full my-auto max-h-[88vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-4 relative">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div>
           <h3 class="font-bold text-slate-900 text-lg">Block Slot or Mark Off Day</h3>
@@ -1964,8 +1965,8 @@
   <!-- ========================================== -->
   <!-- MODAL: CONFIRMATION GUARD (DELETIONS/KEY)  -->
   <!-- ========================================== -->
-  <div id="confirmActionModal" onclick="if (event.target === this) resolveConfirmAction(false)" class="fixed inset-0 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-[60] overflow-y-auto hidden">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
+  <div id="confirmActionModal" onclick="if (event.target === this) resolveConfirmAction(false)" style="background-color: rgba(15, 23, 42, 0.82); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
+    <div class="bg-white rounded-2xl max-w-md w-full my-auto p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 relative">
       <div class="flex items-start justify-between gap-3">
         <div class="flex items-center gap-3">
           <div id="confirmModalIconBox" class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-lg shrink-0"></div>
@@ -1997,8 +1998,8 @@
   <!-- ========================================== -->
   <!-- MODAL: ROLE & PERMISSIONS GENERATOR        -->
   <!-- ========================================== -->
-  <div id="roleGeneratorModal" onclick="if (event.target === this) closeRoleGeneratorModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 z-50 overflow-y-auto hidden">
-    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
+  <div id="roleGeneratorModal" onclick="if (event.target === this) closeRoleGeneratorModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
+    <div class="bg-white rounded-2xl max-w-2xl w-full my-auto max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0 bg-white sticky top-0 z-20">
         <div>
           <h3 id="roleModalTitle" class="font-bold text-slate-900 text-base">Generate Dynamic Role</h3>
@@ -2071,8 +2072,8 @@
   <!-- ========================================== -->
   <!-- MODAL: EDIT MEMBER PROFILE & CREDENTIALS   -->
   <!-- ========================================== -->
-  <div id="editMemberModal" onclick="if (event.target === this) closeEditMemberModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 z-50 overflow-y-auto hidden">
-    <div class="bg-white rounded-2xl max-w-md w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
+  <div id="editMemberModal" onclick="if (event.target === this) closeEditMemberModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
+    <div class="bg-white rounded-2xl max-w-md w-full my-auto max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 shrink-0 bg-white sticky top-0 z-20">
         <div>
           <h3 id="editMemberModalTitle" class="font-bold text-slate-900 text-sm sm:text-base">Edit Member &amp; Credentials</h3>

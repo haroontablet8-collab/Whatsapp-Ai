@@ -1025,6 +1025,101 @@ function getDoctorSupabase(doctorKey) {
   return supabase;
 }
 
+// Master Clinic Faculty Doctors (Preserves full faculty directory)
+const CLINIC_MASTER_FACULTY = [
+  {
+    id: 'doc_dr_ayub',
+    name: 'Dr. Malik Muhammad Ayub Naich',
+    specialty: 'Gastroenterology & Hepatology',
+    department: 'Gastroenterology',
+    hospital: 'Head FJMU / Ganga Ram Hospital',
+    qualifications: 'MBBS, MD Gastroenterology',
+    phone: '03338688824',
+    whatsappPhone: '03338688824',
+    timings: 'Daily 7:00 PM – 9:00 PM',
+    about: 'Renowned specialist for liver disease, hepatitis, stomach ulcers, digestive health, endoscopy and colonoscopy.',
+    is_active: true
+  },
+  {
+    id: 'doc_dr_saqib',
+    name: 'Prof. Dr. Saqib Bajwa',
+    specialty: 'Psychiatry & Behavioral Sciences',
+    department: 'Psychiatry & Mental Health',
+    hospital: 'Head of Unit C, PIMH Lahore',
+    qualifications: 'M.B.B.S., F.C.P.S. (Psych.), Fellow JSPN (Japan)',
+    phone: '03215058505',
+    whatsappPhone: '03215058505',
+    timings: 'Daily 7:00 PM – 9:00 PM',
+    about: 'Senior psychiatry professor specializing in psychosis, schizophrenia, depression, anxiety, adult ADHD, and marital counseling.',
+    is_active: true
+  },
+  {
+    id: 'doc_dr_safia',
+    name: 'Dr. Safia Ashraf',
+    specialty: 'Diagnostic Radiology & Ultrasounds',
+    department: 'Radiology & Ultrasound',
+    hospital: 'LGH / PGMI / Ameer ud Din Medical College',
+    qualifications: 'MBBS / FCPS / CHPE',
+    phone: '03210420707',
+    whatsappPhone: '03210420707',
+    timings: 'Daily 7:00 PM – 9:00 PM',
+    about: 'Assistant Professor of Diagnostic Radiology. Expert in women imaging, obstetric Doppler, anomaly scans, and TVS.',
+    is_active: true
+  },
+  {
+    id: 'doc_dr_rashid',
+    name: 'Dr. Rashid Mehmood',
+    specialty: 'General & Laparoscopic Surgery',
+    department: 'General Surgery',
+    hospital: 'Consultants Clinic Lahore',
+    qualifications: 'MBBS, FCPS (Surgery)',
+    phone: '03210420707',
+    whatsappPhone: '03210420707',
+    timings: 'Daily 7:00 PM – 9:00 PM',
+    about: 'Senior Consultant Laparoscopic & General Surgeon with 14+ years experience in gallbladder, hernia, and abdominal surgery.',
+    is_active: true
+  },
+  {
+    id: 'doc_dr_amina',
+    name: 'Dr. Amina Inayat',
+    specialty: 'Gynaecology & Obstetrics',
+    department: 'Gynaecology & Obstetrics',
+    hospital: 'KEMU / Lady Willingdon',
+    qualifications: 'MBBS, FCPS (Gynae & Obs), Fellow Gynae Oncology',
+    phone: '03210420707',
+    whatsappPhone: '03210420707',
+    timings: 'Daily 7:00 PM – 9:00 PM',
+    about: 'Assistant Professor Gynaecology & Obstetrics, KEMU Fellow. Expert in high-risk pregnancy, infertility, and gynae oncology.',
+    is_active: true
+  },
+  {
+    id: 'doc_dr_suleman',
+    name: 'Dr. Suleman Amin',
+    specialty: 'Cardiology & Diabetes',
+    department: 'Cardiology',
+    hospital: 'Punjab Institute of Cardiology (PIC)',
+    qualifications: 'MBBS, FCPS Cardiology, Certified Diabetologist',
+    phone: '03210420707',
+    whatsappPhone: '03210420707',
+    timings: 'Daily 7:00 PM – 9:00 PM',
+    about: 'Consultant Cardiologist & Diabetologist at Punjab Institute of Cardiology. Heart disease, ECG, and diabetes specialist.',
+    is_active: true
+  },
+  {
+    id: 'doc_dr_iqra',
+    name: 'Dr. Iqra Shakoor',
+    specialty: 'Psychiatry & Mental Health',
+    department: 'Psychiatry & Behavioral Sciences',
+    hospital: 'PIMH Lahore',
+    qualifications: 'MBBS, FCPS Psychiatry',
+    phone: '03084708946',
+    whatsappPhone: '03084708946',
+    timings: 'Daily 7:00 PM – 9:00 PM',
+    about: 'Senior Registrar Psychiatry, Punjab Institute of Mental Health. Specialist in stress, depression, anxiety, OCD & psychotherapy.',
+    is_active: true
+  }
+];
+
 // Helpers: Active Doctors Sync with Supabase + Custom Hours/Meta
 async function getActiveDoctors() {
   const [docsRes, stores] = await Promise.all([
@@ -1034,31 +1129,31 @@ async function getActiveDoctors() {
     getSystemStoresBatch({ DOCTOR_HOURS: {}, DOCTOR_META: {} })
   ]);
 
-  const docs = (!docsRes.error && docsRes.data) ? docsRes.data : [];
-  if (!docs.length) {
-    return [{
-      id: 'doc_dr_saqib',
-      name: 'Prof. Dr. Saqib Bajwa',
-      specialty: 'Head of Psychiatry Dept Unit C, PIMH Lahore',
-      phone: '03210420707',
-      whatsappPhone: '03210420707',
-      timings: '7:00 PM – 9:00 PM Daily',
-      about: 'Lead Consultant Psychiatrist. 100% Online Video Consultation.',
-      is_active: true
-    }];
-  }
+  const dbDocs = (!docsRes.error && docsRes.data) ? docsRes.data : [];
+  
+  // Merge Supabase docs with master faculty so no doctors are ever lost
+  const merged = [...CLINIC_MASTER_FACULTY];
+  dbDocs.forEach(d => {
+    const idx = merged.findIndex(m => m.name.toLowerCase().includes(d.name.toLowerCase()) || d.name.toLowerCase().includes(m.name.toLowerCase()));
+    if (idx >= 0) {
+      merged[idx] = { ...merged[idx], ...d };
+    } else {
+      merged.push(d);
+    }
+  });
+
   const hoursMap = stores.DOCTOR_HOURS || {};
   const metaMap = stores.DOCTOR_META || {};
 
-  return docs.map(d => {
+  return merged.map(d => {
     const key = (d.name || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
     const meta = metaMap[key] || {};
     return {
       ...d,
-      whatsappPhone: meta.whatsappPhone || d.phone || '03210420707',
-      about: meta.about || '',
-      experienceYears: meta.experienceYears || null,
-      clinicHours: hoursMap[key] || null
+      whatsappPhone: meta.whatsappPhone || d.whatsappPhone || d.phone || '03210420707',
+      about: meta.about || d.about || '',
+      experienceYears: meta.experienceYears || d.experience_years || null,
+      clinicHours: hoursMap[key] || d.clinicHours || null
     };
   });
 }

@@ -568,16 +568,11 @@ document.addEventListener('DOMContentLoaded', () => {
         return la.length >= 4 && la === lb;
       };
 
-      // 1. Sync Appointment Booking Dropdown (hide deactivated static options + append new)
+      // 1. Sync Appointment Booking Dropdown (keep all authentic clinic doctors active)
       if (doctorSelect) {
         Array.from(doctorSelect.options).forEach(opt => {
-          if (!opt.value) return;
-          const optName = opt.value.replace(/\(.*?\)/g, '').trim();
-          const stillActive = dbDoctors.some(doc => namesMatch(doc.name, optName));
-          if (!stillActive) {
-            opt.hidden = true;
-            opt.disabled = true;
-          }
+          opt.hidden = false;
+          opt.disabled = false;
         });
 
         const existingOpts = Array.from(doctorSelect.options).map(o => o.value + ' ' + o.text);
@@ -655,15 +650,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       [doctorsGrid, homeDoctorsGrid].forEach(grid => {
         if (!grid) return;
-        // Hide any static doctor cards that were deactivated/removed from Supabase
+        // Always keep all authentic clinic doctor cards visible
         Array.from(grid.children).forEach(card => {
-          const titleEl = card.querySelector('h3');
-          if (!titleEl) return;
-          const cardName = titleEl.textContent.trim();
-          const stillActive = dbDoctors.some(doc => namesMatch(doc.name, cardName));
-          if (!stillActive) {
-            card.style.display = 'none';
-          }
+          card.style.display = '';
         });
 
         const existingTitles = Array.from(grid.querySelectorAll('h3')).map(h => h.textContent.trim());
