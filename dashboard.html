@@ -294,6 +294,15 @@
           <span>Invoices</span>
         </button>
 
+        <!-- Doctor Applications (Superadmin & Admin) -->
+        <button onclick="showSection('applications')" id="nav-applications" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-300">
+          <div class="flex items-center gap-3">
+            <svg class="w-5 h-5 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span>Doctor Applications</span>
+          </div>
+          <span id="pendingApplicationsCount" class="hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-slate-900">0</span>
+        </button>
+
         <!-- Team Directory -->
         <button onclick="showSection('team')" id="nav-team" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-300">
           <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
@@ -678,6 +687,46 @@
         </div>
       </section>
 
+      <!-- VIEW: DOCTOR ONBOARDING APPLICATIONS -->
+      <section id="section-applications" class="p-6 sm:p-8 space-y-6 hidden">
+        <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
+          <div>
+            <h3 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+              <span>Doctor Onboarding Applications</span>
+              <span id="applicationsQueueBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Admin Review Queue</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-1">Review, approve, or decline new consultant and doctor practice onboarding applications.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="loadDashboardFromBackend(); renderApplicationsTable();" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              <span>Refresh Queue</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase font-semibold border-b border-slate-200">
+                <tr>
+                  <th class="py-3 px-4">Applicant Doctor</th>
+                  <th class="py-3 px-4">Specialization</th>
+                  <th class="py-3 px-4">Direct Contact</th>
+                  <th class="py-3 px-4">Proposed Timings</th>
+                  <th class="py-3 px-4">Date Applied</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="doctorApplicationsTableBody" class="divide-y divide-slate-100">
+                <!-- Rendered dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <!-- VIEW: TEAM DIRECTORY (3-COLUMN LAYOUT) -->
       <section id="section-team" class="p-6 sm:p-8 space-y-6 hidden">
         <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
@@ -706,8 +755,9 @@
                 <span class="text-base font-bold text-slate-900">Clinic Administrators</span>
                 <span id="teamAdminsCountBadge" class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-indigo-100 text-indigo-700 border border-indigo-200">0</span>
               </div>
-              <button id="addAdminBtn" type="button" onclick="openAddAdminModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition flex items-center gap-1 shadow-xs cursor-pointer">
-                <span>+ Add Admin</span>
+              <button id="addAdminBtn" type="button" onclick="openAddAdminModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 shadow-xs cursor-pointer" title="Add New Administrator">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <span>Add Admin</span>
               </button>
             </div>
             <div id="adminsListContainer" class="space-y-3">
@@ -722,8 +772,9 @@
                 <span class="text-base font-bold text-slate-900">Consultants &amp; Doctors</span>
                 <span id="teamDoctorsCountBadge" class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-blue-100 text-blue-700 border border-blue-200">0</span>
               </div>
-              <button id="addDoctorBtn" type="button" onclick="openAddDoctorModal()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center gap-1 shadow-xs cursor-pointer">
-                <span>+ Add Doctor</span>
+              <button id="addDoctorBtn" type="button" onclick="openAddDoctorModal()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 shadow-xs cursor-pointer" title="Add New Consultant Specialist">
+                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <span>Add Doctor</span>
               </button>
             </div>
             <div id="doctorsTeamContainer" class="space-y-3">
@@ -4738,15 +4789,17 @@
           </td>
           <td class="py-3 px-4 text-xs"><span class="text-slate-600 font-semibold">${apt.channel === 'whatsapp' ? 'WhatsApp AI' : 'Web / Desk'}</span></td>
           <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-            <button onclick="openAppointmentActionModal('${escapeHtml(apt.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold border border-blue-200">
-              Manage
+            <button onclick="openAppointmentActionModal('${escapeHtml(apt.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold border border-blue-200" title="Manage / Edit Appointment">
+              <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+              <span>Manage</span>
             </button>
             <button onclick="sendWhatsAppReminderManual('${apt.patientPhone}', '${apt.patientName}', '${apt.time}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold border border-emerald-200">
               WhatsApp
             </button>
             ${STATE.role === 'superadmin' ? `
-            <button onclick="deleteAppointmentSuperadmin('${escapeHtml(apt.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition">
-              Delete
+            <button onclick="deleteAppointmentSuperadmin('${escapeHtml(apt.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition" title="Delete Appointment (Superadmin)">
+              <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              <span>Delete</span>
             </button>` : ''}
           </td>
         </tr>
@@ -5206,7 +5259,8 @@
                     <span>Print</span>
                   </button>
                   ${STATE.role === 'superadmin' ? `
-                  <button type="button" onclick="deletePrescriptionSuperadmin('${r.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition cursor-pointer flex items-center gap-1" title="Delete Prescription">
+                  <button type="button" onclick="deletePrescriptionSuperadmin('${r.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition cursor-pointer border border-rose-200" title="Delete Prescription (Superadmin)">
+                    <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                     <span>Delete</span>
                   </button>` : ''}
                 </div>
@@ -5287,8 +5341,9 @@
                 </button>
               </div>
               ${STATE.role === 'superadmin' ? `
-              <button type="button" onclick="deletePatientSuperadmin('${escapeHtml(p.phone)}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200 transition cursor-pointer">
-                Delete
+              <button type="button" onclick="deletePatientSuperadmin('${escapeHtml(p.phone)}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200 transition cursor-pointer" title="Delete Patient Record (Superadmin)">
+                <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <span>Delete</span>
               </button>` : ''}
             </div>
           </div>
@@ -6783,14 +6838,16 @@
 
                 ${isSuperAdmin ? `
                   <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-1.5 text-xs">
-                    <button type="button" onclick="openEditMemberModal('admin', '${admId}')" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold border border-blue-200 transition">
-                      Edit
+                    <button type="button" onclick="openEditMemberModal('admin', '${admId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold border border-blue-200 transition" title="Edit Admin Profile">
+                      <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                      <span>Edit</span>
                     </button>
-                    <button type="button" onclick="duplicateMember('admin', '${admId}', '${admSafeName}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold border border-indigo-200 transition">
-                      Duplicate
+                    <button type="button" onclick="duplicateMember('admin', '${admId}', '${admSafeName}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold border border-indigo-200 transition" title="Duplicate Account">
+                      <span>Duplicate</span>
                     </button>
-                    <button type="button" onclick="removeTeamMember('admin', '${admId}', '${admSafeName}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold border border-rose-200 transition">
-                      Delete
+                    <button type="button" onclick="removeTeamMember('admin', '${admId}', '${admSafeName}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold border border-rose-200 transition" title="Delete Administrator">
+                      <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                      <span>Delete</span>
                     </button>
                   </div>
                 ` : ''}
@@ -6834,14 +6891,16 @@
 
                 ${isSuperAdmin ? `
                   <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-1.5 text-xs">
-                    <button type="button" onclick="openEditMemberModal('doctor', '${docId}')" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold border border-blue-200 transition">
-                      Edit
+                    <button type="button" onclick="openEditMemberModal('doctor', '${docId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold border border-blue-200 transition" title="Edit Doctor Profile">
+                      <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                      <span>Edit</span>
                     </button>
-                    <button type="button" onclick="duplicateMember('doctor', '${docId}', '${docSafeName}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold border border-indigo-200 transition">
-                      Duplicate
+                    <button type="button" onclick="duplicateMember('doctor', '${docId}', '${docSafeName}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold border border-indigo-200 transition" title="Duplicate Account">
+                      <span>Duplicate</span>
                     </button>
-                    <button type="button" onclick="removeTeamMember('doctor', '${docId}', '${docSafeName}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold border border-rose-200 transition">
-                      Delete
+                    <button type="button" onclick="removeTeamMember('doctor', '${docId}', '${docSafeName}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold border border-rose-200 transition" title="Delete Doctor">
+                      <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                      <span>Delete</span>
                     </button>
                   </div>
                 ` : ''}
@@ -6896,11 +6955,13 @@
                   <button type="button" onclick="openChangePAPasswordModal('${paId}', '${paSafeName}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold border border-slate-200 transition">
                     Password
                   </button>
-                  <button type="button" onclick="openEditPAModal('${paId}')" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold border border-blue-200 transition">
-                    Edit
+                  <button type="button" onclick="openEditPAModal('${paId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold border border-blue-200 transition" title="Edit PA Details">
+                    <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    <span>Edit</span>
                   </button>
-                  <button type="button" onclick="deletePAMember('${paId}', '${paSafeName}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold border border-rose-200 transition">
-                    Delete
+                  <button type="button" onclick="deletePAMember('${paId}', '${paSafeName}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold border border-rose-200 transition" title="Delete PA">
+                    <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    <span>Delete</span>
                   </button>
                 </div>
               </div>
@@ -8282,7 +8343,10 @@
               ${due > 0 ? `<button onclick="recordInvoicePayment('${escapeHtml(inv.id)}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold border border-emerald-200 transition">✓ Mark Paid</button>` : ''}
               <button onclick="openReceiptModal('${escapeHtml(inv.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold border border-blue-200 transition">Receipt</button>
               ${STATE.role === 'superadmin' ? `
-              <button onclick="deleteInvoiceSuperadmin('${escapeHtml(inv.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition">Delete</button>` : ''}
+              <button onclick="deleteInvoiceSuperadmin('${escapeHtml(inv.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition" title="Delete Invoice (Superadmin)">
+                <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <span>Delete</span>
+              </button>` : ''}
             </td>
           </tr>
         `;
