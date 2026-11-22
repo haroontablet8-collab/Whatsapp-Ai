@@ -85,7 +85,7 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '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';
 const EVOLUTION_URL = process.env.EVOLUTION_URL || 'https://mindapi.zemmind.com';
 const EVOLUTION_APIKEY = process.env.EVOLUTION_APIKEY || 'CoOKU9n2RO3fPer7hx1iGEDM';
-const EVOLUTION_INSTANCE = process.env.EVOLUTION_INSTANCE || 'consultants_clinic_ai';
+const EVOLUTION_INSTANCE = process.env.EVOLUTION_INSTANCE || 'zakMY11jIQaE';
 const SUPABASE_URL = process.env.SUPABASE_URL;
 // Modern Supabase Keys Architecture (sb_secret_... and sb_publishable_... replacing legacy anon/service_role)
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -115,7 +115,7 @@ async function getRuntimeConfig(forceRefresh = false) {
     groqApiKey: process.env.GROQ_API_KEY || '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',
     evolutionUrl: process.env.EVOLUTION_URL || 'https://mindapi.zemmind.com',
     evolutionApiKey: process.env.EVOLUTION_APIKEY || 'CoOKU9n2RO3fPer7hx1iGEDM',
-    evolutionInstance: process.env.EVOLUTION_INSTANCE || 'consultants_clinic_ai'
+    evolutionInstance: process.env.EVOLUTION_INSTANCE || 'zakMY11jIQaE'
   };
 
   if (supabase) {
@@ -1914,21 +1914,22 @@ async function sendWhatsAppMedia(remoteJid, mediaPayload, serverUrl, instance, a
     : String(remoteJid || '').replace(/@(s\.whatsapp\.net|c\.us)$/i, '').replace(/^\+/, '');
 
   const isMindApi = cleanBase.includes('mindapi');
+  const effectiveInstanceId = (inst === 'Consultansclinic' || inst === 'consultants_clinic_ai' || !inst)
+    ? 'zakMY11jIQaE'
+    : inst;
 
   if (isMindApi) {
     const mindUrl = `${cleanBase}/api/send`;
     const mindPayload = {
-      instance_id: inst,
-      instanceId: inst,
+      instanceId: effectiveInstanceId,
+      instance_id: effectiveInstanceId,
       token: key,
       apiKey: key,
-      apikey: key,
       number: targetNumber,
-      to: targetNumber,
       message: mediaPayload.caption || '',
       caption: mediaPayload.caption || '',
+      mediaUrl: mediaPayload.media,
       media: mediaPayload.media,
-      media_url: mediaPayload.media,
       fileName: mediaPayload.fileName || 'consultants-clinic-receipt.png'
     };
 
@@ -2037,16 +2038,16 @@ async function sendWhatsAppReply(remoteJid, text, serverUrl, instance, apikey, r
     if (isMindApi) {
       // MindAPI Gateway Endpoint
       const mindUrl = `${cleanBase}/api/send`;
+      const effectiveInstanceId = (inst === 'Consultansclinic' || inst === 'consultants_clinic_ai' || !inst)
+        ? 'zakMY11jIQaE'
+        : inst;
       const mindPayload = {
-        instance_id: inst,
-        instanceId: inst,
+        instanceId: effectiveInstanceId,
+        instance_id: effectiveInstanceId,
         token: key,
         apiKey: key,
-        apikey: key,
         number: targetNumber,
-        to: targetNumber,
-        message: text,
-        text: text
+        message: text
       };
       const response = await fetch(mindUrl, {
         method: 'POST',
@@ -6160,7 +6161,8 @@ app.get('/api/admin/whatsapp-status', requireRole('superadmin', 'admin'), async 
       return res.json({
         state: 'open',
         gateway: 'MindAPI (Zemmind)',
-        instance: cfg.evolutionInstance || 'consultants_clinic_ai',
+        instance: cfg.evolutionInstance || 'zakMY11jIQaE',
+        instanceName: 'Consultansclinic',
         url: cfg.evolutionUrl
       });
     }
@@ -6201,10 +6203,11 @@ app.get('/api/admin/whatsapp-diagnostics', requireRole('superadmin', 'admin'), a
       return res.json({
         gateway: 'MindAPI (Zemmind)',
         instances: [{
-          instance: cfg.evolutionInstance || 'consultants_clinic_ai',
+          instance: cfg.evolutionInstance || 'zakMY11jIQaE',
+          name: 'Consultansclinic',
           state: 'open',
           owner: null,
-          profileName: 'MindAPI Gateway (Zemmind)',
+          profileName: 'Consultansclinic (MindAPI)',
           webhook: {
             enabled: true,
             url: targetWebhookUrl,
@@ -6216,7 +6219,7 @@ app.get('/api/admin/whatsapp-diagnostics', requireRole('superadmin', 'admin'), a
         webhookTarget: targetWebhookUrl,
         logs: logs.slice(0, 100),
         logCount: logs.length,
-        defaultInstance: cfg.evolutionInstance || 'consultants_clinic_ai'
+        defaultInstance: cfg.evolutionInstance || 'zakMY11jIQaE'
       });
     }
 
