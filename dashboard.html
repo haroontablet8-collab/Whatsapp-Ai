@@ -386,7 +386,7 @@
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div class="flex items-center gap-2.5 text-slate-900 font-bold text-base sm:text-lg">
             <svg class="w-5 h-5 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-            <h3>Today's schedule</h3>
+            <h3 id="scheduleMainHeading">Today's schedule</h3>
           </div>
 
           <div class="flex items-center gap-3">
@@ -405,7 +405,7 @@
               <button onclick="changeScheduleDay(-1)" class="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-50 rounded-full transition-colors" title="Previous Day">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
               </button>
-              <button onclick="resetScheduleToday()" class="px-3.5 py-1 text-xs font-bold text-slate-800 hover:bg-slate-50 rounded-full transition-colors">
+              <button id="scheduleTodayBtn" onclick="resetScheduleToday()" class="px-3.5 py-1 text-xs font-bold text-slate-800 hover:bg-slate-50 rounded-full transition-colors" title="Return to Today">
                 Today
               </button>
               <button onclick="changeScheduleDay(1)" class="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-50 rounded-full transition-colors" title="Next Day">
@@ -3730,9 +3730,56 @@
     }
 
     function updateDateSubtitle() {
-      const d = new Date(STATE.selectedDate);
-      const options = { day: 'numeric', month: 'long', year: 'numeric' };
-      document.getElementById('scheduleDateSubtitle').innerHTML = `${d.toLocaleDateString('en-GB', options)} · <span id="bookedCountText">0 booked</span>`;
+      const selected = STATE.selectedDate || TODAY_ISO;
+      const parts = selected.split('-').map(Number);
+      const targetDate = new Date(parts[0], parts[1] - 1, parts[2]);
+
+      const todayParts = TODAY_ISO.split('-').map(Number);
+      const baseToday = new Date(todayParts[0], todayParts[1] - 1, todayParts[2]);
+
+      const diffDays = Math.round((targetDate - baseToday) / 86400000);
+
+      const headingEl = document.getElementById('scheduleMainHeading');
+      const todayBtn = document.getElementById('scheduleTodayBtn');
+      const subtitleEl = document.getElementById('scheduleDateSubtitle');
+
+      const fullFormat = targetDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      const shortFormat = targetDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+
+      if (diffDays === 0) {
+        if (headingEl) headingEl.textContent = "Today's schedule";
+        if (todayBtn) {
+          todayBtn.textContent = 'Today';
+          todayBtn.className = 'px-3.5 py-1 text-xs font-bold text-blue-700 bg-blue-50/80 rounded-full transition-colors';
+          todayBtn.title = 'Currently viewing Today';
+        }
+      } else if (diffDays === 1) {
+        if (headingEl) headingEl.textContent = "Tomorrow's schedule";
+        if (todayBtn) {
+          todayBtn.textContent = 'Tomorrow';
+          todayBtn.className = 'px-3.5 py-1 text-xs font-bold text-slate-800 hover:bg-slate-50 rounded-full transition-colors';
+          todayBtn.title = 'Click to return to Today';
+        }
+      } else if (diffDays === -1) {
+        if (headingEl) headingEl.textContent = "Yesterday's schedule";
+        if (todayBtn) {
+          todayBtn.textContent = 'Yesterday';
+          todayBtn.className = 'px-3.5 py-1 text-xs font-bold text-slate-800 hover:bg-slate-50 rounded-full transition-colors';
+          todayBtn.title = 'Click to return to Today';
+        }
+      } else {
+        if (headingEl) headingEl.textContent = `${fullFormat} schedule`;
+        if (todayBtn) {
+          todayBtn.textContent = shortFormat;
+          todayBtn.className = 'px-3.5 py-1 text-xs font-bold text-blue-700 hover:bg-blue-50 rounded-full transition-colors';
+          todayBtn.title = 'Click to return to Today';
+        }
+      }
+
+      if (subtitleEl) {
+        const booked = (appointments || []).filter(a => a && a.date === selected && a.status !== 'cancelled').length;
+        subtitleEl.innerHTML = `${fullFormat} · <span id="bookedCountText">${booked} booked</span>`;
+      }
     }
 
     async function refreshSchedule() {
