@@ -675,3 +675,160 @@ function initLucideIcons() {
     document.head.appendChild(script);
   }
 }
+
+/* ========================================================================== */
+/* DOCTOR WEEKLY SCHEDULE POPUP & LIVE DIRECTORY SYNC                        */
+/* ========================================================================== */
+window.__DOCTOR_SCHEDULES = {};
+
+const DAYS_ORDER = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAY_LABELS = {
+  'Mon': 'Monday',
+  'Tue': 'Tuesday',
+  'Wed': 'Wednesday',
+  'Thu': 'Thursday',
+  'Fri': 'Friday',
+  'Sat': 'Saturday',
+  'Sun': 'Sunday'
+};
+
+function doctorMatchesPublic(nameA, nameB) {
+  const a = String(nameA || '').toLowerCase().trim();
+  const b = String(nameB || '').toLowerCase().trim();
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const cleanA = a.replace(/^(prof\.?\s*)?dr\.?\s+/i, '').replace(/\(.+?\)/g, '').trim();
+  const cleanB = b.replace(/^(prof\.?\s*)?dr\.?\s+/i, '').replace(/\(.+?\)/g, '').trim();
+  const tokA = cleanA.split(/\s+/).pop();
+  const tokB = cleanB.split(/\s+/).pop();
+  return cleanA === cleanB || (tokA && tokA.length > 2 && cleanB.includes(tokA)) || (tokB && tokB.length > 2 && cleanA.includes(tokB));
+}
+
+window.openDoctorWeeklySchedule = function(docName) {
+  const modal = document.getElementById('doctorWeeklyScheduleModal');
+  if (!modal) return;
+
+  const doc = window.__DOCTOR_SCHEDULES[docName] ||
+    Object.values(window.__DOCTOR_SCHEDULES).find(d => doctorMatchesPublic(d.name, docName)) ||
+    { name: docName, specialty: 'Consultant Specialist', timings: '7:00 PM – 9:00 PM' };
+
+  const nameEl = document.getElementById('schedDocName');
+  const specEl = document.getElementById('schedDocSpecialty');
+  const bookBtn = document.getElementById('schedBookBtn');
+  const rowsContainer = document.getElementById('weeklyScheduleRows');
+
+  if (nameEl) nameEl.textContent = doc.name || docName;
+  if (specEl) specEl.textContent = `${doc.specialty || 'Consultant Specialist'} ${doc.hospital ? '· ' + doc.hospital : ''}`;
+  if (bookBtn) bookBtn.href = `appointment.html?doctor=${encodeURIComponent(doc.name || docName)}`;
+
+  if (rowsContainer) {
+    const hours = doc.clinicHours || {};
+    
+    // Default timings for week: Mon-Sat 7-9 PM, Sun Closed
+    const defaultHours = {
+      'Mon': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+      'Tue': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+      'Wed': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+      'Thu': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+      'Fri': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+      'Sat': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+      'Sun': { isOpen: false, start: '', end: '' }
+    };
+
+    rowsContainer.innerHTML = DAYS_ORDER.map(dayKey => {
+      const dayData = hours[dayKey] || defaultHours[dayKey];
+      const dayLabel = DAY_LABELS[dayKey] || dayKey;
+      
+      let badgeHtml = '';
+      let timeText = '';
+
+      if (dayData.isOnLeave || dayData.onLeave) {
+        badgeHtml = '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">On Leave</span>';
+        timeText = '<span class="text-amber-700 font-semibold italic">Leave</span>';
+      } else if (dayData.isOpen === false) {
+        badgeHtml = '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Closed</span>';
+        timeText = '<span class="text-slate-400 font-medium">Closed</span>';
+      } else {
+        badgeHtml = '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Open</span>';
+        const tStart = dayData.start || '7:00 PM';
+        const tEnd = dayData.end || '9:00 PM';
+        timeText = `<span class="font-bold text-slate-800">${tStart} – ${tEnd}</span>`;
+        if (dayData.hasEvening && dayData.eveStart && dayData.eveEnd) {
+          timeText += `<br><span class="text-[10px] text-slate-500 font-medium">${dayData.eveStart} – ${dayData.eveEnd}</span>`;
+        }
+      }
+
+      return `
+        <div class="flex items-center justify-between p-2.5 rounded-xl border border-secondary/30 bg-background/50 hover:bg-secondary/10 transition">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full ${dayData.isOpen !== false && !dayData.isOnLeave ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
+            <span class="font-bold text-slate-800">${dayLabel}</span>
+          </div>
+          <div class="text-right flex items-center gap-2">
+            <span class="text-xs">${timeText}</span>
+            ${badgeHtml}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  modal.classList.remove('hidden');
+};
+
+window.closeDoctorWeeklySchedule = function() {
+  document.getElementById('doctorWeeklyScheduleModal')?.classList.add('hidden');
+};
+
+async function syncPublicDoctorsDirectory() {
+  try {
+    const res = await fetch('/api/doctors');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data || !Array.isArray(data.doctors)) return;
+
+    data.doctors.forEach(doc => {
+      if (!doc || !doc.name) return;
+      window.__DOCTOR_SCHEDULES[doc.name] = doc;
+
+      // Find cards on public website matching doctor
+      const articles = document.querySelectorAll('#doctors-grid article');
+      articles.forEach(art => {
+        const h3 = art.querySelector('h3');
+        const artDocName = h3 ? h3.textContent.trim() : '';
+        if (doctorMatchesPublic(artDocName, doc.name)) {
+          // Update timing badge
+          const timeBadgeText = art.querySelector('.doc-badge-time');
+          if (timeBadgeText && doc.timings) {
+            const cleanTime = doc.timings.replace(/^Daily\s*/i, '').trim();
+            if (cleanTime) timeBadgeText.textContent = cleanTime;
+          }
+
+          // Update phone / whatsapp links
+          const phone = doc.whatsappPhone || doc.phone;
+          if (phone) {
+            const cleanPhone = phone.replace(/^0+/, '').replace(/\s+/g, '');
+            const waLink = art.querySelector('a[href*="wa.me"]');
+            if (waLink) {
+              const currentHref = waLink.getAttribute('href') || '';
+              const urlParts = currentHref.split('?text=');
+              const textQuery = urlParts[1] || '';
+              waLink.href = `https://wa.me/92${cleanPhone}${textQuery ? '?text=' + textQuery : ''}`;
+            }
+
+            const posterBtn = art.querySelector('[data-doctor-phone]');
+            if (posterBtn) {
+              posterBtn.setAttribute('data-doctor-phone', phone);
+            }
+          }
+        }
+      });
+    });
+  } catch (e) {
+    console.warn('Could not sync public doctors directory:', e);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  syncPublicDoctorsDirectory();
+});

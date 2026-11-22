@@ -4951,21 +4951,27 @@ app.post('/api/prescription-templates', requireRole('superadmin', 'admin', 'doct
 
 app.get('/api/prescriptions', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
   try {
+    const authUser = req.authUser;
+    const isDoctorOrPA = authUser.role === 'doctor' || authUser.role === 'pa';
+    const targetDoc = isDoctorOrPA ? (authUser.doctorName || authUser.name || '') : null;
+
+    let prescriptions = [];
     if (supabase) {
       let query = supabase.from('prescriptions').select('*').order('created_at', { ascending: false });
-      if (req.authUser.role === 'doctor' || req.authUser.role === 'pa') {
-        const docName = req.authUser.doctorName || req.authUser.name || '';
-        if (docName) {
-          query = query.ilike('doctor_name', `%${docName.split(' ')[0]}%`);
-        }
-      }
-      const { data, error } = await query.limit(100);
+      const { data, error } = await query.limit(250);
       if (!error && data) {
-        return res.json({ success: true, prescriptions: data });
+        prescriptions = data;
       }
     }
-    const store = await getSystemStore('PRESCRIPTIONS', []);
-    return res.json({ success: true, prescriptions: store });
+    if (!prescriptions.length) {
+      prescriptions = await getSystemStore('PRESCRIPTIONS', []);
+    }
+
+    if (targetDoc) {
+      prescriptions = prescriptions.filter(p => doctorMatches(p.doctor_name, targetDoc));
+    }
+
+    return res.json({ success: true, prescriptions });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -5051,6 +5057,79 @@ app.get('/api/prescriptions/:id', async (req, res) => {
     const found = allRx.find(r => r.id === rxId);
     if (found) return res.json({ success: true, prescription: found });
     return res.status(404).json({ error: 'Prescription not found' });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/prescriptions/:id', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
+  try {
+    const rxId = req.params.id;
+    const b = req.body || {};
+    const patientName = (b.patient_name || b.patientName || '').trim();
+    const patientPhone = (b.patient_phone || b.patientPhone || '').trim();
+    const diagnosis = (b.diagnosis || '').trim();
+    const medicines = b.medicines || [];
+    const advice = (b.advice !== undefined ? b.advice : '').trim();
+    const vitals = b.vitals || {};
+    const labTests = Array.isArray(b.lab_tests) ? b.lab_tests : [];
+
+    let existing = null;
+    if (supabase) {
+      const { data } = await supabase.from('prescriptions').select('*').eq('id', rxId).maybeSingle();
+      if (data) existing = data;
+    }
+    if (!existing) {
+      const allRx = await getSystemStore('PRESCRIPTIONS', []);
+      existing = allRx.find(r => r.id === rxId);
+    }
+    if (!existing) {
+      return res.status(404).json({ error: 'Prescription not found' });
+    }
+
+    if (req.authUser.role === 'doctor' || req.authUser.role === 'pa') {
+      const callerDoc = req.authUser.doctorName || req.authUser.name;
+      if (!doctorMatches(existing.doctor_name, callerDoc)) {
+        return res.status(403).json({ error: 'Unauthorized to edit this prescription' });
+      }
+    }
+
+    const updated = {
+      ...existing,
+      patient_name: patientName || existing.patient_name,
+      patient_phone: patientPhone || existing.patient_phone,
+      diagnosis: diagnosis || existing.diagnosis,
+      medicines: medicines.length ? medicines : existing.medicines,
+      advice: advice !== undefined ? advice : existing.advice,
+      vitals: Object.keys(vitals).length ? vitals : existing.vitals,
+      lab_tests: labTests.length ? labTests : existing.lab_tests,
+      updated_at: new Date().toISOString()
+    };
+
+    if (supabase) {
+      await supabase.from('prescriptions').update({
+        patient_name: updated.patient_name,
+        patient_phone: updated.patient_phone,
+        diagnosis: updated.diagnosis,
+        medicines: updated.medicines,
+        advice: updated.advice,
+        vitals: updated.vitals,
+        lab_tests: updated.lab_tests,
+        updated_at: updated.updated_at
+      }).eq('id', rxId);
+    }
+
+    const allRx = await getSystemStore('PRESCRIPTIONS', []);
+    const idx = allRx.findIndex(r => r.id === rxId);
+    if (idx >= 0) {
+      allRx[idx] = updated;
+    } else {
+      allRx.unshift(updated);
+    }
+    await saveSystemStore('PRESCRIPTIONS', allRx);
+
+    await logAudit(req.authUser, 'Updated Prescription', `${rxId} for ${updated.patient_name}`);
+    return res.json({ success: true, prescription: updated });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }

@@ -184,11 +184,14 @@
       body * {
         visibility: hidden !important;
       }
-      #officialReceiptModal,
-      #officialReceiptModal * {
+      #officialReceiptModal:not(.hidden),
+      #officialReceiptModal:not(.hidden) *,
+      #prescriptionPrintModal:not(.hidden),
+      #prescriptionPrintModal:not(.hidden) * {
         visibility: visible !important;
       }
-      #officialReceiptModal {
+      #officialReceiptModal:not(.hidden),
+      #prescriptionPrintModal:not(.hidden) {
         position: absolute !important;
         left: 0 !important;
         top: 0 !important;
@@ -197,8 +200,7 @@
         background: transparent !important;
         padding: 0 !important;
         margin: 0 !important;
-        display: flex !important;
-        justify-content: center !important;
+        display: block !important;
         z-index: 999999 !important;
       }
       #officialReceiptModal > div {
@@ -208,9 +210,18 @@
         border: none !important;
         margin: 0 auto !important;
       }
+      #prescriptionPrintModal > div {
+        max-width: 100% !important;
+        width: 100% !important;
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 auto !important;
+      }
       .no-print,
       #officialReceiptModal .no-print,
-      #officialReceiptModal button {
+      #prescriptionPrintModal .no-print,
+      #officialReceiptModal button,
+      #prescriptionPrintModal button {
         display: none !important;
       }
     }
@@ -1406,7 +1417,7 @@
   <!-- MODAL: BOOK NEW APPOINTMENT (RESTORED)    -->
   <!-- ========================================== -->
   <div id="bookingModal" onclick="if (event.target === this) closeBookingModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
-    <div class="bg-white rounded-2xl max-w-lg w-full my-auto max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
+    <div class="bg-white rounded-2xl max-w-lg w-full my-4 sm:my-8 max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
         <div>
           <h3 class="font-bold text-slate-900 text-base">Book Clinical Consultation</h3>
@@ -1487,7 +1498,7 @@
   <!-- MODAL: ADD PATIENT (RESTORED)             -->
   <!-- ========================================== -->
   <div id="addPatientModal" onclick="if (event.target === this) closeAddPatientModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
-    <div class="bg-white rounded-2xl max-w-md w-full my-auto max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
+    <div class="bg-white rounded-2xl max-w-md w-full my-4 sm:my-8 max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
         <div>
           <h3 class="font-bold text-slate-900 text-base">Add New Patient</h3>
@@ -1528,7 +1539,7 @@
   <!-- MODAL: WRITE CLINICAL PRESCRIPTION         -->
   <!-- ========================================== -->
   <div id="createPrescriptionModal" onclick="if (event.target === this) closeCreatePrescriptionModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
-    <div style="max-width: 580px; width: 100%;" class="bg-white rounded-2xl my-auto max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
+    <div style="max-width: 580px; width: 100%;" class="bg-white rounded-2xl my-4 sm:my-8 max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
@@ -1583,7 +1594,7 @@
   </div>
 
   <div id="createInvoiceModal" onclick="if (event.target === this) closeCreateInvoiceModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
-    <div class="bg-white rounded-2xl max-w-lg w-full my-auto max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
+    <div class="bg-white rounded-2xl max-w-lg w-full my-4 sm:my-8 max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
         <div>
           <h3 class="font-bold text-slate-900 text-base">Create Clinical Invoice &amp; Receipt</h3>
@@ -1694,7 +1705,7 @@
   <!-- DIGITAL CLINICAL INVOICE & SPREADSHEET     -->
   <!-- ========================================== -->
   <div id="officialReceiptModal" onclick="if (event.target === this) closeReceiptModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
-    <div class="max-w-[390px] w-full my-auto flex flex-col transition-all relative">
+    <div class="max-w-[390px] w-full my-4 sm:my-8 flex flex-col transition-all relative">
 
       <!-- Thermal Receipt Slip Card (White with Clean Borders) -->
       <div id="receiptPrintArea" style="max-width: 380px; width: 100%; margin: 0 auto;" class="flex flex-col drop-shadow-2xl overflow-hidden bg-white rounded-2xl border border-slate-200 relative">
@@ -1835,21 +1846,121 @@
 
       </div>
 
-      <!-- Action Buttons (Share, Save, Close - No Print) -->
+      <!-- Action Buttons (Print, Save, Close) -->
       <div style="max-width: 380px; width: 100%; margin: 12px auto 0;" class="flex items-center justify-between gap-2.5 px-1 no-print">
-        <button type="button" onclick="shareReceiptSlip()" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
-          <svg style="width: 15px; height: 15px; min-width: 15px; max-width: 15px; display: inline-block;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-          <span>Share WhatsApp</span>
+        <button type="button" onclick="printReceiptSlip()" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer" title="Print Receipt Slip">
+          <svg style="width: 15px; height: 15px; min-width: 15px; max-width: 15px; display: inline-block;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+          <span>Print</span>
         </button>
-        <button type="button" onclick="saveReceiptSlip()" class="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
+        <button type="button" onclick="saveReceiptSlip()" class="flex-1 py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer" title="Save Slip as Text File">
           <svg style="width: 15px; height: 15px; min-width: 15px; max-width: 15px; display: inline-block;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
           <span>Save Slip</span>
         </button>
-        <button type="button" onclick="closeReceiptModal()" class="py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
+        <button type="button" onclick="closeReceiptModal()" class="py-2.5 px-4 rounded-xl bg-slate-600 hover:bg-slate-700 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
           ✕ Close
         </button>
       </div>
 
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: PRINT CLINICAL PRESCRIPTION SLIP    -->
+  <!-- ========================================== -->
+  <div id="prescriptionPrintModal" onclick="if (event.target === this) closePrescriptionPrintModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
+    <div class="bg-white rounded-2xl max-w-2xl w-full my-4 sm:my-8 shadow-2xl border border-slate-200 overflow-hidden relative flex flex-col">
+      <!-- Header with Action Buttons -->
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between no-print shrink-0">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-sm">Rx</span>
+          <div>
+            <h3 class="font-bold text-sm">Clinical Prescription Slip</h3>
+            <p class="text-xs text-slate-400">Official medical record &amp; pharmacy dispensing slip</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="triggerPrintRx()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            <span>Print Slip</span>
+          </button>
+          <button type="button" onclick="closePrescriptionPrintModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer">
+            ✕ Close
+          </button>
+        </div>
+      </div>
+
+      <!-- Printable Prescription Sheet -->
+      <div id="rxSlipPrintArea" class="p-8 sm:p-10 bg-white text-slate-800 space-y-6 text-sm">
+        <!-- Clinic Brand Header -->
+        <div class="border-b-2 border-emerald-600 pb-4 flex items-center justify-between">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-serif font-black text-slate-900 tracking-tight">CONSULTANTS CLINIC</h2>
+            <p class="text-xs font-semibold text-emerald-800">Specialized Medical Center &amp; Diagnostics</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Main Canal Road, Union Living, Lahore &bull; Helpline: 0321 042 0707</p>
+          </div>
+          <div class="text-right">
+            <div class="inline-block px-3 py-1 bg-emerald-50 text-emerald-800 rounded-lg text-xs font-mono font-bold border border-emerald-200" id="printRxId">
+              RX-1001
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1 font-mono" id="printRxDate">22/11/2026</p>
+          </div>
+        </div>
+
+        <!-- Doctor & Patient Summary Row -->
+        <div class="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80 text-xs">
+          <div>
+            <span class="text-slate-400 font-medium block uppercase text-[10px] tracking-wider">Consulting Doctor</span>
+            <p class="font-bold text-slate-900 text-sm" id="printRxDoctor">Prof. Dr. Saqib Bajwa</p>
+            <p class="text-slate-600 text-[11px]" id="printRxSpecialty">Consultant Specialist</p>
+          </div>
+          <div>
+            <span class="text-slate-400 font-medium block uppercase text-[10px] tracking-wider">Patient Details</span>
+            <p class="font-bold text-slate-900 text-sm" id="printRxPatient">Patient Name</p>
+            <p class="text-slate-600 text-[11px]" id="printRxContact">03001234567</p>
+          </div>
+        </div>
+
+        <!-- Diagnosis Section -->
+        <div class="space-y-1">
+          <span class="text-slate-400 font-bold uppercase text-[10px] tracking-wider">Clinical Assessment / Diagnosis:</span>
+          <div class="p-3 bg-white border border-slate-200 rounded-lg font-semibold text-slate-800 text-xs" id="printRxDiagnosis">
+            Clinical Evaluation
+          </div>
+        </div>
+
+        <!-- Rx Medicines Section -->
+        <div class="space-y-2">
+          <div class="flex items-center gap-2 text-emerald-700 font-serif font-black text-xl">
+            <span class="text-2xl italic font-serif">℞</span>
+            <span class="text-xs font-sans font-bold tracking-wide text-slate-700 uppercase">Medication &amp; Dosage Instructions</span>
+          </div>
+          <div class="p-4 bg-white border-2 border-slate-200 rounded-xl space-y-2.5 font-mono text-xs leading-relaxed" id="printRxMedicines">
+            <!-- Rendered lines -->
+          </div>
+        </div>
+
+        <!-- Advice / Instructions -->
+        <div class="space-y-1" id="printRxAdviceWrapper">
+          <span class="text-slate-400 font-bold uppercase text-[10px] tracking-wider">Doctor Advice / Follow-up:</span>
+          <p class="p-3 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 text-xs italic" id="printRxAdvice">
+            Take plenty of fluids and rest. Follow up as scheduled.
+          </p>
+        </div>
+
+        <!-- Digital Signature & Footer -->
+        <div class="pt-6 border-t border-slate-200 flex items-end justify-between text-xs">
+          <div class="text-[10px] text-slate-400 space-y-0.5">
+            <p>✔ EMR Verified Electronic Prescription</p>
+            <p>Valid for pharmaceutical dispensing &amp; medical records.</p>
+          </div>
+          <div class="text-right">
+            <div class="inline-block border-b border-slate-800 pb-1 px-4 text-xs font-bold text-slate-900" id="printRxSignature">
+              Consultant Specialist
+            </div>
+            <p class="text-[10px] text-slate-400 mt-1">Authorized Digital Signature</p>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </main>
@@ -1860,7 +1971,7 @@
   <!-- MODAL: APPOINTMENT STATUS / RESCHEDULE     -->
   <!-- ========================================== -->
   <div id="appointmentActionModal" onclick="if (event.target === this) closeAppointmentActionModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
-    <div class="bg-white rounded-2xl max-w-md w-full my-auto max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
+    <div class="bg-white rounded-2xl max-w-md w-full my-4 sm:my-8 max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 shrink-0 bg-white sticky top-0 z-20">
         <div>
           <h3 id="actModalTitle" class="font-bold text-slate-900 text-sm sm:text-base">Manage Appointment</h3>
@@ -1915,7 +2026,7 @@
   <!-- MODAL: BLOCK SLOT / MARK OFF DAY           -->
   <!-- ========================================== -->
   <div id="blockSlotModal" onclick="if (event.target === this) closeBlockSlotModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
-    <div class="bg-white rounded-2xl max-w-md w-full my-auto max-h-[88vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-4 relative">
+    <div class="bg-white rounded-2xl max-w-md w-full my-4 sm:my-8 max-h-[88vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-4 relative">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div>
           <h3 class="font-bold text-slate-900 text-lg">Block Slot or Mark Off Day</h3>
@@ -1966,7 +2077,7 @@
   <!-- MODAL: CONFIRMATION GUARD (DELETIONS/KEY)  -->
   <!-- ========================================== -->
   <div id="confirmActionModal" onclick="if (event.target === this) resolveConfirmAction(false)" style="background-color: rgba(15, 23, 42, 0.82); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
-    <div class="bg-white rounded-2xl max-w-md w-full my-auto p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 relative">
+    <div class="bg-white rounded-2xl max-w-md w-full my-4 sm:my-8 p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 relative">
       <div class="flex items-start justify-between gap-3">
         <div class="flex items-center gap-3">
           <div id="confirmModalIconBox" class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center text-lg shrink-0"></div>
@@ -1999,7 +2110,7 @@
   <!-- MODAL: ROLE & PERMISSIONS GENERATOR        -->
   <!-- ========================================== -->
   <div id="roleGeneratorModal" onclick="if (event.target === this) closeRoleGeneratorModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
-    <div class="bg-white rounded-2xl max-w-2xl w-full my-auto max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
+    <div class="bg-white rounded-2xl max-w-2xl w-full my-4 sm:my-8 max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0 bg-white sticky top-0 z-20">
         <div>
           <h3 id="roleModalTitle" class="font-bold text-slate-900 text-base">Generate Dynamic Role</h3>
@@ -2073,7 +2184,7 @@
   <!-- MODAL: EDIT MEMBER PROFILE & CREDENTIALS   -->
   <!-- ========================================== -->
   <div id="editMemberModal" onclick="if (event.target === this) closeEditMemberModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
-    <div class="bg-white rounded-2xl max-w-md w-full my-auto max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
+    <div class="bg-white rounded-2xl max-w-md w-full my-4 sm:my-8 max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 shrink-0 bg-white sticky top-0 z-20">
         <div>
           <h3 id="editMemberModalTitle" class="font-bold text-slate-900 text-sm sm:text-base">Edit Member &amp; Credentials</h3>
@@ -2769,6 +2880,13 @@
 
     /* Navigation Sections */
     function showSection(sectionId) {
+      if (_hasUnsavedSettings && STATE.activeSection === 'settings' && sectionId !== 'settings') {
+        const discard = window.confirm("You have unsaved changes in Settings! If you switch tabs, your unsaved changes will be lost.\n\nClick OK to discard changes and leave, or Cancel to stay in Settings.");
+        if (!discard) {
+          return false;
+        }
+        markSettingsClean();
+      }
       if (document.startViewTransition) {
         document.startViewTransition(() => _showSectionInner(sectionId));
       } else {
@@ -2806,6 +2924,18 @@
             : "w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-300";
         }
       });
+
+      // Strict Floating Save Banner scoping: ONLY show on Settings tab
+      const banner = document.getElementById('unsavedChangesFloatingBanner');
+      if (banner) {
+        if (sectionId === 'settings' && _hasUnsavedSettings) {
+          banner.style.display = 'flex';
+          banner.classList.remove('hidden');
+        } else {
+          banner.style.display = 'none';
+          banner.classList.add('hidden');
+        }
+      }
 
       toggleMobileSidebar(false);
       if (sectionId === 'appointments') renderAppointmentsTable();
@@ -4063,7 +4193,7 @@
     function markSettingsDirty(btnId = 'saveClinicHoursBtn') {
       _hasUnsavedSettings = true;
       const banner = document.getElementById('unsavedChangesFloatingBanner');
-      if (banner) {
+      if (banner && STATE.activeSection === 'settings') {
         banner.style.display = 'flex';
         banner.classList.remove('hidden');
         banner.dataset.targetBtn = btnId;
@@ -4156,6 +4286,14 @@
       const target = aliasMap[rawHash] || rawHash;
       const valid = ['schedule', 'appointments', 'patients', 'prescriptions', 'invoices', 'settings', 'chats', 'pa', 'audit', 'error-logs', 'whatsapp-logs', 'team'];
       if (target && valid.includes(target)) {
+        if (_hasUnsavedSettings && STATE.activeSection === 'settings' && target !== 'settings') {
+          const discard = window.confirm("You have unsaved changes in Settings! If you switch tabs, your unsaved changes will be lost.\n\nClick OK to discard changes and leave, or Cancel to stay in Settings.");
+          if (!discard) {
+            history.replaceState(null, '', '#settings');
+            return;
+          }
+          markSettingsClean();
+        }
         const isSuperOrAdmin = STATE.role === 'superadmin' || STATE.role === 'admin';
         if (!isSuperOrAdmin && ['pa', 'audit', 'error-logs', 'whatsapp-logs'].includes(target)) {
           showSection('schedule');
@@ -4233,17 +4371,132 @@
     }
 
     /* ========================================================================== */
-    /* CLINICAL PRESCRIPTION MANAGEMENT                                          */
+    /* DOCTOR MATCHING UTILITY & CLINICAL PRESCRIPTION MANAGEMENT                 */
     /* ========================================================================== */
+    function doctorMatches(docNameA, docNameB) {
+      const a = String(docNameA || '').toLowerCase().trim();
+      const b = String(docNameB || '').toLowerCase().trim();
+      if (!a || !b) return false;
+      if (a === b) return true;
+      const cleanA = a.replace(/^(prof\.?\s*)?dr\.?\s+/i, '').replace(/\(.+?\)/g, '').trim();
+      const cleanB = b.replace(/^(prof\.?\s*)?dr\.?\s+/i, '').replace(/\(.+?\)/g, '').trim();
+      const tokA = cleanA.split(/\s+/).pop();
+      const tokB = cleanB.split(/\s+/).pop();
+      return cleanA === cleanB || (tokA && tokA.length > 2 && cleanB.includes(tokA)) || (tokB && tokB.length > 2 && cleanA.includes(tokB));
+    }
+
     function openCreatePrescriptionModal() {
+      STATE.editingPrescriptionId = null;
       const modal = document.getElementById('createPrescriptionModal');
       if (!modal) return;
+      const titleEl = modal.querySelector('h3');
+      if (titleEl) titleEl.textContent = 'Write Clinical Prescription';
+      const subEl = modal.querySelector('p.text-slate-500');
+      if (subEl) subEl.textContent = 'Record assessment, medications, and advice';
+      const submitBtn = document.getElementById('btnSubmitPrescription');
+      if (submitBtn) submitBtn.innerHTML = `<span>✓ Issue Prescription &amp; Log to EMR</span>`;
+      document.getElementById('createPrescriptionForm')?.reset();
+      modal.classList.remove('hidden');
+      document.getElementById('rxModalPatientName')?.focus();
+    }
+
+    function openEditPrescriptionModal(rxId) {
+      const rx = (STATE.prescriptions || []).find(r => r.id === rxId);
+      if (!rx) return showToast('Prescription record not found', '');
+      
+      STATE.editingPrescriptionId = rxId;
+      const modal = document.getElementById('createPrescriptionModal');
+      if (!modal) return;
+
+      const titleEl = modal.querySelector('h3');
+      if (titleEl) titleEl.textContent = `Edit Clinical Prescription (${rxId})`;
+      const subEl = modal.querySelector('p.text-slate-500');
+      if (subEl) subEl.textContent = 'Update medications, assessment & instructions';
+      const submitBtn = document.getElementById('btnSubmitPrescription');
+      if (submitBtn) submitBtn.innerHTML = `<span>✓ Save Changes to Prescription</span>`;
+
+      if (document.getElementById('rxModalPatientName')) document.getElementById('rxModalPatientName').value = rx.patient_name || '';
+      if (document.getElementById('rxModalPatientPhone')) document.getElementById('rxModalPatientPhone').value = rx.patient_phone || '';
+      if (document.getElementById('rxModalDiagnosis')) document.getElementById('rxModalDiagnosis').value = rx.diagnosis || '';
+      
+      let medText = '';
+      if (Array.isArray(rx.medicines)) {
+        medText = rx.medicines.map((m, idx) => {
+          if (typeof m === 'object') {
+            return `${idx + 1}. ${m.name || 'Medicine'} ${m.dosage || ''} - ${m.frequency || ''} ${m.duration ? '(' + m.duration + ')' : ''}`.trim();
+          }
+          return `${idx + 1}. ${m}`;
+        }).join('\n');
+      } else {
+        medText = String(rx.medicines || '');
+      }
+      if (document.getElementById('rxModalMedicines')) document.getElementById('rxModalMedicines').value = medText;
+      if (document.getElementById('rxModalAdvice')) document.getElementById('rxModalAdvice').value = rx.advice || '';
+
       modal.classList.remove('hidden');
       document.getElementById('rxModalPatientName')?.focus();
     }
 
     function closeCreatePrescriptionModal() {
+      STATE.editingPrescriptionId = null;
       document.getElementById('createPrescriptionModal')?.classList.add('hidden');
+    }
+
+    function printPrescriptionSlip(rxId) {
+      const rx = (STATE.prescriptions || []).find(r => r.id === rxId);
+      if (!rx) return showToast('Prescription not found', '');
+
+      document.getElementById('printRxId').textContent = rx.id || 'RX-001';
+      document.getElementById('printRxDate').textContent = formatDateDMY(rx.created_at || new Date());
+      const docName = rx.doctor_name || STATE.currentDoctor || 'Consultant Specialist';
+      document.getElementById('printRxDoctor').textContent = docName;
+      
+      const docObj = (STATE.doctors || []).find(d => doctorMatches(d.name, docName));
+      document.getElementById('printRxSpecialty').textContent = docObj ? `${docObj.specialty || 'Consultant'} · ${docObj.hospital || 'Consultants Clinic'}` : 'Consultant Specialist';
+      
+      document.getElementById('printRxPatient').textContent = rx.patient_name || 'Patient';
+      document.getElementById('printRxContact').textContent = (rx.patient_phone || 'N/A') + (rx.patient_age ? ` · Age: ${rx.patient_age}` : '') + (rx.patient_gender ? ` · ${rx.patient_gender}` : '');
+      document.getElementById('printRxDiagnosis').textContent = rx.diagnosis || 'Clinical Evaluation';
+      
+      const medBox = document.getElementById('printRxMedicines');
+      if (medBox) {
+        let meds = [];
+        if (Array.isArray(rx.medicines)) {
+          meds = rx.medicines;
+        } else if (typeof rx.medicines === 'string') {
+          meds = rx.medicines.split('\n').filter(Boolean);
+        }
+        if (meds.length) {
+          medBox.innerHTML = meds.map((m, i) => {
+            const text = typeof m === 'object' ? `${m.name || 'Medicine'} ${m.dosage || ''} - ${m.frequency || ''} ${m.duration ? '(' + m.duration + ')' : ''}` : m;
+            return `<div class="py-1 px-2 border-b border-slate-100 last:border-b-0 flex items-start gap-2"><span class="font-bold text-slate-400">${i + 1}.</span><span class="font-bold text-slate-800">${escapeHtml(text)}</span></div>`;
+          }).join('');
+        } else {
+          medBox.innerHTML = '<p class="text-slate-400 italic">No specific medicines recorded.</p>';
+        }
+      }
+
+      const adviceEl = document.getElementById('printRxAdvice');
+      const adviceWrap = document.getElementById('printRxAdviceWrapper');
+      if (rx.advice && rx.advice.trim()) {
+        adviceEl.textContent = rx.advice.trim();
+        adviceWrap.style.display = 'block';
+      } else {
+        adviceWrap.style.display = 'none';
+      }
+
+      document.getElementById('printRxSignature').textContent = docName;
+
+      const modal = document.getElementById('prescriptionPrintModal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closePrescriptionPrintModal() {
+      document.getElementById('prescriptionPrintModal')?.classList.add('hidden');
+    }
+
+    function triggerPrintRx() {
+      window.print();
     }
 
     async function submitNewPrescription(e) {
@@ -4254,6 +4507,8 @@
       const medicinesText = document.getElementById('rxModalMedicines')?.value.trim();
       const advice = document.getElementById('rxModalAdvice')?.value.trim();
       const submitBtn = document.getElementById('btnSubmitPrescription');
+      const isEdit = Boolean(STATE.editingPrescriptionId);
+      const editingId = STATE.editingPrescriptionId;
 
       if (!patientName || !diagnosis || !medicinesText) {
         return showToast('Please fill all required prescription fields', '');
@@ -4271,27 +4526,39 @@
       };
 
       try {
-        const res = await fetch('/api/prescriptions', {
-          method: 'POST',
+        const url = isEdit ? `/api/prescriptions/${editingId}` : '/api/prescriptions';
+        const method = isEdit ? 'PUT' : 'POST';
+
+        const res = await fetch(url, {
+          method: method,
           headers: { 'Content-Type': 'application/json' },
           credentials: 'same-origin',
           body: JSON.stringify(payload)
         });
 
         const data = await res.json().catch(() => ({}));
-        const newRx = data.prescription || {
-          id: 'RX-' + Math.floor(1000 + Math.random() * 9000),
-          ...payload,
-          created_at: new Date().toISOString()
-        };
-
-        if (!STATE.prescriptions) STATE.prescriptions = [];
-        STATE.prescriptions.unshift(newRx);
+        
+        if (isEdit) {
+          const updatedRx = data.prescription || { id: editingId, ...payload, updated_at: new Date().toISOString() };
+          if (STATE.prescriptions) {
+            const idx = STATE.prescriptions.findIndex(r => r.id === editingId);
+            if (idx >= 0) STATE.prescriptions[idx] = updatedRx;
+          }
+          showToast(`Prescription #${editingId} updated successfully!`, '');
+        } else {
+          const newRx = data.prescription || {
+            id: 'RX-' + Math.floor(1000 + Math.random() * 9000),
+            ...payload,
+            created_at: new Date().toISOString()
+          };
+          if (!STATE.prescriptions) STATE.prescriptions = [];
+          STATE.prescriptions.unshift(newRx);
+          showToast('Prescription recorded and logged to EMR!', '');
+        }
 
         closeCreatePrescriptionModal();
         document.getElementById('createPrescriptionForm')?.reset();
         renderPrescriptionsSection();
-        showToast('Prescription recorded and logged to EMR!', '');
       } catch (err) {
         showToast('Error recording prescription', '');
       } finally {
@@ -4319,19 +4586,11 @@
           } catch (e) {}
         }
 
-        if (!rxs.length) {
-          rxs = [
-            {
-              id: 'RX-1001',
-              patient_name: 'Muhammad Usman',
-              patient_phone: '03001234567',
-              diagnosis: 'Generalized Anxiety & Sleep Disruption',
-              medicines: '1. Tab Escitalopram 10mg - 1 Tab at night (30 Days)\n2. Tab Clonazepam 0.5mg - 1/2 Tab as needed',
-              doctor_name: STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa',
-              created_at: new Date().toISOString()
-            }
-          ];
-          STATE.prescriptions = rxs;
+        // Strict Doctor Isolation: If logged in as doctor or PA, only show their prescriptions
+        const isDoctorOrPA = STATE.role === 'doctor' || STATE.role === 'pa';
+        const loggedDoc = STATE.currentDoctor || (isDoctorOrPA ? STATE.userName : '');
+        if (isDoctorOrPA && loggedDoc) {
+          rxs = rxs.filter(r => doctorMatches(r.doctor_name, loggedDoc));
         }
 
         const filtered = rxs.filter(r =>
@@ -4343,7 +4602,10 @@
         );
 
         if (!filtered.length) {
-          tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">No prescriptions found matching search.</td></tr>';
+          const emptyMsg = loggedDoc
+            ? `No prescriptions found for ${loggedDoc}. Click "+ New Prescription" above to write one.`
+            : 'No prescriptions found matching search.';
+          tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 font-medium">${escapeHtml(emptyMsg)}</td></tr>`;
           return;
         }
 
@@ -4361,9 +4623,16 @@
               <td class="py-3 px-4 text-slate-700">${escapeHtml(r.doctor_name || 'Attending Doctor')}</td>
               <td class="py-3 px-4 text-slate-500 font-mono text-[11px]">${dmy}</td>
               <td class="py-3 px-4">
-                <button type="button" onclick="showToast('Prescription #${r.id} logged in EMR database', '')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs transition cursor-pointer">
-                  EMR Record
-                </button>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="openEditPrescriptionModal('${r.id}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition cursor-pointer flex items-center gap-1" title="Edit Prescription">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    <span>Edit</span>
+                  </button>
+                  <button type="button" onclick="printPrescriptionSlip('${r.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition cursor-pointer flex items-center gap-1" title="Print Prescription Slip">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    <span>Print</span>
+                  </button>
+                </div>
               </td>
             </tr>
           `;
