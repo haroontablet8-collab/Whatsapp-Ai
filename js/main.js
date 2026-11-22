@@ -311,6 +311,11 @@ document.addEventListener('DOMContentLoaded', () => {
         opt.selected = true;
         doctorSelect.appendChild(opt);
       }
+      setTimeout(() => {
+        try {
+          appointmentForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch (e) {}
+      }, 250);
     }
 
     // Live Date & Full-Day Booking Verification

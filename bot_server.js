@@ -1629,6 +1629,56 @@ async function callGemini(patientName, incomingText, recentHistory = [], audioBa
 }
 
 // 6. SEND MESSAGE VIA EVOLUTION API (with automatic Connection Closed recovery & retry)
+
+// 6.1 SEND MEDIA (RECEIPTS, INVOICES, SLIPS, PDFS) VIA EVOLUTION API
+async function sendWhatsAppMedia(remoteJid, mediaPayload, serverUrl, instance, apikey, runtimeCfg = null) {
+  const baseUrl = (runtimeCfg && runtimeCfg.evolutionUrl) || process.env.EVOLUTION_URL || serverUrl;
+  const inst = instance || (runtimeCfg && runtimeCfg.evolutionInstance) || process.env.EVOLUTION_INSTANCE || 'consultants_clinic_ai';
+  const key = (runtimeCfg && runtimeCfg.evolutionApiKey) || process.env.EVOLUTION_APIKEY || apikey;
+
+  if (!baseUrl || !key) {
+    console.warn('⚠️ Cannot send WhatsApp media: EVOLUTION_URL or EVOLUTION_APIKEY missing');
+    return { ok: false, error: 'Missing Evolution URL or API key' };
+  }
+
+  const cleanBase = baseUrl.replace(/\/+$/, '');
+  const url = `${cleanBase}/message/sendMedia/${inst}`;
+  const targetNumber = /@lid$/i.test(remoteJid || '')
+    ? remoteJid
+    : String(remoteJid || '').replace(/@(s\.whatsapp\.net|c\.us)$/i, '');
+
+  const payload = {
+    number: targetNumber,
+    mediatype: mediaPayload.mediatype || 'image',
+    mimetype: mediaPayload.mimetype || 'image/png',
+    caption: mediaPayload.caption || '',
+    media: mediaPayload.media, // base64 or public URL
+    fileName: mediaPayload.fileName || 'consultants-clinic-receipt.png'
+  };
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': key
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15000)
+    });
+    const raw = await response.text();
+    if (!response.ok) {
+      console.warn(`⚠️ Evolution sendMedia response (${response.status}): ${raw}`);
+      return { ok: false, status: response.status, error: raw };
+    }
+    console.log(`🚀 [OUTBOUND MEDIA] Receipt media dispatched to ${targetNumber} via Evolution sendMedia`);
+    return { ok: true, status: response.status };
+  } catch (err) {
+    console.error('❌ Evolution sendMedia error:', err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
 async function sendWhatsAppReply(remoteJid, text, serverUrl, instance, apikey, runtimeCfg = null) {
   const baseUrl = (runtimeCfg && runtimeCfg.evolutionUrl) || process.env.EVOLUTION_URL || serverUrl;
   const inst = instance || (runtimeCfg && runtimeCfg.evolutionInstance) || process.env.EVOLUTION_INSTANCE || 'consultants_clinic_ai';
@@ -4456,6 +4506,62 @@ app.post('/api/invoices', requireRole('superadmin', 'admin', 'doctor', 'pa'), as
     await saveSystemStore('INVOICES', invoices);
     await logAudit(req.authUser, 'Created Invoice', `${inv.id} for ${inv.patientName}: Rs. ${inv.netAmount} (${discPct}% discount)`);
     return res.status(201).json({ success: true, invoice: inv });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+
+// API: DISPATCH INVOICE / RECEIPT VIA EVOLUTION WHATSAPP (WITH sendMedia & TEXT FALLBACK)
+app.post('/api/invoices/:id/send-whatsapp-media', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
+  try {
+    const { mediaBase64, mediaUrl, caption } = req.body || {};
+    const invoices = await getSystemStore('INVOICES', []);
+    const inv = invoices.find(i => i.id === req.params.id);
+    if (!inv) return res.status(404).json({ error: 'Invoice not found' });
+
+    const phone = (inv.patientPhone || req.body.phone || '').trim();
+    if (!phone) return res.status(400).json({ error: 'Patient phone number is required' });
+
+    const cleanPhone = phone.replace(/\D/g, '').replace(/^0/, '92');
+    const formattedCaption = caption || [
+      '🏥 *CONSULTANTS CLINIC - OFFICIAL MEDICAL RECEIPT*',
+      'Specialized Medical Center & Diagnostics',
+      'Main Canal Road, Union Living, Lahore',
+      '---------------------------------------',
+      `*Receipt No:* ${inv.id.replace('INV-', 'REC-')}`,
+      `*Date:* ${inv.date || new Date().toLocaleDateString()}`,
+      `*Patient:* ${inv.patientName}`,
+      `*Consultant:* ${inv.doctorName}`,
+      `*Service:* ${inv.service || 'Consultation'}`,
+      `*Total Fee:* Rs. ${Number(inv.totalFee || inv.netAmount || 0).toLocaleString()}`,
+      `*Amount Paid:* Rs. ${Number(inv.paidAmount || 0).toLocaleString()}`,
+      `*Balance Due:* Rs. ${Number(inv.balanceDue || 0).toLocaleString()}`,
+      `*Status:* ${(inv.status || 'Verified').toUpperCase()}`,
+      '---------------------------------------',
+      'EMR Verified Cash Memo. Valid for corporate health claims.',
+      'UAN: 0321-042-0707 / 0321-505-8-505'
+    ].join('\n');
+
+    const runtimeCfg = await getRuntimeConfig();
+    let sendResult = null;
+
+    if (mediaBase64 || mediaUrl) {
+      sendResult = await sendWhatsAppMedia(cleanPhone, {
+        media: mediaBase64 || mediaUrl,
+        mediatype: 'image',
+        mimetype: 'image/png',
+        caption: formattedCaption,
+        fileName: `Receipt-${inv.id}.png`
+      }, null, null, null, runtimeCfg);
+    }
+
+    if (!sendResult || !sendResult.ok) {
+      sendResult = await sendWhatsAppReply(cleanPhone, formattedCaption, null, null, null, runtimeCfg);
+    }
+
+    await logAudit(req.authUser, 'Dispatched Invoice via WhatsApp', `${inv.id} sent to ${cleanPhone}`);
+    return res.json({ success: true, result: sendResult });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
