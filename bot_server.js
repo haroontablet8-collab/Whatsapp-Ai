@@ -2034,7 +2034,7 @@ async function logWhatsAppEvent({
 // 7B. META WHATSAPP CLOUD API HELPERS (Calling & Texting AI)
 // ==========================================
 async function sendMetaWhatsAppMessage(toPhone, text) {
-  const token = process.env.META_WA_TOKEN || 'EAAVCjtYZC7ngBTBp7qbmLjTt8qxIG8agNr6ROGnRJQLXhcBw1738wo6NJa5RH8xhbmu6xRmNwqO6ZCsMPKq3kupaR8VZCNTMW2gRvgh0jqFVICgWfpAro6ZCUMHue7XAJBzxcFrNCTGeSfTyQat56ohwZBH0WT1QYSt80976U25CFaxPgHjlzTJcXOvMJmyx5iUe8KmKNYZBt1ZB6sLTiM9J4d8HEScHF7VBAePgVTMfWs7TZCw1q7c3ld7bKmaPJ8ho8i2oNhr6N4d3PrTP58EM';
+  const token = process.env.META_WA_TOKEN || 'EAAVCjtYZC7ngBTBhZAjUVXakWa4HHHB3ZCNJyZBSMd7s3E9sTOYezKa4drbR0jRssN04diRZAslfcp4dhXJQHrueMv3OMnZA0EO9uCUaQofciiOvCTh16TzePnQuBFWIvyXm8Q42pe9tkYlXwS43OdbHsGDKh7cfWst1p3oZB4soUPNkUO02ZB4sgMOORZBnc9E1CFq4NLAJhRZB6PvRzP2a4VbeM13OQZCMh0xL2zKhYIfXmIkxZCaM2BOgowbJm5cbJnIGRvQoOomNaNb34UlJgDvj';
   const phoneId = process.env.META_PHONE_NUMBER_ID || '1450162584854609';
   const cleanPhone = String(toPhone || '').replace(/[^0-9]/g, '');
 
