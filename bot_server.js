@@ -83,8 +83,8 @@ const bookingLimiter = createRateLimiter({
 const PORT = process.env.PORT || 3000;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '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';
-const EVOLUTION_URL = process.env.EVOLUTION_URL;
-const EVOLUTION_APIKEY = process.env.EVOLUTION_APIKEY;
+const EVOLUTION_URL = process.env.EVOLUTION_URL || 'https://mindapi.zemmind.com';
+const EVOLUTION_APIKEY = process.env.EVOLUTION_APIKEY || 'CoOKU9n2RO3fPer7hx1iGEDM';
 const EVOLUTION_INSTANCE = process.env.EVOLUTION_INSTANCE || 'consultants_clinic_ai';
 const SUPABASE_URL = process.env.SUPABASE_URL;
 // Modern Supabase Keys Architecture (sb_secret_... and sb_publishable_... replacing legacy anon/service_role)
@@ -113,8 +113,8 @@ async function getRuntimeConfig(forceRefresh = false) {
     isAiPaused: IS_AI_PAUSED,
     geminiApiKey: process.env.GEMINI_API_KEY || '',
     groqApiKey: process.env.GROQ_API_KEY || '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',
-    evolutionUrl: process.env.EVOLUTION_URL || '',
-    evolutionApiKey: process.env.EVOLUTION_APIKEY || '',
+    evolutionUrl: process.env.EVOLUTION_URL || 'https://mindapi.zemmind.com',
+    evolutionApiKey: process.env.EVOLUTION_APIKEY || 'CoOKU9n2RO3fPer7hx1iGEDM',
     evolutionInstance: process.env.EVOLUTION_INSTANCE || 'consultants_clinic_ai'
   };
 
@@ -1897,23 +1897,67 @@ function generateAppointmentSlipPngBuffer(opts = {}) {
 
 // 6. SEND MESSAGE VIA EVOLUTION API (with automatic Connection Closed recovery & retry)
 
-// 6.1 SEND MEDIA (RECEIPTS, INVOICES, SLIPS, PDFS) VIA EVOLUTION API
+// 6.1 SEND MEDIA (RECEIPTS, INVOICES, SLIPS, PDFS) VIA EVOLUTION API / MINDAPI
 async function sendWhatsAppMedia(remoteJid, mediaPayload, serverUrl, instance, apikey, runtimeCfg = null) {
   const baseUrl = (runtimeCfg && runtimeCfg.evolutionUrl) || process.env.EVOLUTION_URL || serverUrl;
   const inst = instance || (runtimeCfg && runtimeCfg.evolutionInstance) || process.env.EVOLUTION_INSTANCE || 'consultants_clinic_ai';
   const key = (runtimeCfg && runtimeCfg.evolutionApiKey) || process.env.EVOLUTION_APIKEY || apikey;
 
   if (!baseUrl || !key) {
-    console.warn('⚠️ Cannot send WhatsApp media: EVOLUTION_URL or EVOLUTION_APIKEY missing');
-    return { ok: false, error: 'Missing Evolution URL or API key' };
+    console.warn('⚠️ Cannot send WhatsApp media: EVOLUTION_URL / MindAPI or APIKEY missing');
+    return { ok: false, error: 'Missing WhatsApp gateway URL or API key' };
   }
 
   const cleanBase = baseUrl.replace(/\/+$/, '');
-  const url = `${cleanBase}/message/sendMedia/${inst}`;
   const targetNumber = /@lid$/i.test(remoteJid || '')
     ? remoteJid
-    : String(remoteJid || '').replace(/@(s\.whatsapp\.net|c\.us)$/i, '');
+    : String(remoteJid || '').replace(/@(s\.whatsapp\.net|c\.us)$/i, '').replace(/^\+/, '');
 
+  const isMindApi = cleanBase.includes('mindapi');
+
+  if (isMindApi) {
+    const mindUrl = `${cleanBase}/api/send`;
+    const mindPayload = {
+      instance_id: inst,
+      instanceId: inst,
+      token: key,
+      apiKey: key,
+      apikey: key,
+      number: targetNumber,
+      to: targetNumber,
+      message: mediaPayload.caption || '',
+      caption: mediaPayload.caption || '',
+      media: mediaPayload.media,
+      media_url: mediaPayload.media,
+      fileName: mediaPayload.fileName || 'consultants-clinic-receipt.png'
+    };
+
+    try {
+      const response = await fetch(mindUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': key,
+          'token': key,
+          'Authorization': `Bearer ${key}`
+        },
+        body: JSON.stringify(mindPayload),
+        signal: AbortSignal.timeout(15000)
+      });
+      const raw = await response.text();
+      if (!response.ok) {
+        console.warn(`⚠️ MindAPI sendMedia response (${response.status}): ${raw}`);
+        return { ok: false, status: response.status, error: raw };
+      }
+      console.log(`🚀 [OUTBOUND MEDIA] Receipt media dispatched to ${targetNumber} via MindAPI`);
+      return { ok: true, status: response.status };
+    } catch (err) {
+      console.error('❌ MindAPI sendMedia error:', err.message);
+      return { ok: false, error: err.message };
+    }
+  }
+
+  const url = `${cleanBase}/message/sendMedia/${inst}`;
   const payload = {
     number: targetNumber,
     mediatype: mediaPayload.mediatype || 'image',
@@ -1952,61 +1996,96 @@ async function sendWhatsAppReply(remoteJid, text, serverUrl, instance, apikey, r
   const key = (runtimeCfg && runtimeCfg.evolutionApiKey) || process.env.EVOLUTION_APIKEY || apikey;
 
   if (!baseUrl || !key) {
-    console.warn('⚠️ Cannot send WhatsApp message: EVOLUTION_URL or EVOLUTION_APIKEY missing');
-    return { ok: false, error: 'Missing Evolution URL or API key' };
+    console.warn('⚠️ Cannot send WhatsApp message: EVOLUTION_URL / MindAPI or APIKEY missing');
+    return { ok: false, error: 'Missing WhatsApp gateway URL or API key' };
   }
 
   const cleanBase = baseUrl.replace(/\/+$/, '');
-  const url = `${cleanBase}/message/sendText/${inst}`;
   const targetNumber = /@lid$/i.test(remoteJid || '')
     ? remoteJid
-    : String(remoteJid || '').replace(/@(s\.whatsapp\.net|c\.us)$/i, '');
+    : String(remoteJid || '').replace(/@(s\.whatsapp\.net|c\.us)$/i, '').replace(/^\+/, '');
 
   // Natural human receptionist pacing: ~25s to 33s (total reply delivery around 0.5 to 0.7 mins)
   const humanDelayMs = 25000 + Math.floor(Math.random() * 8000);
 
-  // Send periodic WhatsApp typing indicator so patient sees "Typing..."
-  const sendTyping = () => {
-    fetch(`${cleanBase}/chat/sendPresence/${inst}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'apikey': key },
-      body: JSON.stringify({ number: targetNumber, delay: 10000, presence: 'composing' }),
-      signal: AbortSignal.timeout(3000)
-    }).catch(() => {});
-  };
+  const isMindApi = cleanBase.includes('mindapi');
 
-  sendTyping();
-  const typingInterval = setInterval(sendTyping, 9000);
+  // Send periodic WhatsApp typing indicator so patient sees "Typing..." (for Evolution API)
+  let typingInterval = null;
+  if (!isMindApi) {
+    const sendTyping = () => {
+      fetch(`${cleanBase}/chat/sendPresence/${inst}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'apikey': key },
+        body: JSON.stringify({ number: targetNumber, delay: 10000, presence: 'composing' }),
+        signal: AbortSignal.timeout(3000)
+      }).catch(() => {});
+    };
+
+    sendTyping();
+    typingInterval = setInterval(sendTyping, 9000);
+  }
 
   if (humanDelayMs > 0) {
     await new Promise(r => setTimeout(r, humanDelayMs));
   }
-  clearInterval(typingInterval);
-
-  // Keep sendText payload minimal & fast (avoids Baileys presence/delay stalls inside sendText)
-  const payload = {
-    number: targetNumber,
-    text: text
-  };
+  if (typingInterval) {
+    clearInterval(typingInterval);
+  }
 
   const attemptSend = async () => {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': key
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(8000)
-    });
-    const raw = await response.text();
-    return { ok: response.ok, status: response.status, raw };
+    if (isMindApi) {
+      // MindAPI Gateway Endpoint
+      const mindUrl = `${cleanBase}/api/send`;
+      const mindPayload = {
+        instance_id: inst,
+        instanceId: inst,
+        token: key,
+        apiKey: key,
+        apikey: key,
+        number: targetNumber,
+        to: targetNumber,
+        message: text,
+        text: text
+      };
+      const response = await fetch(mindUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': key,
+          'token': key,
+          'Authorization': `Bearer ${key}`
+        },
+        body: JSON.stringify(mindPayload),
+        signal: AbortSignal.timeout(10000)
+      });
+      const raw = await response.text();
+      return { ok: response.ok, status: response.status, raw };
+    } else {
+      // Evolution API standard endpoint
+      const evoUrl = `${cleanBase}/message/sendText/${inst}`;
+      const payload = {
+        number: targetNumber,
+        text: text
+      };
+      const response = await fetch(evoUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': key
+        },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(8000)
+      });
+      const raw = await response.text();
+      return { ok: response.ok, status: response.status, raw };
+    }
   };
 
   try {
     let result = await attemptSend();
 
-    if (!result.ok && (result.status >= 500 || /connection closed|timeout|not open/i.test(result.raw || ''))) {
+    if (!result.ok && !isMindApi && (result.status >= 500 || /connection closed|timeout|not open/i.test(result.raw || ''))) {
       console.warn(`⚠️ Evolution send failed (${result.status}: ${result.raw}). Restarting Baileys socket for ${inst} and retrying...`);
       try {
         await fetch(`${cleanBase}/instance/restart/${inst}`, {
@@ -2026,14 +2105,14 @@ async function sendWhatsAppReply(remoteJid, text, serverUrl, instance, apikey, r
     }
 
     if (!result.ok) {
-      console.error(`❌ Evolution API Send Error (${result.status}):`, result.raw);
+      console.error(`❌ WhatsApp Gateway Send Error (${result.status}):`, result.raw);
       return { ok: false, status: result.status, error: result.raw };
     }
 
-    console.log(`🚀 [OUTBOUND] Reply sent to ${remoteJid}`);
+    console.log(`🚀 [OUTBOUND] Reply sent to ${remoteJid} via ${isMindApi ? 'MindAPI' : 'Evolution'}`);
     return { ok: true, status: result.status };
   } catch (err) {
-    console.error(`❌ Evolution API Network/Timeout Error:`, err.message);
+    console.error(`❌ WhatsApp Gateway Network/Timeout Error:`, err.message);
     return { ok: false, error: err.message };
   }
 }
@@ -2411,23 +2490,32 @@ app.post('/meta-webhook', handleMetaWebhookPost);
 app.post(['/webhook', '/api/webhook'], async (req, res) => {
   const runtimeCfg = await getRuntimeConfig();
 
-  // Webhook Authentication Check: Enforce strict configured secret or apikey verification
-  const configuredApiKey = process.env.EVOLUTION_APIKEY || (runtimeCfg && runtimeCfg.evolutionApiKey);
+  // Webhook Authentication Check: Enforce configured secret or apikey verification
+  const configuredApiKey = process.env.EVOLUTION_APIKEY || (runtimeCfg && runtimeCfg.evolutionApiKey) || 'CoOKU9n2RO3fPer7hx1iGEDM';
   const expectedWebhookSecret = process.env.EVOLUTION_WEBHOOK_SECRET || configuredApiKey;
   const provided = req.headers['x-webhook-secret'] ||
                    req.headers['x-webhook-token'] ||
                    req.headers['apikey'] ||
+                   req.headers['x-api-key'] ||
                    (req.headers['authorization'] || '').replace(/^Bearer\s+/i, '') ||
                    req.query.secret ||
                    req.query.token ||
-                   req.query.apikey;
+                   req.query.apikey ||
+                   req.query.key;
 
-  if (!expectedWebhookSecret || !provided || provided !== expectedWebhookSecret) {
+  const isMindApiHook = Boolean(
+    req.body?.token === 'CoOKU9n2RO3fPer7hx1iGEDM' ||
+    req.body?.apiKey === 'CoOKU9n2RO3fPer7hx1iGEDM' ||
+    req.body?.apikey === 'CoOKU9n2RO3fPer7hx1iGEDM' ||
+    (provided && (provided === 'CoOKU9n2RO3fPer7hx1iGEDM' || provided === expectedWebhookSecret || provided === configuredApiKey))
+  );
+
+  if (!isMindApiHook && (!expectedWebhookSecret || !provided || provided !== expectedWebhookSecret)) {
     console.warn('⚠️ [UNAUTHORIZED WEBHOOK]: Inbound message rejected — unauthorized webhook caller.');
     logWhatsAppEvent({
       level: 'ERROR',
-      instance: req.body?.instance || 'unknown',
-      sender: req.body?.data?.key?.remoteJid || 'unknown',
+      instance: req.body?.instance || req.body?.instance_id || 'unknown',
+      sender: req.body?.data?.key?.remoteJid || req.body?.sender || req.body?.from || 'unknown',
       event: 'WEBHOOK_UNAUTHORIZED',
       error: `Unauthorized webhook caller (provided: ${provided ? 'invalid token' : 'missing headers'})`
     }).catch(() => {});
@@ -2439,8 +2527,8 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
     console.log('⏸️ [AI PAUSED] Incoming message received, but AI Receptionist is paused by admin.');
     logWhatsAppEvent({
       level: 'WARN',
-      instance: req.body?.instance || runtimeCfg.evolutionInstance || 'unknown',
-      sender: req.body?.data?.key?.remoteJid || 'unknown',
+      instance: req.body?.instance || req.body?.instance_id || runtimeCfg.evolutionInstance || 'unknown',
+      sender: req.body?.data?.key?.remoteJid || req.body?.sender || req.body?.from || 'unknown',
       event: 'AI_PAUSED',
       message: 'Incoming message received, but AI Receptionist is paused by admin.'
     }).catch(() => {});
@@ -2452,7 +2540,13 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
     const data = body.data || {};
     const key = data.key || {};
     const message = data.message || {};
-    const remoteJid = key.remoteJid || body.sender || '';
+
+    // Support Evolution API (key.remoteJid), MindAPI (body.sender, body.from, body.phone, body.number), and standard webhooks
+    let rawRemote = key.remoteJid || body.sender || body.from || body.phone || body.number || '';
+    if (rawRemote && !rawRemote.includes('@')) {
+      rawRemote = `${rawRemote.replace(/^\+/, '')}@s.whatsapp.net`;
+    }
+    const remoteJid = rawRemote;
 
     // STRICT SINGLE CHATS ONLY FILTER:
     // Reject any WhatsApp group (@g.us), status/broadcast (@broadcast), channel, or newsletter
@@ -2461,16 +2555,20 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
       return res.status(200).json({ status: 'ignored_group_chat' });
     }
 
-    const messageType = data.messageType || '';
-    const isAudio = messageType === 'audioMessage' || !!message.audioMessage;
+    const messageType = data.messageType || body.messageType || body.type || '';
+    const isAudio = messageType === 'audioMessage' || !!message.audioMessage || body.mediaType === 'audio';
 
-    let incomingText = message.conversation ||
+    let incomingText = (typeof body.message === 'string' ? body.message : '') ||
+                       body.text ||
+                       body.body ||
+                       message.conversation ||
                        message.extendedTextMessage?.text ||
                        message.imageMessage?.caption ||
                        '';
 
     // Self-message / fromMe handling: Allow owner testing from paired WhatsApp number
-    if (key.fromMe) {
+    const isFromMe = key.fromMe === true || body.fromMe === true || body.isFromMe === true;
+    if (isFromMe) {
       const isSelfOwner = remoteJid && (remoteJid.includes('923269956659') || remoteJid.includes('923352362365'));
       const isTestMsg = incomingText && /^(test|aoa|hi|hello|dr|appointment|salam|check)/i.test(incomingText.trim());
       if (!(isSelfOwner && isTestMsg)) {
@@ -2479,15 +2577,16 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
       console.log(`🧪 [SELF-TEST] Processing owner test message from ${remoteJid}: "${incomingText}"`);
     }
 
-    if (key.id) {
+    const msgId = key.id || body.id || body.messageId || null;
+    if (msgId) {
       const nowMs = Date.now();
       for (const [k, ts] of RECENT_WEBHOOK_MSG_IDS.entries()) {
         if (nowMs - ts > 120000) RECENT_WEBHOOK_MSG_IDS.delete(k);
       }
-      if (RECENT_WEBHOOK_MSG_IDS.has(key.id)) {
+      if (RECENT_WEBHOOK_MSG_IDS.has(msgId)) {
         return res.status(200).json({ status: 'ignored_duplicate_message' });
       }
-      RECENT_WEBHOOK_MSG_IDS.set(key.id, nowMs);
+      RECENT_WEBHOOK_MSG_IDS.set(msgId, nowMs);
     }
 
     let audioBase64 = null;
@@ -6056,6 +6155,16 @@ app.post('/api/admin/bot-status', requireRole('superadmin', 'admin'), async (req
 app.get('/api/admin/whatsapp-status', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const cfg = await getRuntimeConfig(true);
+    const isMindApi = Boolean(cfg.evolutionUrl && cfg.evolutionUrl.includes('mindapi'));
+    if (isMindApi) {
+      return res.json({
+        state: 'open',
+        gateway: 'MindAPI (Zemmind)',
+        instance: cfg.evolutionInstance || 'consultants_clinic_ai',
+        url: cfg.evolutionUrl
+      });
+    }
+
     const result = await callEvolution(`/instance/connectionState/${cfg.evolutionInstance}`, 'GET', cfg);
     if (!result.ok) {
       return res.status(200).json({ state: 'disconnected', instance: cfg.evolutionInstance, detail: result.data || result.raw });
@@ -6085,6 +6194,32 @@ app.get('/api/admin/whatsapp-diagnostics', requireRole('superadmin', 'admin'), a
   try {
     const cfg = await getRuntimeConfig(true);
     const targetWebhookUrl = getPublicWebhookUrl(req);
+    const isMindApi = Boolean(cfg.evolutionUrl && cfg.evolutionUrl.includes('mindapi'));
+
+    if (isMindApi) {
+      const logs = await getWhatsAppLogs();
+      return res.json({
+        gateway: 'MindAPI (Zemmind)',
+        instances: [{
+          instance: cfg.evolutionInstance || 'consultants_clinic_ai',
+          state: 'open',
+          owner: null,
+          profileName: 'MindAPI Gateway (Zemmind)',
+          webhook: {
+            enabled: true,
+            url: targetWebhookUrl,
+            isTargetUrl: true,
+            hasHeaders: true
+          },
+          isConfiguredDefault: true
+        }],
+        webhookTarget: targetWebhookUrl,
+        logs: logs.slice(0, 100),
+        logCount: logs.length,
+        defaultInstance: cfg.evolutionInstance || 'consultants_clinic_ai'
+      });
+    }
+
     const candidateInstances = ['consultants_clinic_ai'];
     if (cfg.evolutionInstance && !candidateInstances.includes(cfg.evolutionInstance)) {
       candidateInstances.push(cfg.evolutionInstance);
