@@ -4540,7 +4540,6 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
     }
 
     const clinicSettings = await getSystemStore('CLINIC_SETTINGS', DEFAULT_CLINIC_SETTINGS);
-    const isStaffBooking = authUser && ['superadmin', 'admin', 'doctor'].includes(authUser.role);
     const initialStatus = (!isStaffBooking && clinicSettings.appointmentApprovalOption === 'review')
       ? 'pending'
       : 'confirmed';
