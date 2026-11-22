@@ -7492,11 +7492,30 @@ app.use(express.static(path.join(__dirname), {
 }));
 
 // 11.5. 404 CATCH-ALL ROUTE (Directs unknown web pages to 404.html with Homepage redirect)
+let _CACHED_404_HTML = null;
+function get404HtmlContent() {
+  if (_CACHED_404_HTML) return _CACHED_404_HTML;
+  const candidates = [
+    path.join(__dirname, '404.html'),
+    path.join(__dirname, '..', '404.html'),
+    path.join(process.cwd(), '404.html')
+  ];
+  for (const c of candidates) {
+    try {
+      if (fs.existsSync(c)) {
+        _CACHED_404_HTML = fs.readFileSync(c, 'utf8');
+        return _CACHED_404_HTML;
+      }
+    } catch (_) {}
+  }
+  return null;
+}
+
 app.use((req, res) => {
   if (req.accepts('html')) {
-    const notFoundPath = path.join(__dirname, '404.html');
-    if (fs.existsSync(notFoundPath)) {
-      return res.status(404).sendFile(notFoundPath);
+    const html = get404HtmlContent();
+    if (html) {
+      return res.status(404).type('html').send(html);
     }
   }
   res.status(404).json({ error: 'Page or resource not found', status: 404 });
