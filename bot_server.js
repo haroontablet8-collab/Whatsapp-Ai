@@ -1616,6 +1616,7 @@ async function callGemini(patientName, incomingText, recentHistory = [], audioBa
   }
 
   const CANDIDATE_MODELS = [
+    'gemini-3.8-flash',
     'gemini-3.5-flash-lite',
     'gemini-3.1-flash-lite',
     'gemini-flash-latest',
@@ -2028,6 +2029,210 @@ async function logWhatsAppEvent({
     console.warn('⚠️ WhatsApp diagnostic log error:', err.message);
   }
 }
+
+// ==========================================
+// 7B. META WHATSAPP CLOUD API HELPERS (Calling & Texting AI)
+// ==========================================
+async function sendMetaWhatsAppMessage(toPhone, text) {
+  const token = process.env.META_WA_TOKEN || 'EAAVCjtYZC7ngBTBp7qbmLjTt8qxIG8agNr6ROGnRJQLXhcBw1738wo6NJa5RH8xhbmu6xRmNwqO6ZCsMPKq3kupaR8VZCNTMW2gRvgh0jqFVICgWfpAro6ZCUMHue7XAJBzxcFrNCTGeSfTyQat56ohwZBH0WT1QYSt80976U25CFaxPgHjlzTJcXOvMJmyx5iUe8KmKNYZBt1ZB6sLTiM9J4d8HEScHF7VBAePgVTMfWs7TZCw1q7c3ld7bKmaPJ8ho8i2oNhr6N4d3PrTP58EM';
+  const phoneId = process.env.META_PHONE_NUMBER_ID || '1450162584854609';
+  const cleanPhone = String(toPhone || '').replace(/[^0-9]/g, '');
+
+  if (!token || !cleanPhone || !text) return { ok: false, error: 'Missing parameters' };
+
+  try {
+    const res = await fetch(`https://graph.facebook.com/v20.0/${phoneId}/messages`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: cleanPhone,
+        type: 'text',
+        text: { preview_url: false, body: String(text).slice(0, 4000) }
+      }),
+      signal: AbortSignal.timeout(12000)
+    });
+    const data = await res.json();
+    return { ok: res.ok, data };
+  } catch (err) {
+    console.error('❌ Error sending Meta WhatsApp message:', err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
+async function getMetaMediaBase64(mediaId) {
+  const token = process.env.META_WA_TOKEN;
+  if (!token || !mediaId) return null;
+
+  try {
+    const metaRes = await fetch(`https://graph.facebook.com/v20.0/${mediaId}`, {
+      headers: { 'Authorization': `Bearer ${token}` },
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!metaRes.ok) return null;
+    const metaData = await metaRes.json();
+    const mediaUrl = metaData.url;
+    const mimeType = metaData.mime_type || 'audio/ogg';
+
+    if (!mediaUrl) return null;
+
+    const fileRes = await fetch(mediaUrl, {
+      headers: { 'Authorization': `Bearer ${token}` },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!fileRes.ok) return null;
+
+    const buffer = Buffer.from(await fileRes.arrayBuffer());
+    return `data:${mimeType};base64,${buffer.toString('base64')}`;
+  } catch (err) {
+    console.warn('⚠️ Error downloading Meta media:', err.message);
+    return null;
+  }
+}
+
+async function logBookingToGoogleSheet(patientName, patientPhone, doctorName, dateTime, notes) {
+  const sheetWebhook = process.env.GOOGLE_SHEET_WEBHOOK;
+  if (!sheetWebhook) return;
+
+  try {
+    await fetch(sheetWebhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: patientName,
+        phone: patientPhone,
+        doctor: doctorName || 'Consultation',
+        dateTime: dateTime || new Date().toISOString(),
+        notes: notes || ''
+      }),
+      signal: AbortSignal.timeout(5000)
+    });
+  } catch (err) {
+    console.warn('⚠️ Google Sheet log note:', err.message);
+  }
+}
+
+// ==========================================
+// 8A. META WHATSAPP CLOUD API WEBHOOK (Calls & Messages)
+// ==========================================
+const handleMetaWebhookGet = (req, res) => {
+  const mode = req.query['hub.mode'];
+  const token = req.query['hub.verify_token'];
+  const challenge = req.query['hub.challenge'];
+  const expectedToken = process.env.META_VERIFY_TOKEN || 'clinic_meta_token_786';
+
+  if (mode === 'subscribe' && token === expectedToken) {
+    console.log('✅ [META WEBHOOK VERIFIED]: Handshake successful with Meta Cloud API.');
+    return res.status(200).send(challenge);
+  }
+  console.warn('⚠️ [META WEBHOOK FORBIDDEN]: Invalid verify token provided:', token);
+  return res.sendStatus(403);
+};
+
+const handleMetaWebhookPost = async (req, res) => {
+  // Always return HTTP 200 immediately so Meta never retries or delays
+  res.status(200).send('EVENT_RECEIVED');
+
+  try {
+    const body = req.body || {};
+    if (body.object !== 'whatsapp_business_account') return;
+
+    const entries = body.entry || [];
+    for (const entry of entries) {
+      const changes = entry.changes || [];
+      for (const change of changes) {
+        const val = change.value || {};
+
+        // 1. Inbound WhatsApp Call Event
+        if (change.field === 'calls' || val.calls || val.call) {
+          const callObj = val.calls ? val.calls[0] : (val.call || {});
+          const callerNumber = callObj.from || val.from;
+          if (callerNumber) {
+            console.log(`📞 [META INBOUND CALL]: Call detected from ${callerNumber}. Replying via WhatsApp triage.`);
+            sendMetaWhatsAppMessage(
+              callerNumber,
+              "Assalam-o-Alaikum! Thank you for calling Consultants Clinic Lahore. I am the 24/7 AI Clinical Assistant. While live voice streaming connects, please send an audio voice note or type your question/booking request right here, and I will assist you immediately!"
+            ).catch(() => {});
+          }
+          continue;
+        }
+
+        // 2. Inbound Messages & Audio Voice Notes
+        const messages = val.messages || [];
+        const contacts = val.contacts || [];
+        const pushName = (contacts[0] && contacts[0].profile && contacts[0].profile.name) || 'Patient';
+
+        for (const msg of messages) {
+          const fromPhone = msg.from;
+          if (!fromPhone) continue;
+
+          let incomingText = '';
+          let audioBase64 = null;
+
+          if (msg.type === 'text' && msg.text) {
+            incomingText = msg.text.body || '';
+          } else if (msg.type === 'audio' && msg.audio) {
+            console.log(`🎙️ [META VOICE NOTE]: Inbound audio message received from ${fromPhone}`);
+            audioBase64 = await getMetaMediaBase64(msg.audio.id);
+            if (!incomingText) incomingText = '[WhatsApp Voice Note]';
+          }
+
+          if (!incomingText && !audioBase64) continue;
+
+          // Process with Gemini 3.8 Flash (Texting AI + STS Audio)
+          console.log(`🤖 [GEMINI 3.8] Processing Meta WhatsApp ${audioBase64 ? 'Voice' : 'Text'} from ${pushName} (${fromPhone})...`);
+          
+          let recentHistory = [];
+          if (supabase) {
+            try {
+              const { data: hist } = await supabase
+                .from('chat_history')
+                .select('role, content')
+                .eq('patient_phone', fromPhone)
+                .order('created_at', { ascending: false })
+                .limit(6);
+              if (hist && hist.length > 0) {
+                recentHistory = hist.reverse();
+              }
+            } catch (hErr) {
+              console.warn('History fetch note:', hErr.message);
+            }
+          }
+
+          const runtimeCfg = await getRuntimeConfig();
+          const rawReply = await callGemini(pushName, incomingText, recentHistory, audioBase64, runtimeCfg);
+          const cleanReply = formatWhatsAppCleanText(rawReply, recentHistory.length > 0);
+
+          // Save chat history to Supabase
+          if (supabase) {
+            supabase.from('chat_history').insert([
+              { patient_phone: fromPhone, role: 'user', content: incomingText },
+              { patient_phone: fromPhone, role: 'assistant', content: cleanReply }
+            ]).then(() => {}).catch(() => {});
+          }
+
+          // Log to Google Sheet
+          logBookingToGoogleSheet(pushName, fromPhone, 'Consultants Clinic', new Date().toLocaleString(), incomingText).catch(() => {});
+
+          // Deliver reply via Meta Cloud API
+          await sendMetaWhatsAppMessage(fromPhone, cleanReply);
+          console.log(`✅ [META REPLY DELIVERED]: Sent AI reply to ${fromPhone}`);
+        }
+      }
+    }
+  } catch (err) {
+    console.error('❌ Error handling Meta webhook:', err);
+  }
+};
+
+app.get('/api/meta-webhook', handleMetaWebhookGet);
+app.get('/meta-webhook', handleMetaWebhookGet);
+app.post('/api/meta-webhook', handleMetaWebhookPost);
+app.post('/meta-webhook', handleMetaWebhookPost);
 
 // 8. INBOUND WHATSAPP WEBHOOK ROUTE
 app.post('/webhook', async (req, res) => {
