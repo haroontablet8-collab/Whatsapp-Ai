@@ -33,8 +33,7 @@
     },
     {
       "src": "^/(?:services(?:\\.html)?)$",
-      "status": 301,
-      "headers": { "Location": "/#services" }
+      "dest": "/services.html"
     },
     {
       "src": "^/(?:doctors(?:\\.html)?)$",

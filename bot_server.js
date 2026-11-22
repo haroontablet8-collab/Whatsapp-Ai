@@ -1179,13 +1179,13 @@ const CLINIC_MASTER_FACULTY = [
   }
 ];
 
-// Helpers: Active Doctors Sync with Supabase + Custom Hours/Meta
+// Helpers: Active Doctors Sync with Supabase + Custom Hours/Meta + Active Leaves
 async function getActiveDoctors() {
   const [docsRes, stores] = await Promise.all([
     supabase
       ? supabase.from('doctors').select('*').eq('is_active', true).order('name')
       : Promise.resolve({ data: [], error: null }),
-    getSystemStoresBatch({ DOCTOR_HOURS: {}, DOCTOR_META: {} })
+    getSystemStoresBatch({ DOCTOR_HOURS: {}, DOCTOR_META: {}, BLOCKED_SLOTS: [] })
   ]);
 
   const dbDocs = (!docsRes.error && docsRes.data) ? docsRes.data : [];
@@ -1201,16 +1201,100 @@ async function getActiveDoctors() {
 
   const hoursMap = stores.DOCTOR_HOURS || {};
   const metaMap = stores.DOCTOR_META || {};
+  const allBlockedSlots = Array.isArray(stores.BLOCKED_SLOTS) ? stores.BLOCKED_SLOTS : [];
+
+  const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+  const dayIndex = new Date(todayIso + 'T12:00:00Z').getUTCDay();
+  const dayKeys = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const todayKey = dayKeys[dayIndex] || 'Mon';
+
+  const currD = new Date(todayIso + 'T12:00:00Z');
+  const dayNum = currD.getUTCDay();
+  const distanceToMon = dayNum === 0 ? -6 : 1 - dayNum;
+  const mondayDate = new Date(currD);
+  mondayDate.setUTCDate(currD.getUTCDate() + distanceToMon);
+
+  const dayOrder = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const weekDateByDayKey = {};
+  dayOrder.forEach((k, i) => {
+    const d = new Date(mondayDate);
+    d.setUTCDate(mondayDate.getUTCDate() + i);
+    weekDateByDayKey[k] = d.toISOString().split('T')[0];
+  });
+
+  const defaultHours = {
+    'Mon': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+    'Tue': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+    'Wed': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+    'Thu': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+    'Fri': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+    'Sat': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+    'Sun': { isOpen: false, start: '', end: '' }
+  };
 
   return merged.map(d => {
     const key = (d.name || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
     const meta = metaMap[key] || {};
+    
+    // Find all full-day leaves for this doctor
+    const docLeaves = allBlockedSlots.filter(b => {
+      if (!b.fullDay) return false;
+      return b.doctorName === 'ALL' || doctorMatches(b.doctorName, d.name);
+    });
+
+    const baseHours = hoursMap[key] || d.clinicHours || defaultHours;
+    const finalHours = {};
+    dayOrder.forEach(k => {
+      const src = baseHours[k] || defaultHours[k] || { isOpen: false };
+      const dayDateStr = weekDateByDayKey[k];
+      const leaveRec = docLeaves.find(l => {
+        return l.date === dayDateStr || (l.dateFrom && l.dateTo && dayDateStr >= l.dateFrom && dayDateStr <= l.dateTo);
+      });
+      finalHours[k] = {
+        ...src,
+        date: dayDateStr,
+        isOnLeave: Boolean(leaveRec) || Boolean(src.isOnLeave),
+        leaveReason: leaveRec?.reason || src.leaveReason || ''
+      };
+    });
+
+    const isLeaveToday = Boolean(finalHours[todayKey]?.isOnLeave);
+    const todayConfig = finalHours[todayKey] || {};
+    let todayTimings = '';
+    if (isLeaveToday) {
+      todayTimings = 'On Leave Today';
+    } else if (todayConfig.isOpen === false) {
+      todayTimings = 'Closed Today';
+    } else {
+      todayTimings = `${todayConfig.start || '7:00 PM'} – ${todayConfig.end || '9:00 PM'}`;
+      if (todayConfig.hasEvening && todayConfig.eveStart && todayConfig.eveEnd) {
+        todayTimings += ` & ${todayConfig.eveStart} – ${todayConfig.eveEnd}`;
+      }
+    }
+
+    // Active leaves for this doctor from today onwards
+    const activeLeaves = docLeaves.filter(l => {
+      const toDate = l.dateTo || l.date;
+      return toDate >= todayIso;
+    });
+
     return {
       ...d,
       whatsappPhone: meta.whatsappPhone || d.whatsappPhone || d.phone || '03210420707',
       about: meta.about || d.about || '',
       experienceYears: meta.experienceYears || d.experience_years || null,
-      clinicHours: hoursMap[key] || d.clinicHours || null
+      clinicHours: finalHours,
+      leaves: activeLeaves.map(l => ({
+        id: l.id,
+        date: l.date,
+        dateFrom: l.dateFrom || l.date,
+        dateTo: l.dateTo || l.date,
+        reason: l.reason || 'Doctor Leave / Conference'
+      })),
+      isOnLeaveToday: isLeaveToday,
+      todayLeaveReason: isLeaveToday ? (finalHours[todayKey]?.leaveReason || 'Doctor Leave') : '',
+      todayTimings: todayTimings,
+      timings: isLeaveToday ? 'On Leave Today' : (todayConfig.isOpen ? todayTimings : (d.timings || '7:00 PM – 9:00 PM Daily'))
     };
   });
 }
