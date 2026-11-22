@@ -7498,7 +7498,9 @@ function get404HtmlContent() {
   const candidates = [
     path.join(__dirname, '404.html'),
     path.join(__dirname, '..', '404.html'),
-    path.join(process.cwd(), '404.html')
+    path.join(__dirname, 'api', '404.html'),
+    path.join(process.cwd(), '404.html'),
+    path.join(process.cwd(), 'api', '404.html')
   ];
   for (const c of candidates) {
     try {
@@ -7508,7 +7510,48 @@ function get404HtmlContent() {
       }
     } catch (_) {}
   }
-  return null;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>404 · Page Not Found | Consultants Clinic Lahore</title>
+  <link rel="icon" href="/assets/images/favicon.png" type="image/png">
+  <link rel="stylesheet" href="/assets/css/site.min.css">
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col justify-between">
+  <header class="w-full bg-[#0a192f] text-slate-300 text-sm py-3 px-4 border-b border-slate-800">
+    <div class="max-w-6xl mx-auto flex justify-between items-center">
+      <a href="/" class="flex items-center gap-2 text-white font-bold text-sm">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        Consultants Clinic Lahore
+      </a>
+      <a href="tel:03215058505" class="text-xs text-white font-mono font-bold">📞 0321-5058505</a>
+    </div>
+  </header>
+  <main class="flex-1 flex items-center justify-center p-4">
+    <div class="max-w-lg w-full bg-white rounded-3xl shadow-xl border border-slate-200 p-8 sm:p-12 text-center">
+      <div class="w-20 h-20 mx-auto mb-6 rounded-3xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-3xl">⚠️</div>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold uppercase mb-4">
+        Error 404 &bull; Page Not Found
+      </div>
+      <h1 class="text-3xl font-extrabold text-slate-900 mb-3">Looking for a Consultation?</h1>
+      <p class="text-sm text-slate-600 mb-8">The page or link you requested is not available. Please return to the homepage or book an appointment online.</p>
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+        <a href="/" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg transition">
+          Return to Homepage
+        </a>
+        <a href="/appointment.html" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-md transition">
+          Book Appointment
+        </a>
+      </div>
+    </div>
+  </main>
+  <footer class="w-full bg-white border-t border-slate-200 py-4 px-6 text-center text-xs text-slate-500">
+    <p>&copy; 2026 Consultants Clinic Lahore &bull; Main Canal Road, Lahore</p>
+  </footer>
+</body>
+</html>`;
 }
 
 app.use((req, res) => {
