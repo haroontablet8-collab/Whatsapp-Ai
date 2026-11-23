@@ -29,7 +29,7 @@
   <!-- Precompiled Stylesheets (Fast, CSP-compliant, No FOUC) -->
   <link rel="stylesheet" href="assets/css/site.min.css" />
   <link rel="stylesheet" href="css/style.css" />
-  <script src="js/main.js?v=20261122c" defer></script>
+  <script src="js/main.js?v=20261123a" defer></script>
 </head>
 
 <body class="bg-background text-primary font-sans antialiased bg-medical-grid pb-14 md:pb-0">
@@ -81,7 +81,7 @@
         <div class="hidden md:flex space-x-8 items-center">
           <a class='text-sm font-bold text-accent border-b-2 border-accent pb-1' href='#'>Home</a>
           <a class='text-sm font-semibold transition-colors hover:text-accent text-primary/90' href='#about'>About</a>
-          <a class='text-sm font-semibold transition-colors hover:text-accent text-primary/90' href='services.html'>Departments</a>
+          <a class='text-sm font-semibold transition-colors hover:text-accent text-primary/90' href='#services'>Services</a>
           <a class='text-sm font-semibold transition-colors hover:text-accent text-primary/90' href='#doctors'>Consultants</a>
           <a class='text-sm font-semibold transition-colors hover:text-accent text-primary/90' href='#contact'>Contact &amp; Map</a>
           
@@ -110,7 +110,7 @@
       <div class="px-4 pt-3 pb-6 space-y-2">
         <a class='block px-4 py-3 rounded-xl text-base font-bold bg-secondary/30 text-accent' href='#'>Home</a>
         <a class='block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20' href='#about'>About</a>
-        <a class='block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20' href='services.html'>Departments</a>
+        <a class='block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20' href='#services'>Clinical Services</a>
         <a class='block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20' href='#doctors'>Consultant Directory</a>
         <a class='block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20' href='#contact'>Contact &amp; Location</a>
         <div class="pt-3">
@@ -223,12 +223,12 @@
         </div>
 
         <div class="flex flex-wrap gap-2 text-xs font-semibold">
-          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='services.html?dept=surgery'>General Surgery</a>
-          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='services.html?dept=gastroenterology'>Gastroenterology</a>
-          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='services.html?dept=radiology'>Radiology &amp; Ultrasounds</a>
-          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='services.html?dept=gynaecology'>Gynaecology &amp; Oncology</a>
-          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='services.html?dept=psychiatry'>Psychiatry &amp; Mental Health</a>
-          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='services.html?dept=cardiology'>Cardiology &amp; Diabetology</a>
+          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='#doctors'>General Surgery</a>
+          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='#doctors'>Gastroenterology</a>
+          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='#services'>Radiology &amp; Ultrasounds</a>
+          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='#doctors'>Gynaecology &amp; Oncology</a>
+          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='#doctors'>Psychiatry &amp; Mental Health</a>
+          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='#doctors'>Cardiology &amp; Diabetology</a>
         </div>
       </div>
     </div>
@@ -257,7 +257,7 @@
                  loading="lazy"
                  class="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
             <button type="button" onclick="openDoctorWeeklySchedule('Dr. Malik Muhammad Ayub Naich')" class="doctor-timing-badge absolute top-3 left-3 bg-white/95 hover:bg-white backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-primary shadow flex items-center gap-1.5 cursor-pointer hover:shadow-md transition-all active:scale-95 group z-10" title="Click to view weekly schedule">
-              <span class="doc-status-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> <span class="doc-badge-status">Available Today</span> <svg class="w-3 h-3 text-slate-500 group-hover:text-primary transition shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+              <span class="pulse-available"></span> <span class="doc-badge-time">7:00 PM – 9:00 PM</span>
             </button>
             <div class="absolute top-3 right-3 bg-primary text-white text-[11px] font-bold px-3 py-1 rounded-full shadow">
               Sir Ganga Ram
@@ -280,13 +280,15 @@
 
             <div class="mt-auto space-y-2 pt-2 border-t border-secondary/40">
               <button type="button"
+                      onclick="openDoctorPosterModal(this)"
                       data-doctor-poster="assets/images/dr_ayub_naich_poster.jpg"
                       data-doctor-name="Dr. Malik Muhammad Ayub Naich"
                       data-doctor-title="Consultants Gastroenterologist and Hepatologist"
                       data-doctor-hospital="Head of Gastroenterology, FJMU / Sir Ganga Ram Hospital Lahore"
                       data-doctor-details="Disease Treatment: Stomach, Liver, Intestine, Esophagus, Pancreas. Procedures: ERCP, Gastroscopy, Colonoscopy. Location: Consultants Clinic R6 Plaza, Main Canal Road Lahore. Timings: 7:00 PM – 9:00 PM Daily."
+                      data-doctor-timings="7:00 PM – 9:00 PM Daily"
                       data-doctor-phone="03338688824"
-                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5">
+                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5 cursor-pointer">
                 <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 View Full Poster &amp; Credentials
               </button>
@@ -314,7 +316,7 @@
                  loading="lazy"
                  class="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
             <button type="button" onclick="openDoctorWeeklySchedule('Prof. Dr. Saqib Bajwa')" class="doctor-timing-badge absolute top-3 left-3 bg-white/95 hover:bg-white backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-primary shadow flex items-center gap-1.5 cursor-pointer hover:shadow-md transition-all active:scale-95 group z-10" title="Click to view weekly schedule">
-              <span class="doc-status-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> <span class="doc-badge-status">Available Today</span> <svg class="w-3 h-3 text-slate-500 group-hover:text-primary transition shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+              <span class="pulse-available"></span> <span class="doc-badge-time">7:00 PM – 9:00 PM</span>
             </button>
             <div class="absolute top-3 right-3 bg-primary text-white text-[11px] font-bold px-3 py-1 rounded-full shadow">
               Head Unit C PIMH
@@ -337,13 +339,15 @@
 
             <div class="mt-auto space-y-2 pt-2 border-t border-secondary/40">
               <button type="button"
+                      onclick="openDoctorPosterModal(this)"
                       data-doctor-poster="assets/images/prof_saqib_bajwa_poster.jpg"
                       data-doctor-name="Prof. Dr. Saqib Bajwa"
                       data-doctor-title="Professor of Psychiatry & Head of Unit C, PIMH Lahore"
                       data-doctor-hospital="MBBS, FCPS (Psych), Fellow JSPN (Japan) &bull; PIMH Lahore"
                       data-doctor-details="Clinical Specialties: Psychosis/Schizophrenia, Depression, Anxiety, Bipolar Disorder, Epilepsy, Drug Addiction Rehabilitation, Phobias, Childhood Disorders, ADHD, Post-Partum Depression, Psycho-sexual & Marital Issues. Timings: 7:00 PM – 9:00 PM Daily."
+                      data-doctor-timings="7:00 PM – 9:00 PM Daily"
                       data-doctor-phone="03215058505"
-                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5">
+                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5 cursor-pointer">
                 <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 View Full Poster &amp; Credentials
               </button>
@@ -371,7 +375,7 @@
                  loading="lazy"
                  class="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
             <button type="button" onclick="openDoctorWeeklySchedule('Dr. Safia Ashraf')" class="doctor-timing-badge absolute top-3 left-3 bg-white/95 hover:bg-white backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-primary shadow flex items-center gap-1.5 cursor-pointer hover:shadow-md transition-all active:scale-95 group z-10" title="Click to view weekly schedule">
-              <span class="doc-status-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> <span class="doc-badge-status">Available Today</span> <svg class="w-3 h-3 text-slate-500 group-hover:text-primary transition shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+              <span class="pulse-available"></span> <span class="doc-badge-time">7:00 PM – 9:00 PM</span>
             </button>
             <div class="absolute top-3 right-3 bg-accent text-white text-[11px] font-bold px-3 py-1 rounded-full shadow">
               Asst. Professor
@@ -394,13 +398,15 @@
 
             <div class="mt-auto space-y-2 pt-2 border-t border-secondary/40">
               <button type="button"
+                      onclick="openDoctorPosterModal(this)"
                       data-doctor-poster="assets/images/dr_safia_ashraf_poster.jpg"
                       data-doctor-name="Dr. Safia Ashraf"
                       data-doctor-title="Assistant Professor of Diagnostic Radiology (MBBS, FCPS, CHPE)"
                       data-doctor-hospital="Lahore General Hospital / PGMI / Ameer ud Din Medical College, Lahore"
                       data-doctor-details="Ultrasound Facilities: Obstetric Doppler Ultrasound, Anomaly Ultrasound, NT Scan, Lower & Upper Limb Doppler, Abdominal Ultrasound, Transvaginal Ultrasound, TRUS, Carotid Doppler, FNAC Biopsies, Ascitic Tap. Timings: 7:00 PM – 9:00 PM Daily."
+                      data-doctor-timings="7:00 PM – 9:00 PM Daily"
                       data-doctor-phone="03078757137"
-                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5">
+                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5 cursor-pointer">
                 <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 View Full Poster &amp; Credentials
               </button>
@@ -428,7 +434,7 @@
                  loading="lazy"
                  class="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
             <button type="button" onclick="openDoctorWeeklySchedule('Dr. Rashid Mehmood')" class="doctor-timing-badge absolute top-3 left-3 bg-white/95 hover:bg-white backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-primary shadow flex items-center gap-1.5 cursor-pointer hover:shadow-md transition-all active:scale-95 group z-10" title="Click to view weekly schedule">
-              <span class="doc-status-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> <span class="doc-badge-status">Available Today</span> <svg class="w-3 h-3 text-slate-500 group-hover:text-primary transition shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+              <span class="pulse-available"></span> <span class="doc-badge-time">7:00 PM – 9:00 PM</span>
             </button>
             <div class="absolute top-3 right-3 bg-primary text-white text-[11px] font-bold px-3 py-1 rounded-full shadow">
               14+ Years Exp.
@@ -451,13 +457,15 @@
 
             <div class="mt-auto space-y-2 pt-2 border-t border-secondary/40">
               <button type="button"
+                      onclick="openDoctorPosterModal(this)"
                       data-doctor-poster="assets/images/dr_rashid_mehmood_poster.jpg"
                       data-doctor-name="Dr. Rashid Mehmood"
                       data-doctor-title="Consultant General Surgeon (MBBS, FCPS Surgery)"
                       data-doctor-hospital="14+ Years Surgical Experience &bull; Consultants Clinic Lahore"
                       data-doctor-details="General Surgery Services: Appendectomy, Hernia Repair (Open & Laparoscopic), Gallbladder Cholecystectomy, Laser Piles (Hemorrhoids) Treatment, Fistula & Fissure Anal Surgery, Thyroid & Breast Surgery, Minor & Major Surgeries. Timings: 7:00 PM – 9:00 PM Daily."
+                      data-doctor-timings="7:00 PM – 9:00 PM Daily"
                       data-doctor-phone="03210420707"
-                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5">
+                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5 cursor-pointer">
                 <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 View Full Poster &amp; Credentials
               </button>
@@ -485,7 +493,7 @@
                  loading="lazy"
                  class="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
             <button type="button" onclick="openDoctorWeeklySchedule('Dr. Amina Inayat')" class="doctor-timing-badge absolute top-3 left-3 bg-white/95 hover:bg-white backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-primary shadow flex items-center gap-1.5 cursor-pointer hover:shadow-md transition-all active:scale-95 group z-10" title="Click to view weekly schedule">
-              <span class="doc-status-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> <span class="doc-badge-status">Available Today</span> <svg class="w-3 h-3 text-slate-500 group-hover:text-primary transition shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+              <span class="pulse-available"></span> <span class="doc-badge-time">7:00 PM – 9:00 PM</span>
             </button>
             <div class="absolute top-3 right-3 bg-primary text-white text-[11px] font-bold px-3 py-1 rounded-full shadow">
               KEMU Fellow
@@ -508,13 +516,15 @@
 
             <div class="mt-auto space-y-2 pt-2 border-t border-secondary/40">
               <button type="button"
+                      onclick="openDoctorPosterModal(this)"
                       data-doctor-poster="assets/images/dr_amina_inayat_poster.jpg"
                       data-doctor-name="Dr. Amina Inayat"
                       data-doctor-title="Consultant Gynaecologist & Fellow in Gynaecological Oncology"
                       data-doctor-hospital="King Edward Medical University &bull; Consultants Clinic Lahore"
                       data-doctor-details="Services: Cervical, ovarian & uterine cancer consultation, Pap smear & HPV screening counselling, Assessment of abnormal bleeding & pelvic masses, Precancerous cervical lesions, Cancer follow-up & treatment planning. Timings: 7:00 PM – 9:00 PM Daily."
+                      data-doctor-timings="7:00 PM – 9:00 PM Daily"
                       data-doctor-phone="03210420707"
-                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5">
+                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5 cursor-pointer">
                 <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 View Full Poster &amp; Credentials
               </button>
@@ -542,7 +552,7 @@
                  loading="lazy"
                  class="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
             <button type="button" onclick="openDoctorWeeklySchedule('Dr. Suleman Amin')" class="doctor-timing-badge absolute top-3 left-3 bg-white/95 hover:bg-white backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-primary shadow flex items-center gap-1.5 cursor-pointer hover:shadow-md transition-all active:scale-95 group z-10" title="Click to view weekly schedule">
-              <span class="doc-status-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> <span class="doc-badge-status">Available Today</span> <svg class="w-3 h-3 text-slate-500 group-hover:text-primary transition shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+              <span class="pulse-available"></span> <span class="doc-badge-time">7:00 PM – 9:00 PM</span>
             </button>
             <div class="absolute top-3 right-3 bg-primary text-white text-[11px] font-bold px-3 py-1 rounded-full shadow">
               Cardiology
@@ -565,13 +575,15 @@
 
             <div class="mt-auto space-y-2 pt-2 border-t border-secondary/40">
               <button type="button"
+                      onclick="openDoctorPosterModal(this)"
                       data-doctor-poster="assets/images/clinic_doctors_nameplate.jpg"
                       data-doctor-name="Dr. Suleman Amin"
                       data-doctor-title="Consultant Cardiologist and Diabetologist"
                       data-doctor-hospital="Punjab Institute of Cardiology &bull; Consultants Clinic Lahore"
                       data-doctor-details="Expertise: Cardiac diagnostics, Hypertension, Ischemic Heart Disease, Preventive Cardiology, Diabetes Mellitus glycemic control, lifestyle and medical management. Timings: 7:00 PM – 9:00 PM Daily."
+                      data-doctor-timings="7:00 PM – 9:00 PM Daily"
                       data-doctor-phone="03210420707"
-                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5">
+                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5 cursor-pointer">
                 <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 View Nameplate &amp; Credentials
               </button>
@@ -599,7 +611,7 @@
                  loading="lazy"
                  class="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
             <button type="button" onclick="openDoctorWeeklySchedule('Dr. Iqra Shakoor')" class="doctor-timing-badge absolute top-3 left-3 bg-white/95 hover:bg-white backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-primary shadow flex items-center gap-1.5 cursor-pointer hover:shadow-md transition-all active:scale-95 group z-10" title="Click to view weekly schedule">
-              <span class="doc-status-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> <span class="doc-badge-status">Available Today</span> <svg class="w-3 h-3 text-slate-500 group-hover:text-primary transition shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+              <span class="pulse-available"></span> <span class="doc-badge-time">7:00 PM – 9:00 PM</span>
             </button>
             <div class="absolute top-3 right-3 bg-primary text-white text-[11px] font-bold px-3 py-1 rounded-full shadow">
               PIMH Lahore
@@ -622,13 +634,15 @@
 
             <div class="mt-auto space-y-2 pt-2 border-t border-secondary/40">
               <button type="button"
+                      onclick="openDoctorPosterModal(this)"
                       data-doctor-poster="assets/images/dr_iqra_shakoor_poster.jpg"
                       data-doctor-name="Dr. Iqra Shakoor"
                       data-doctor-title="Senior Registrar Psychiatry (MBBS, FCPS)"
                       data-doctor-hospital="Punjab Institute of Mental Health (PIMH) Lahore"
                       data-doctor-details="Qualifications: MBBS, FCPS (Psychiatry). 9+ Years of Experience. Specialties: Depression &amp; Anxiety, Bipolar Disorder, Schizophrenia, OCD &amp; PTSD, Autism &amp; ADHD, Child Psychiatry, Postpartum Mental Health, Addiction Psychiatry. Compassionate care &amp; evidence-based treatment. Phone: +92 308 4708946 / +92 341 5516300. Email: iqraahh.shakoor@gmail.com. Timings: 7:00 PM – 9:00 PM Daily."
+                      data-doctor-timings="7:00 PM – 9:00 PM Daily"
                       data-doctor-phone="03084708946"
-                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5">
+                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5 cursor-pointer">
                 <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 View Full Poster &amp; Credentials
               </button>
@@ -699,17 +713,17 @@
           </div>
 
           <div class="lg:col-span-5">
-            <div class="rounded-2xl overflow-hidden shadow-xl border-4 border-white aspect-[4/3] relative bg-slate-950">
+            <div class="rounded-2xl overflow-hidden shadow-xl border-4 border-white aspect-[4/3] relative bg-slate-900">
               <img src="assets/images/card_dr_safia.jpg"
                    onerror="this.onerror=null;this.src='assets/images/dr_safia_portrait.jpg';"
                    alt="Modern Ultrasound Suite Lahore - Dr. Safia Ashraf"
                    loading="lazy"
-                   class="w-full h-full object-cover object-top sm:object-[center_12%]" />
-              <div class="absolute inset-x-0 bottom-0 p-3 sm:p-5 bg-gradient-to-t from-slate-950 via-slate-950/85 to-transparent pt-14 flex flex-col justify-end">
-                <div class="bg-slate-950/85 backdrop-blur-md p-3.5 sm:p-4 rounded-xl border border-white/20 shadow-2xl">
-                  <span class="text-amber-400 text-[11px] font-extrabold uppercase tracking-wider block drop-shadow-sm">Special Interest in Women Imaging</span>
-                  <h4 class="text-white font-serif font-bold text-base sm:text-lg drop-shadow-md leading-tight mt-0.5">Precision 3D/4D Doppler Ultrasound Suite</h4>
-                  <p class="text-slate-200 text-xs font-medium mt-1 drop-shadow-sm">Asst. Prof. Dr. Safia Ashraf &bull; LGH / PGMI</p>
+                   class="w-full h-full object-cover" />
+              <div class="absolute inset-0 bg-gradient-to-t from-primary/85 via-primary/30 to-transparent flex items-end p-6">
+                <div>
+                  <span class="text-accent text-xs font-bold uppercase tracking-wider block">Special Interest in Women Imaging</span>
+                  <span class="text-white font-serif font-bold text-lg">Precision 3D/4D Doppler Ultrasound Suite</span>
+                  <p class="text-white/80 text-xs mt-0.5">Asst. Prof. Dr. Safia Ashraf &bull; LGH / PGMI</p>
                 </div>
               </div>
             </div>
@@ -863,7 +877,7 @@
           <h3 class="font-serif text-lg font-semibold mb-4 text-secondary">Navigation</h3>
           <ul class="space-y-2.5 text-sm text-secondary/80">
             <li><a class='hover:text-accent transition-colors block py-1' href='#about'>About Our Clinic</a></li>
-            <li><a class='hover:text-accent transition-colors block py-1' href='services.html'>Clinical Departments</a></li>
+            <li><a class='hover:text-accent transition-colors block py-1' href='#services'>Clinical Specialties</a></li>
             <li><a class='hover:text-accent transition-colors block py-1' href='#doctors'>Medical Faculty</a></li>
             <li><a class='hover:text-accent transition-colors block py-1' href='appointment.html'>Book Appointment</a></li>
             <li><a class='hover:text-accent transition-colors block py-1' href='#contact'>Location &amp; Hours</a></li>
@@ -874,11 +888,11 @@
         <div>
           <h3 class="font-serif text-lg font-semibold mb-4 text-secondary">Specialties</h3>
           <ul class="space-y-2.5 text-sm text-secondary/80">
-            <li><a class='hover:text-accent transition-colors block py-1' href='services.html?dept=surgery'>General Surgery (Dr. Rashid)</a></li>
-            <li><a class='hover:text-accent transition-colors block py-1' href='services.html?dept=gastroenterology'>Gastroenterology (Dr. Ayub)</a></li>
-            <li><a class='hover:text-accent transition-colors block py-1' href='services.html?dept=radiology'>Diagnostic Radiology (Dr. Safia)</a></li>
-            <li><a class='hover:text-accent transition-colors block py-1' href='services.html?dept=psychiatry'>Psychiatry (Prof. Dr. Saqib / Dr. Iqra)</a></li>
-            <li><a class='hover:text-accent transition-colors block py-1' href='services.html?dept=cardiology'>Cardiology (Dr. Suleman)</a></li>
+            <li><a class='hover:text-accent transition-colors block py-1' href='#doctors'>General Surgery (Dr. Rashid)</a></li>
+            <li><a class='hover:text-accent transition-colors block py-1' href='#doctors'>Gastroenterology (Dr. Ayub)</a></li>
+            <li><a class='hover:text-accent transition-colors block py-1' href='#services'>Diagnostic Radiology (Dr. Safia)</a></li>
+            <li><a class='hover:text-accent transition-colors block py-1' href='#doctors'>Psychiatry (Prof. Dr. Saqib / Dr. Iqra)</a></li>
+            <li><a class='hover:text-accent transition-colors block py-1' href='#doctors'>Cardiology (Dr. Suleman)</a></li>
           </ul>
         </div>
 
@@ -949,7 +963,7 @@
           <h3 id="modal-doctor-name" class="font-serif font-bold text-lg md:text-xl text-white">Doctor Details</h3>
           <p id="modal-doctor-title" class="text-xs text-secondary/80">Consultant Profile</p>
         </div>
-        <button id="close-doctor-modal" type="button" class="text-secondary hover:text-white p-1.5 rounded-full hover:bg-white/10" aria-label="Close dialog">
+        <button id="close-doctor-modal" type="button" onclick="document.getElementById('doctor-modal')?.close();" class="text-secondary hover:text-white p-1.5 rounded-full hover:bg-white/10" aria-label="Close dialog">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>
       </div>
@@ -957,6 +971,17 @@
       <div class="p-6 overflow-y-auto space-y-4">
         <div class="rounded-2xl overflow-hidden border border-secondary shadow-inner bg-secondary/10 flex justify-center">
           <img id="modal-doctor-poster" src="" alt="Doctor Official Poster" class="max-h-[52vh] w-auto object-contain" />
+        </div>
+
+        <!-- Timings Banner -->
+        <div class="p-3.5 bg-emerald-50 rounded-2xl border border-emerald-200 flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+          <div>
+            <span class="text-[11px] font-bold text-emerald-900 uppercase tracking-wider block">Consultation Timings</span>
+            <span id="modal-doctor-timings" class="font-bold text-emerald-800 text-sm">7:00 PM – 9:00 PM (Monday – Saturday)</span>
+          </div>
         </div>
 
         <div>
@@ -981,6 +1006,65 @@
     </div>
   </dialog>
 
+  <script>
+    window.openDoctorPosterModal = function(btn) {
+      try {
+        if (!btn) return;
+        var posterSrc = btn.getAttribute('data-doctor-poster');
+        var name = btn.getAttribute('data-doctor-name') || '';
+        var title = btn.getAttribute('data-doctor-title') || '';
+        var hospital = btn.getAttribute('data-doctor-hospital') || '';
+        var details = btn.getAttribute('data-doctor-details') || '';
+        var phone = btn.getAttribute('data-doctor-phone') || '03210420707';
+        var timings = btn.getAttribute('data-doctor-timings') || '7:00 PM – 9:00 PM (Monday – Saturday)';
+
+        var modal = document.getElementById('doctor-modal');
+        if (!modal) return;
+
+        var modalImg = document.getElementById('modal-doctor-poster');
+        var modalName = document.getElementById('modal-doctor-name');
+        var modalTitle = document.getElementById('modal-doctor-title');
+        var modalHospital = document.getElementById('modal-doctor-hospital');
+        var modalDetails = document.getElementById('modal-doctor-details');
+        var modalTimings = document.getElementById('modal-doctor-timings');
+        var modalWhatsAppBtn = document.getElementById('modal-whatsapp-btn');
+        var modalAppointmentBtn = document.getElementById('modal-appointment-btn');
+        var modalCallBtn = document.getElementById('modal-call-btn');
+
+        if (modalImg && posterSrc) modalImg.src = posterSrc;
+        if (modalName) modalName.textContent = name;
+        if (modalTitle) modalTitle.textContent = title;
+        if (modalHospital) modalHospital.innerHTML = hospital;
+        if (modalDetails) modalDetails.textContent = details;
+        if (modalTimings) modalTimings.textContent = timings;
+
+        if (modalWhatsAppBtn) {
+          var text = encodeURIComponent('Hello, I would like to get info regarding ' + name + ' at Consultants Clinic. My query: ');
+          modalWhatsAppBtn.href = 'https://wa.me/92' + phone.replace(/^0+/, '').replace(/\s+/g, '') + '?text=' + text;
+          modalWhatsAppBtn.innerHTML = '<svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.664-.698c.969.584 1.961.949 3.018.949 3.203 0 5.768-2.587 5.768-5.767 0-3.18-2.565-5.767-5.768-5.767zm7.534 5.766c0 4.159-3.384 7.542-7.534 7.542-1.288 0-2.496-.327-3.568-.9l-4.463 1.171 1.191-4.354c-.66-1.127-1.042-2.439-1.042-3.834 0-4.159 3.384-7.542 7.534-7.542 4.15 0 7.534 3.383 7.534 7.542z"/></svg> <span>Talk with ' + name + '</span>';
+        }
+
+        if (modalAppointmentBtn) {
+          modalAppointmentBtn.href = 'appointment.html?doctor=' + encodeURIComponent(name);
+        }
+
+        if (modalCallBtn) {
+          modalCallBtn.href = 'tel:' + phone.replace(/\s+/g, '');
+          modalCallBtn.textContent = 'Call ' + phone;
+        }
+
+        if (typeof modal.showModal === 'function') {
+          modal.showModal();
+        } else {
+          modal.setAttribute('open', '');
+          modal.style.display = 'block';
+        }
+      } catch (err) {
+        console.error('Failed to open doctor modal:', err);
+      }
+    };
+  </script>
+
   <!-- ============================================================== -->
   <!-- MODAL: DOCTOR WEEKLY SCHEDULE POPUP (MONDAY TO SUNDAY)          -->
   <!-- ============================================================== -->
@@ -1002,8 +1086,6 @@
           <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">Monday &ndash; Sunday</span>
         </div>
 
-        <div id="schedLeaveBanner" class="hidden"></div>
-
         <div id="weeklyScheduleRows" class="space-y-2 text-xs">
           <!-- Populated dynamically: Monday through Sunday -->
         </div>
@@ -1022,124 +1104,26 @@
   </div>
 
   <script>
-    // Live Doctor Directory & Schedule Sync (Reflects backend changes in real-time)
+    // Inline failsafe for weekly schedule modal (ensures zero cache / load delay issues)
     window.__DOCTOR_SCHEDULES = window.__DOCTOR_SCHEDULES || {};
-
-    function cleanDocNameMatch(a, b) {
-      if (!a || !b) return false;
-      var cleanA = String(a).toLowerCase().replace(/^(prof\.?\s*)?dr\.?\s+/i, '').replace(/\(.+?\)/g, '').trim();
-      var cleanB = String(b).toLowerCase().replace(/^(prof\.?\s*)?dr\.?\s+/i, '').replace(/\(.+?\)/g, '').trim();
-      if (cleanA === cleanB) return true;
-      var lastA = cleanA.split(/\s+/).pop();
-      var lastB = cleanB.split(/\s+/).pop();
-      return (lastA && lastA.length > 2 && cleanB.includes(lastA)) || (lastB && lastB.length > 2 && cleanA.includes(lastB));
-    }
-
-    function updateDoctorCardStatusBadge(art, doc) {
-      if (!art || !doc) return;
-      var btn = art.querySelector('.doctor-timing-badge');
-      if (!btn) return;
-      var dot = btn.querySelector('.doc-status-dot');
-      var statusSpan = btn.querySelector('.doc-badge-status');
-
-      var isOff = Boolean(doc.isOnLeaveToday);
-      if (!isOff && doc.clinicHours) {
-        var todayKey = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date().getDay()];
-        var todayConfig = doc.clinicHours[todayKey];
-        if (todayConfig && todayConfig.isOpen === false) isOff = true;
-      }
-
-      if (isOff) {
-        if (statusSpan) statusSpan.textContent = 'Off Today';
-        if (dot) {
-          dot.className = 'doc-status-dot w-2 h-2 rounded-full ' + (doc.isOnLeaveToday ? 'bg-amber-500 animate-pulse' : 'bg-slate-400');
-        }
-        btn.title = doc.isOnLeaveToday
-          ? 'Doctor on leave today (' + (doc.todayLeaveReason || 'Scheduled Leave') + ') – Click to view schedule'
-          : 'Doctor off today – Click to view weekly schedule';
-      } else {
-        if (statusSpan) statusSpan.textContent = 'Available Today';
-        if (dot) {
-          dot.className = 'doc-status-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
-        }
-        btn.title = 'Available today (' + (doc.todayTimings || '7:00 PM – 9:00 PM') + ') – Click to view schedule';
-      }
-    }
-
-    async function fetchLiveDoctorSchedules() {
-      try {
-        var res = await fetch('/api/doctors');
-        if (!res.ok) return;
-        var data = await res.json();
-        if (!data || !Array.isArray(data.doctors)) return;
-
-        data.doctors.forEach(function(doc) {
-          if (!doc || !doc.name) return;
-          window.__DOCTOR_SCHEDULES[doc.name] = doc;
-        });
-
-        // Update all doctor badges on page
-        var articles = document.querySelectorAll('#doctors-grid article, .medical-card');
-        articles.forEach(function(art) {
-          var btn = art.querySelector('.doctor-timing-badge');
-          var h3 = art.querySelector('h3');
-          var cardName = '';
-          if (btn) {
-            var onclickStr = btn.getAttribute('onclick') || '';
-            var m = onclickStr.match(/openDoctorWeeklySchedule\(['"]([^'"]+)['"]\)/);
-            if (m) cardName = m[1];
-          }
-          if (!cardName && h3) cardName = h3.textContent.trim();
-
-          var matchedDoc = Object.values(window.__DOCTOR_SCHEDULES).find(function(d) {
-            return cleanDocNameMatch(d.name, cardName);
-          });
-          if (matchedDoc) {
-            updateDoctorCardStatusBadge(art, matchedDoc);
-          }
-        });
-      } catch (err) {
-        console.warn('Live schedule sync note:', err);
-      }
-    }
-
     window.openDoctorWeeklySchedule = function(docName) {
       var modal = document.getElementById('doctorWeeklyScheduleModal');
       if (!modal) return;
-      var doc = window.__DOCTOR_SCHEDULES[docName];
-      if (!doc) {
-        doc = Object.values(window.__DOCTOR_SCHEDULES).find(function(d) {
-          return cleanDocNameMatch(d.name, docName);
-        }) || { name: docName, specialty: 'Consultant Specialist' };
+      var doc = window.__DOCTOR_SCHEDULES[docName] || { name: docName, specialty: 'Consultant Specialist' };
+      if (typeof Object.values === 'function' && !doc.clinicHours) {
+        var found = Object.values(window.__DOCTOR_SCHEDULES).find(function(d) {
+          return d && d.name && (d.name.includes(docName) || docName.includes(d.name));
+        });
+        if (found) doc = found;
       }
-
       var nameEl = document.getElementById('schedDocName');
       var specEl = document.getElementById('schedDocSpecialty');
       var bookBtn = document.getElementById('schedBookBtn');
-      var bannerEl = document.getElementById('schedLeaveBanner');
       var rowsContainer = document.getElementById('weeklyScheduleRows');
 
       if (nameEl) nameEl.textContent = doc.name || docName;
       if (specEl) specEl.textContent = (doc.specialty || 'Consultant Specialist') + (doc.hospital ? ' · ' + doc.hospital : '');
       if (bookBtn) bookBtn.href = 'appointment.html?doctor=' + encodeURIComponent(doc.name || docName);
-
-      // Leave Notice Banner
-      if (bannerEl) {
-        if (doc.isOnLeaveToday || (doc.leaves && doc.leaves.length > 0)) {
-          var primaryLeave = doc.leaves && doc.leaves[0] ? doc.leaves[0] : null;
-          var leaveTxt = primaryLeave
-            ? (primaryLeave.reason || 'Doctor on Leave') + ' (' + (primaryLeave.dateFrom || primaryLeave.date) + ' to ' + (primaryLeave.dateTo || primaryLeave.date) + ')'
-            : (doc.todayLeaveReason || 'Doctor is on scheduled leave');
-          bannerEl.innerHTML = '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold flex items-start gap-2 shadow-xs">' +
-            '<svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>' +
-            '<div><span class="font-bold">Scheduled Leave Notice:</span><p class="text-[11px] text-amber-800 mt-0.5 font-normal">' + leaveTxt + '. Bookings re-open after leave.</p></div>' +
-          '</div>';
-          bannerEl.classList.remove('hidden');
-        } else {
-          bannerEl.innerHTML = '';
-          bannerEl.classList.add('hidden');
-        }
-      }
 
       if (rowsContainer) {
         var days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -1159,8 +1143,7 @@
           var badge = '', time = '';
           if (data.isOnLeave || data.onLeave) {
             badge = '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">On Leave</span>';
-            var leaveNote = data.leaveReason ? ' (' + data.leaveReason + ')' : '';
-            time = '<span class="text-amber-700 font-semibold italic">Leave' + leaveNote + '</span>';
+            time = '<span class="text-amber-700 font-semibold italic">Leave</span>';
           } else if (data.isOpen === false) {
             badge = '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Closed</span>';
             time = '<span class="text-slate-400 font-medium">Closed</span>';
@@ -1174,7 +1157,7 @@
           }
           return '<div class="flex items-center justify-between p-2.5 rounded-xl border border-secondary/30 bg-background/50 hover:bg-secondary/10 transition">' +
             '<div class="flex items-center gap-2">' +
-              '<span class="w-2 h-2 rounded-full ' + (data.isOpen !== false && !data.isOnLeave ? 'bg-emerald-500' : (data.isOnLeave ? 'bg-amber-500' : 'bg-slate-300')) + '"></span>' +
+              '<span class="w-2 h-2 rounded-full ' + (data.isOpen !== false && !data.isOnLeave ? 'bg-emerald-500' : 'bg-slate-300') + '"></span>' +
               '<span class="font-bold text-slate-800">' + labels[d] + '</span>' +
             '</div>' +
             '<div class="text-right flex items-center gap-2">' +
@@ -1195,13 +1178,6 @@
         modal.style.display = 'none';
       }
     };
-
-    // Auto-fetch immediately
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', fetchLiveDoctorSchedules);
-    } else {
-      fetchLiveDoctorSchedules();
-    }
   </script>
 </body>
 </html>

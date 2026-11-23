@@ -44,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const modalTitle = document.getElementById('modal-doctor-title');
   const modalHospital = document.getElementById('modal-doctor-hospital');
   const modalDetails = document.getElementById('modal-doctor-details');
+  const modalTimings = document.getElementById('modal-doctor-timings');
   const modalWhatsAppBtn = document.getElementById('modal-whatsapp-btn');
   const modalAppointmentBtn = document.getElementById('modal-appointment-btn');
   const modalCallBtn = document.getElementById('modal-call-btn');
@@ -58,12 +59,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const hospital = btn.getAttribute('data-doctor-hospital') || '';
       const details = btn.getAttribute('data-doctor-details') || '';
       const phone = btn.getAttribute('data-doctor-phone') || '03210420707';
+      const timings = btn.getAttribute('data-doctor-timings') || '7:00 PM – 9:00 PM Daily';
 
       if (modalImg) modalImg.src = posterSrc;
       if (modalName) modalName.textContent = name;
       if (modalTitle) modalTitle.textContent = title;
       if (modalHospital) modalHospital.textContent = hospital;
       if (modalDetails) modalDetails.textContent = details;
+      if (modalTimings) modalTimings.textContent = timings;
 
       if (modalWhatsAppBtn) {
         const text = encodeURIComponent(`Hello, I would like to get info regarding ${name} at Consultants Clinic. My query: `);
@@ -830,31 +833,11 @@ window.openDoctorWeeklySchedule = function(docName) {
   const nameEl = document.getElementById('schedDocName');
   const specEl = document.getElementById('schedDocSpecialty');
   const bookBtn = document.getElementById('schedBookBtn');
-  const bannerEl = document.getElementById('schedLeaveBanner');
   const rowsContainer = document.getElementById('weeklyScheduleRows');
 
   if (nameEl) nameEl.textContent = doc.name || docName;
   if (specEl) specEl.textContent = `${doc.specialty || 'Consultant Specialist'} ${doc.hospital ? '· ' + doc.hospital : ''}`;
   if (bookBtn) bookBtn.href = `appointment.html?doctor=${encodeURIComponent(doc.name || docName)}`;
-
-  if (bannerEl) {
-    if (doc.isOnLeaveToday || (doc.leaves && doc.leaves.length > 0)) {
-      const primaryLeave = doc.leaves && doc.leaves[0] ? doc.leaves[0] : null;
-      const leaveTxt = primaryLeave
-        ? (primaryLeave.reason || 'Doctor on Leave') + ' (' + (primaryLeave.dateFrom || primaryLeave.date) + ' to ' + (primaryLeave.dateTo || primaryLeave.date) + ')'
-        : (doc.todayLeaveReason || 'Doctor is on scheduled leave');
-      bannerEl.innerHTML = `
-        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold flex items-start gap-2 shadow-xs">
-          <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
-          <div><span class="font-bold">Scheduled Leave Notice:</span><p class="text-[11px] text-amber-800 mt-0.5 font-normal">${leaveTxt}. Regular bookings re-open after leave.</p></div>
-        </div>
-      `;
-      bannerEl.classList.remove('hidden');
-    } else {
-      bannerEl.innerHTML = '';
-      bannerEl.classList.add('hidden');
-    }
-  }
 
   if (rowsContainer) {
     const hours = doc.clinicHours || {};
@@ -879,8 +862,7 @@ window.openDoctorWeeklySchedule = function(docName) {
 
       if (dayData.isOnLeave || dayData.onLeave) {
         badgeHtml = '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">On Leave</span>';
-        const reasonTxt = dayData.leaveReason ? ` (${dayData.leaveReason})` : '';
-        timeText = `<span class="text-amber-700 font-semibold italic">Leave${reasonTxt}</span>`;
+        timeText = '<span class="text-amber-700 font-semibold italic">Leave</span>';
       } else if (dayData.isOpen === false) {
         badgeHtml = '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Closed</span>';
         timeText = '<span class="text-slate-400 font-medium">Closed</span>';
@@ -897,17 +879,13 @@ window.openDoctorWeeklySchedule = function(docName) {
       return `
         <div class="flex items-center justify-between p-2.5 rounded-xl border border-secondary/30 bg-background/50 hover:bg-secondary/10 transition">
           <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full ${dayData.isOpen !== false && !dayData.isOnLeave ? 'bg-emerald-500' : (dayData.isOnLeave ? 'bg-amber-500' : 'bg-slate-300')}"></span>
+            <span class="w-2 h-2 rounded-full ${dayData.isOpen !== false && !dayData.isOnLeave ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
             <span class="font-bold text-slate-800">${dayLabel}</span>
           </div>
           <div class="text-right flex items-center gap-2">
             <span class="text-xs">${timeText}</span>
             ${badgeHtml}
           </div>
-        </div>
-      `;
-    }).join('');
-  }
         </div>
       `;
     }).join('');
@@ -937,44 +915,16 @@ async function syncPublicDoctorsDirectory() {
       window.__DOCTOR_SCHEDULES[doc.name] = doc;
 
       // Find cards on public website matching doctor
-      const articles = document.querySelectorAll('#doctors-grid article, .medical-card, .doc-service-card');
+      const articles = document.querySelectorAll('#doctors-grid article');
       articles.forEach(art => {
         const h3 = art.querySelector('h3');
-        const btn = art.querySelector('.doctor-timing-badge');
-        let cardDocName = '';
-        if (btn) {
-          const m = (btn.getAttribute('onclick') || '').match(/openDoctorWeeklySchedule\(['"]([^'"]+)['"]\)/);
-          if (m) cardDocName = m[1];
-        }
-        if (!cardDocName && h3) cardDocName = h3.textContent.trim();
-
-        if (doctorMatchesPublic(cardDocName, doc.name)) {
-          // Update Available Today / Off Today timing badge
-          const statusSpan = art.querySelector('.doc-badge-status');
-          const dot = art.querySelector('.doc-status-dot');
-          const timeBadgeLegacy = art.querySelector('.doc-badge-time');
-
-          let isOff = Boolean(doc.isOnLeaveToday);
-          if (!isOff && doc.clinicHours) {
-            const todayKey = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date().getDay()];
-            const todayCfg = doc.clinicHours[todayKey];
-            if (todayCfg && todayCfg.isOpen === false) isOff = true;
-          }
-
-          if (statusSpan) {
-            statusSpan.textContent = isOff ? 'Off Today' : 'Available Today';
-          } else if (timeBadgeLegacy) {
-            timeBadgeLegacy.textContent = isOff ? 'Off Today' : 'Available Today';
-          }
-
-          if (dot) {
-            dot.className = 'doc-status-dot w-2 h-2 rounded-full ' + (isOff ? (doc.isOnLeaveToday ? 'bg-amber-500 animate-pulse' : 'bg-slate-400') : 'bg-emerald-500 animate-pulse');
-          }
-
-          if (btn) {
-            btn.title = isOff
-              ? (doc.isOnLeaveToday ? 'Doctor on leave today (' + (doc.todayLeaveReason || 'Scheduled Leave') + ') – Click for schedule' : 'Doctor off today – Click for schedule')
-              : 'Available today (' + (doc.todayTimings || '7:00 PM – 9:00 PM') + ') – Click for schedule';
+        const artDocName = h3 ? h3.textContent.trim() : '';
+        if (doctorMatchesPublic(artDocName, doc.name)) {
+          // Update timing badge
+          const timeBadgeText = art.querySelector('.doc-badge-time');
+          if (timeBadgeText && doc.timings) {
+            const cleanTime = doc.timings.replace(/^Daily\s*/i, '').trim();
+            if (cleanTime) timeBadgeText.textContent = cleanTime;
           }
 
           // Update phone / whatsapp links

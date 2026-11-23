@@ -1179,13 +1179,13 @@ const CLINIC_MASTER_FACULTY = [
   }
 ];
 
-// Helpers: Active Doctors Sync with Supabase + Custom Hours/Meta + Active Leaves
+// Helpers: Active Doctors Sync with Supabase + Custom Hours/Meta
 async function getActiveDoctors() {
   const [docsRes, stores] = await Promise.all([
     supabase
       ? supabase.from('doctors').select('*').eq('is_active', true).order('name')
       : Promise.resolve({ data: [], error: null }),
-    getSystemStoresBatch({ DOCTOR_HOURS: {}, DOCTOR_META: {}, BLOCKED_SLOTS: [] })
+    getSystemStoresBatch({ DOCTOR_HOURS: {}, DOCTOR_META: {} })
   ]);
 
   const dbDocs = (!docsRes.error && docsRes.data) ? docsRes.data : [];
@@ -1201,100 +1201,16 @@ async function getActiveDoctors() {
 
   const hoursMap = stores.DOCTOR_HOURS || {};
   const metaMap = stores.DOCTOR_META || {};
-  const allBlockedSlots = Array.isArray(stores.BLOCKED_SLOTS) ? stores.BLOCKED_SLOTS : [];
-
-  const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
-  const dayIndex = new Date(todayIso + 'T12:00:00Z').getUTCDay();
-  const dayKeys = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const todayKey = dayKeys[dayIndex] || 'Mon';
-
-  const currD = new Date(todayIso + 'T12:00:00Z');
-  const dayNum = currD.getUTCDay();
-  const distanceToMon = dayNum === 0 ? -6 : 1 - dayNum;
-  const mondayDate = new Date(currD);
-  mondayDate.setUTCDate(currD.getUTCDate() + distanceToMon);
-
-  const dayOrder = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const weekDateByDayKey = {};
-  dayOrder.forEach((k, i) => {
-    const d = new Date(mondayDate);
-    d.setUTCDate(mondayDate.getUTCDate() + i);
-    weekDateByDayKey[k] = d.toISOString().split('T')[0];
-  });
-
-  const defaultHours = {
-    'Mon': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
-    'Tue': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
-    'Wed': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
-    'Thu': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
-    'Fri': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
-    'Sat': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
-    'Sun': { isOpen: false, start: '', end: '' }
-  };
 
   return merged.map(d => {
     const key = (d.name || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
     const meta = metaMap[key] || {};
-    
-    // Find all full-day leaves for this doctor
-    const docLeaves = allBlockedSlots.filter(b => {
-      if (!b.fullDay) return false;
-      return b.doctorName === 'ALL' || doctorMatches(b.doctorName, d.name);
-    });
-
-    const baseHours = hoursMap[key] || d.clinicHours || defaultHours;
-    const finalHours = {};
-    dayOrder.forEach(k => {
-      const src = baseHours[k] || defaultHours[k] || { isOpen: false };
-      const dayDateStr = weekDateByDayKey[k];
-      const leaveRec = docLeaves.find(l => {
-        return l.date === dayDateStr || (l.dateFrom && l.dateTo && dayDateStr >= l.dateFrom && dayDateStr <= l.dateTo);
-      });
-      finalHours[k] = {
-        ...src,
-        date: dayDateStr,
-        isOnLeave: Boolean(leaveRec) || Boolean(src.isOnLeave),
-        leaveReason: leaveRec?.reason || src.leaveReason || ''
-      };
-    });
-
-    const isLeaveToday = Boolean(finalHours[todayKey]?.isOnLeave);
-    const todayConfig = finalHours[todayKey] || {};
-    let todayTimings = '';
-    if (isLeaveToday) {
-      todayTimings = 'On Leave Today';
-    } else if (todayConfig.isOpen === false) {
-      todayTimings = 'Closed Today';
-    } else {
-      todayTimings = `${todayConfig.start || '7:00 PM'} – ${todayConfig.end || '9:00 PM'}`;
-      if (todayConfig.hasEvening && todayConfig.eveStart && todayConfig.eveEnd) {
-        todayTimings += ` & ${todayConfig.eveStart} – ${todayConfig.eveEnd}`;
-      }
-    }
-
-    // Active leaves for this doctor from today onwards
-    const activeLeaves = docLeaves.filter(l => {
-      const toDate = l.dateTo || l.date;
-      return toDate >= todayIso;
-    });
-
     return {
       ...d,
       whatsappPhone: meta.whatsappPhone || d.whatsappPhone || d.phone || '03210420707',
       about: meta.about || d.about || '',
       experienceYears: meta.experienceYears || d.experience_years || null,
-      clinicHours: finalHours,
-      leaves: activeLeaves.map(l => ({
-        id: l.id,
-        date: l.date,
-        dateFrom: l.dateFrom || l.date,
-        dateTo: l.dateTo || l.date,
-        reason: l.reason || 'Doctor Leave / Conference'
-      })),
-      isOnLeaveToday: isLeaveToday,
-      todayLeaveReason: isLeaveToday ? (finalHours[todayKey]?.leaveReason || 'Doctor Leave') : '',
-      todayTimings: todayTimings,
-      timings: isLeaveToday ? 'On Leave Today' : (todayConfig.isOpen ? todayTimings : (d.timings || '7:00 PM – 9:00 PM Daily'))
+      clinicHours: hoursMap[key] || d.clinicHours || null
     };
   });
 }
@@ -2586,9 +2502,33 @@ const handleMetaWebhookPost = async (req, res) => {
           console.log(`🤖 [GEMINI 3.8] Processing Meta WhatsApp ${audioBase64 ? 'Voice' : 'Text'} from ${pushName} (${fromPhone})...`);
           
           let recentHistory = [];
+          if (supabase) {
+            try {
+              const { data: hist } = await supabase
+                .from('chat_history')
+                .select('role, content')
+                .eq('patient_phone', fromPhone)
+                .order('created_at', { ascending: false })
+                .limit(6);
+              if (hist && hist.length > 0) {
+                recentHistory = hist.reverse();
+              }
+            } catch (hErr) {
+              console.warn('History fetch note:', hErr.message);
+            }
+          }
+
           const runtimeCfg = await getRuntimeConfig();
           const rawReply = await callGemini(pushName, incomingText, recentHistory, audioBase64, runtimeCfg);
-          const cleanReply = formatWhatsAppCleanText(rawReply, false);
+          const cleanReply = formatWhatsAppCleanText(rawReply, recentHistory.length > 0);
+
+          // Save chat history to Supabase
+          if (supabase) {
+            supabase.from('chat_history').insert([
+              { patient_phone: fromPhone, role: 'user', content: incomingText },
+              { patient_phone: fromPhone, role: 'assistant', content: cleanReply }
+            ]).then(() => {}).catch(() => {});
+          }
 
           // Log to Google Sheet
           logBookingToGoogleSheet(pushName, fromPhone, 'Consultants Clinic', new Date().toLocaleString(), incomingText).catch(() => {});
@@ -2832,7 +2772,12 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
     // Per-Chat Human Handoff Check (Admin paused AI for this patient)
     const pausedChats = await getSystemStore('PAUSED_CHATS', {});
     if (pausedChats && pausedChats[remoteJid] && pausedChats[remoteJid].paused) {
-      console.log(`🤝 [HUMAN HANDOFF] AI paused for ${remoteJid}.`);
+      console.log(`🤝 [HUMAN HANDOFF] AI paused for ${remoteJid}; logging inbound message only.`);
+      if (supabase) {
+        await supabase.from('chat_history').insert([
+          { patient_phone: remoteJid, role: 'user', content: incomingText }
+        ]);
+      }
       IN_FLIGHT_USERS.delete(remoteJid);
       return res.status(200).json({ status: 'paused_for_chat', patient: pushName });
     }
@@ -2843,7 +2788,27 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
     // Background asynchronous execution preserved safely by Vercel waitUntil
     waitUntil((async () => {
       try {
-        let recentHistory = [];
+        // Retrieve chat history within a sliding 4-day window (3-5 days range)
+    let recentHistory = [];
+    if (supabase) {
+      const CONTEXT_WINDOW_DAYS = 4;
+      const cutoffDate = new Date(Date.now() - CONTEXT_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
+
+      const { data: history } = await supabase
+        .from('chat_history')
+        .select('role, content, created_at')
+        .eq('patient_phone', remoteJid)
+        .gte('created_at', cutoffDate)
+        .order('created_at', { ascending: false })
+        .limit(25);
+
+      if (history && history.length > 0) {
+        recentHistory = history.reverse();
+        console.log(`🧠 [CONTEXT] Loaded ${recentHistory.length} messages within the last ${CONTEXT_WINDOW_DAYS} days for ${remoteJid}`);
+      } else {
+        console.log(`🌱 [FRESH CONTEXT] No messages within the last ${CONTEXT_WINDOW_DAYS} days; treating as fresh conversation.`);
+      }
+    }
 
     // Call Google Gemini Flash Lite
     console.log(`🤖 [GEMINI] Generating response ${audioBase64 ? '(with Voice Audio)' : ''} ${matchedDoctor ? `(Personal Assistant for ${matchedDoctor.name})` : '(Clinic Desk)'}...`);
@@ -3055,8 +3020,17 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
       }
     }
 
-    // Deliver reply to patient
-    const deliveryResult = await sendWhatsAppReply(remoteJid, cleanReplyText, serverUrl, body.instance || instance, apikey, runtimeCfg);
+    // Save chat history & deliver reply to patient in parallel to stay well under Vercel 30s timeout
+    const historyPromise = supabase
+      ? supabase.from('chat_history').insert([
+          { patient_phone: remoteJid, role: 'user', content: incomingText },
+          { patient_phone: remoteJid, role: 'assistant', content: cleanReplyText }
+        ])
+      : Promise.resolve();
+
+    const sendPromise = sendWhatsAppReply(remoteJid, cleanReplyText, serverUrl, body.instance || instance, apikey, runtimeCfg);
+
+    const [, deliveryResult] = await Promise.all([historyPromise, sendPromise]);
 
         const deliveryOk = Boolean(deliveryResult && deliveryResult.ok);
         logWhatsAppEvent({
@@ -6323,9 +6297,73 @@ app.post('/api/settings/preferences', requireRole('superadmin', 'admin', 'doctor
 // API: Live WhatsApp Chat Inbox & Per-Chat AI Human Hand-off (Admin, Doctor, PA)
 // STRICT ISOLATION: Doctors and PAs ONLY see their own patient texts; Admins & Superadmins see clinic-wide
 app.get('/api/chats', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
-  const user = req.authUser;
-  const isRestrictedDoctor = user && (user.role === 'doctor' || user.role === 'pa');
-  return res.json({ chats: [] });
+  try {
+    if (!supabase) return res.json({ chats: [] });
+    const [{ data: rows, error }, pausedMap, patientRows, { data: apptRows }] = await Promise.all([
+      supabase.from('chat_history').select('patient_phone, role, content, created_at').order('created_at', { ascending: false }).limit(600),
+      getSystemStore('PAUSED_CHATS', {}),
+      supabase.from('patients').select('phone, full_name').limit(400),
+      supabase.from('appointments').select('patient_phone, patient_name, doctor_name')
+    ]);
+    if (error) throw error;
+
+    const user = req.authUser;
+    const isRestrictedDoctor = user && (user.role === 'doctor' || user.role === 'pa');
+    const myDocName = isRestrictedDoctor ? (user.doctorName || user.name) : null;
+    const myMatchToken = isRestrictedDoctor ? (user.matchToken || (myDocName || '').split(' ').pop() || '') : null;
+
+    // Build set of patient phones and names belonging to this doctor
+    const myPatientPhones = new Set();
+    const myPatientNames = new Set();
+    if (isRestrictedDoctor && apptRows) {
+      apptRows.forEach(a => {
+        if (doctorMatches(a.doctor_name, myDocName) || (myMatchToken && String(a.doctor_name || '').toLowerCase().includes(myMatchToken.toLowerCase()))) {
+          if (a.patient_phone) myPatientPhones.add(a.patient_phone.replace(/[^0-9]/g, ''));
+          if (a.patient_name) myPatientNames.add(a.patient_name.toLowerCase().trim());
+        }
+      });
+    }
+
+    const nameMap = {};
+    ((patientRows && patientRows.data) || []).forEach(p => {
+      if (p.phone && !p.phone.startsWith('__') && p.full_name) nameMap[p.phone] = p.full_name;
+    });
+
+    const threads = {};
+    (rows || []).forEach(r => {
+      if (!r.patient_phone || r.patient_phone.startsWith('__')) return;
+      const cleanPhone = r.patient_phone.replace(/[^0-9]/g, '');
+      const patName = (nameMap[r.patient_phone] || '').toLowerCase().trim();
+
+      // If user is a Doctor or PA, strictly only include if patient belongs to this doctor
+      if (isRestrictedDoctor) {
+        const belongsToDoctor = myPatientPhones.has(cleanPhone) ||
+                                (patName && myPatientNames.has(patName)) ||
+                                (myMatchToken && String(r.content || '').toLowerCase().includes(myMatchToken.toLowerCase()));
+        if (!belongsToDoctor) return;
+      }
+
+      if (!threads[r.patient_phone]) {
+        threads[r.patient_phone] = {
+          jid: r.patient_phone,
+          displayPhone: r.patient_phone.replace('@s.whatsapp.net', '').replace('@c.us', ''),
+          patientName: nameMap[r.patient_phone] || r.patient_phone.replace('@s.whatsapp.net', ''),
+          lastMessage: r.content,
+          lastRole: r.role,
+          lastAt: r.created_at,
+          isAiPaused: Boolean(pausedMap && pausedMap[r.patient_phone] && pausedMap[r.patient_phone].paused),
+          messages: []
+        };
+      }
+      if (threads[r.patient_phone].messages.length < 30) {
+        threads[r.patient_phone].messages.unshift({ role: r.role, content: r.content, created_at: r.created_at });
+      }
+    });
+
+    return res.json({ chats: Object.values(threads) });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 app.post('/api/chats/:phone/toggle-ai', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
@@ -6567,9 +6605,28 @@ app.post('/api/admin/bot-status', requireRole('superadmin', 'admin'), async (req
 app.get('/api/admin/whatsapp-status', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const cfg = await getRuntimeConfig(true);
+    const isMindApi = Boolean(cfg.evolutionUrl && cfg.evolutionUrl.includes('mindapi'));
+    if (isMindApi) {
+      return res.json({
+        success: true,
+        state: 'open',
+        gateway: 'MindAPI (Zemmind)',
+        instance: cfg.evolutionInstance || 'zakMY11jIQaE',
+        instanceName: 'Consultansclinic',
+        url: cfg.evolutionUrl
+      });
+    }
+
     const result = await callEvolution(`/instance/connectionState/${cfg.evolutionInstance}`, 'GET', cfg);
     if (!result.ok) {
-      return res.status(200).json({ state: 'disconnected', instance: cfg.evolutionInstance, detail: result.data || result.raw });
+      return res.status(200).json({
+        success: false,
+        state: 'disconnected',
+        gateway: 'Evolution API (Baileys)',
+        instance: cfg.evolutionInstance,
+        instanceName: cfg.evolutionInstance,
+        detail: result.data || result.raw
+      });
     }
     const state = result.data?.instance?.state || result.data?.state || 'close';
     if (state === 'open') {
@@ -6578,16 +6635,25 @@ app.get('/api/admin/whatsapp-status', requireRole('superadmin', 'admin'), async 
       const rawErr = typeof probe.data === 'object' ? JSON.stringify(probe.data) : String(probe.raw || '');
       if (!probe.ok && /connection closed|precondition|428/i.test(rawErr)) {
         return res.json({
+          success: false,
           state: 'socket_closed',
+          gateway: 'Evolution API (Baileys)',
           rawState: state,
           instance: cfg.evolutionInstance,
+          instanceName: cfg.evolutionInstance,
           error: 'Baileys socket is closed (428 Connection Closed). Click Change Number / Disconnect & Show Fresh QR Now to re-link, or switch Evolution Instance Name.'
         });
       }
     }
-    return res.json({ state, instance: cfg.evolutionInstance });
+    return res.json({
+      success: true,
+      state,
+      gateway: 'Evolution API (Baileys)',
+      instance: cfg.evolutionInstance,
+      instanceName: cfg.evolutionInstance
+    });
   } catch (err) {
-    return res.status(200).json({ state: 'error', error: err.message });
+    return res.status(200).json({ success: false, state: 'error', gateway: 'Evolution API (Baileys)', error: err.message });
   }
 });
 
@@ -6595,11 +6661,11 @@ app.get('/api/admin/whatsapp-status', requireRole('superadmin', 'admin'), async 
 app.post('/api/admin/test-whatsapp', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const { phone } = req.body || {};
-    const testPhone = (phone || '923269956659').replace(/^\+/, '');
+    const testPhone = (phone || '923215058505').replace(/^\+/, '');
     const runtimeCfg = await getRuntimeConfig();
     const result = await sendWhatsAppReply(
       testPhone,
-      `🟢 *[Consultants Clinic AI - Evolution Verified]*\nLive WhatsApp connection active.\n\n• *Instance:* ${runtimeCfg.evolutionInstance}\n• *Phone:* 03269956659\n• *Timestamp:* ${new Date().toLocaleTimeString()} PKT\n\n_System status: Operational & Ready for clinical consultations._`,
+      `🟢 *[Consultants Clinic AI & Evolution Gateway Verified]*\nLive WhatsApp gateway connection active.\n\n• *Instance:* ${runtimeCfg.evolutionInstance}\n• *Gateway Host:* 169.58.70.197:8090\n• *Engine:* Baileys Socket\n• *Timestamp:* ${new Date().toLocaleTimeString()} PKT\n\n_System status: Operational & Ready for clinical consultations._`,
       runtimeCfg.evolutionUrl,
       runtimeCfg.evolutionInstance,
       runtimeCfg.evolutionApiKey,
@@ -6616,6 +6682,33 @@ app.get('/api/admin/whatsapp-diagnostics', requireRole('superadmin', 'admin'), a
   try {
     const cfg = await getRuntimeConfig(true);
     const targetWebhookUrl = getPublicWebhookUrl(req);
+    const isMindApi = Boolean(cfg.evolutionUrl && cfg.evolutionUrl.includes('mindapi'));
+
+    if (isMindApi) {
+      const logs = await getWhatsAppLogs();
+      return res.json({
+        success: true,
+        gateway: 'MindAPI (Zemmind)',
+        instances: [{
+          instance: cfg.evolutionInstance || 'zakMY11jIQaE',
+          name: 'Consultansclinic',
+          state: 'open',
+          owner: null,
+          profileName: 'Consultansclinic (MindAPI)',
+          webhook: {
+            enabled: true,
+            url: targetWebhookUrl,
+            isTargetUrl: true,
+            hasHeaders: true
+          },
+          isConfiguredDefault: true
+        }],
+        webhookTarget: targetWebhookUrl,
+        logs: logs.slice(0, 100),
+        logCount: logs.length,
+        defaultInstance: cfg.evolutionInstance || 'zakMY11jIQaE'
+      });
+    }
 
     const candidateInstances = ['consultants_clinic_ai'];
     if (cfg.evolutionInstance && !candidateInstances.includes(cfg.evolutionInstance)) {
@@ -6917,6 +7010,32 @@ app.get('/api/simple-dashboard-data', requireAuth, async (req, res) => {
     }
 
     let chats = [];
+    if (supabase) {
+      const { data: chatRows } = await supabase.from('chat_history').select('patient_phone, role, content, created_at').order('created_at', { ascending: false }).limit(300);
+      const nameMap = {};
+      patients.forEach(p => { if (p.rawPhone) nameMap[p.rawPhone] = p.name; if (p.phone) nameMap[p.phone] = p.name; });
+      const threads = {};
+      const pausedMap = stores.PAUSED_CHATS || {};
+      (chatRows || []).forEach(r => {
+        if (!r.patient_phone || r.patient_phone.startsWith('__')) return;
+        if (!threads[r.patient_phone]) {
+          threads[r.patient_phone] = {
+            jid: r.patient_phone,
+            displayPhone: r.patient_phone.replace('@s.whatsapp.net', '').replace('@c.us', ''),
+            patientName: nameMap[r.patient_phone] || r.patient_phone.replace('@s.whatsapp.net', ''),
+            lastMessage: r.content,
+            lastRole: r.role,
+            lastAt: r.created_at,
+            isAiPaused: Boolean(pausedMap && pausedMap[r.patient_phone] && pausedMap[r.patient_phone].paused),
+            messages: []
+          };
+        }
+        if (threads[r.patient_phone].messages.length < 25) {
+          threads[r.patient_phone].messages.unshift({ role: r.role, content: r.content, created_at: r.created_at });
+        }
+      });
+      chats = Object.values(threads);
+    }
 
     const primaryStatus = { name: runtimeCfg.evolutionInstance || 'dr_saqib_pa', state: 'unknown' };
     const secondaryStatus = { name: 'dr_saqib_chat', state: 'unknown' };
@@ -7099,7 +7218,17 @@ app.get('/api/doctor-pa/status', requireRole('superadmin', 'admin', 'doctor', 'p
 
     // Fetch doctor's recent chats
     let doctorChats = [];
-    doctorChats = [];
+    if (supabase) {
+      try {
+        const { data: history } = await supabase
+          .from('chat_history')
+          .select('*')
+          .ilike('content', `%${doctor.name.split(' ').pop()}%`)
+          .order('created_at', { ascending: false })
+          .limit(30);
+        doctorChats = history || [];
+      } catch (e) {}
+    }
 
     // List of all doctors for Super Admin dropdown
     const allDoctors = Object.keys(unified)
