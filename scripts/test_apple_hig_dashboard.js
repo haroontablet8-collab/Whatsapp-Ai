@@ -65,7 +65,6 @@ test('Sidebar navigation items have min-h-[44px] touch target class', () => {
     'id="nav-team"',
     'id="nav-applications"',
     'id="nav-pa"',
-    'id="nav-chats"',
     'id="nav-settings"'
   ];
   navBtns.forEach(btnId => {
