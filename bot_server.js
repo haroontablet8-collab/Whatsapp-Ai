@@ -3395,16 +3395,24 @@ app.get(['/simple-dashboard', '/simple-dashboard.html', '/monitor', '/overview']
 });
 
 // 10. PROTECTED DASHBOARD & SYNCED DATABASE ROUTES
-app.get('/dashboard', async (req, res) => {
+app.get(['/dashboard', '/dashboard.html'], async (req, res) => {
   const user = await getAuthUser(req);
   if (!user) {
     return res.redirect('/login');
   }
-  return res.sendFile(path.join(__dirname, 'dashboard.html'));
-});
-
-app.get('/dashboard.html', (req, res) => {
-  return res.redirect('/dashboard');
+  const candidatePaths = [
+    path.join(__dirname, 'dashboard.html'),
+    path.join(__dirname, 'api', 'dashboard.html'),
+    path.join(__dirname, '..', 'dashboard.html'),
+    path.join(process.cwd(), 'dashboard.html'),
+    path.join(process.cwd(), 'api', 'dashboard.html')
+  ];
+  for (const p of candidatePaths) {
+    if (fs.existsSync(p)) {
+      return res.sendFile(p);
+    }
+  }
+  return res.redirect('/login');
 });
 
 app.get('/portal', (req, res) => {

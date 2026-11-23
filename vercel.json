@@ -19,7 +19,7 @@
       "continue": true
     },
     {
-      "src": "^/(?:.*\\.(?:sql|md|env.*|log|lock|bak)|(?:bot_server|apply_comprehensive|inspect_sql|audit_|dashboard|simple-dashboard|portal|clinic_site).*\\.(?:js|html))$",
+      "src": "^/(?:.*\\.(?:sql|md|env.*|log|lock|bak)|(?:bot_server|apply_comprehensive|inspect_sql|audit_|clinic_site).*\\.(?:js|html))$",
       "status": 404
     },
     {

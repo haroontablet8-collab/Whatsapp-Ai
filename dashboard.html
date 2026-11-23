@@ -7581,9 +7581,6 @@
         showToast('Network error triggering Evolution WhatsApp test ping', '');
       }
     }
-        showToast('Error sending test ping: ' + err.message, '');
-      }
-    }
 
     async function generateWhatsAppQr(switchNumber = false, skipConfirm = false) {
       if (!['superadmin', 'admin'].includes(STATE.role)) {
