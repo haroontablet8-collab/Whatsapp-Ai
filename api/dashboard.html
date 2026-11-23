@@ -226,6 +226,15 @@
       }
     }
 
+    /* Constrain button & SVG sizes so icons never expand or distort */
+    button:not(.w-full) {
+      max-width: fit-content;
+    }
+    button svg, a.btn svg, .btn svg {
+      max-width: 16px;
+      max-height: 16px;
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body class="bg-[#f8fafc] text-slate-800 min-h-screen flex flex-col font-sans antialiased">
@@ -376,17 +385,13 @@
             Automation &amp; Diagnostics
           </div>
 
-          <!-- Clinic AI Control -->
+          <!-- Clinic AI & WhatsApp Control Center -->
           <button onclick="showSection('pa')" id="nav-pa" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
             <svg class="w-5 h-5 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-            <span id="nav-pa-label">Clinic AI Control</span>
+            <span id="nav-pa-label">Clinic AI &amp; WhatsApp</span>
           </button>
-
-          <!-- WhatsApp Chats -->
-          <button onclick="showSection('chats')" id="nav-chats" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
-            <svg class="w-5 h-5 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
-            <span>WhatsApp Chats</span>
-          </button>
+          <!-- Hidden fallback for legacy chats nav query -->
+          <button id="nav-chats" class="hidden" style="display:none !important;"></button>
 
           <!-- Audit Log -->
           <button onclick="showSection('audit')" id="nav-audit" class="hidden w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
@@ -471,26 +476,26 @@
           </button>
 
           <!-- SKELETON USER PILL (Initial Load) -->
-          <div id="topHeaderUserSkeleton" class="hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-100/70 border border-slate-200/60 animate-pulse min-h-[40px]">
-            <div class="w-6 h-6 rounded-md bg-slate-200 shrink-0"></div>
-            <div class="space-y-1">
+          <div id="topHeaderUserSkeleton" class="hidden sm:inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-slate-100/70 border border-slate-200/60 animate-pulse min-h-[40px] shrink-0 max-w-fit">
+            <div class="w-8 h-8 rounded-full bg-slate-200 shrink-0"></div>
+            <div class="space-y-1 pr-1">
               <div class="h-2.5 w-20 rounded bg-slate-200"></div>
               <div class="h-2 w-14 rounded bg-slate-200"></div>
             </div>
           </div>
 
           <!-- REAL USER PILL (Smooth reveal upon authentication) -->
-          <div id="topHeaderUserContent" class="hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-50/90 border border-slate-200/80 shadow-2xs min-h-[40px]">
-            <div id="topHeaderAvatar" class="w-6 h-6 rounded-md bg-blue-600 text-white font-bold flex items-center justify-center text-xs shadow-2xs shrink-0"></div>
-            <div class="text-left leading-tight pr-1">
-              <p id="topHeaderDoctorName" class="text-xs font-semibold text-slate-800 truncate max-w-[140px]"></p>
-              <p id="topHeaderDoctorRole" class="text-[10px] text-slate-500 font-medium truncate"></p>
+          <div id="topHeaderUserContent" class="hidden sm:inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-slate-50/90 border border-slate-200/80 shadow-2xs min-h-[40px] shrink-0 max-w-fit">
+            <div id="topHeaderAvatar" class="w-8 h-8 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-2xs"></div>
+            <div class="text-left leading-tight pr-1 whitespace-nowrap">
+              <p id="topHeaderDoctorName" class="text-xs font-bold text-slate-800 whitespace-nowrap"></p>
+              <p id="topHeaderDoctorRole" class="text-[10px] text-slate-500 font-semibold whitespace-nowrap"></p>
             </div>
           </div>
 
           <!-- Red Logout Button -->
-          <button onclick="handleLogout()" class="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 text-xs font-bold text-rose-600 bg-rose-50/80 hover:bg-rose-100 active:bg-rose-200 border border-rose-200/80 rounded-xl transition-all cursor-pointer shadow-2xs active:scale-95" title="Sign out of Clinical Portal">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+          <button onclick="handleLogout()" class="max-w-fit shrink-0 inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 text-xs font-bold text-rose-600 bg-rose-50/80 hover:bg-rose-100 active:bg-rose-200 border border-rose-200/80 rounded-xl transition-all cursor-pointer shadow-2xs active:scale-95" title="Sign out of Clinical Portal">
+            <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
             <span>Logout</span>
           </button>
         </div>
@@ -507,7 +512,7 @@
           </div>
 
           <div class="flex items-center gap-3">
-            <p id="scheduleDateSubtitle" class="text-xs text-slate-500 font-medium">15 November 2026 · <span id="bookedCountText">0 booked</span></p>
+            <p id="scheduleDateSubtitle" class="text-xs text-slate-500 font-medium"><span class="font-bold text-slate-900">15 November 2026</span> · <span id="bookedCountText">0 booked</span></p>
             <button onclick="refreshSchedule()" class="text-xs font-semibold text-blue-600 hover:text-blue-800 flex items-center gap-1.5 py-1 px-2.5 rounded-lg hover:bg-blue-50 transition-colors">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
               <span>Refresh</span>
@@ -686,8 +691,8 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <input type="text" id="appointmentSearchInput" onkeyup="renderAppointmentsTable()" placeholder="Search patient, phone, doctor..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs w-56 sm:w-64 focus:ring-2 focus:ring-blue-500 outline-none bg-white" />
-            <button onclick="openNewBookingModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 transition shadow-xs flex items-center gap-1.5 cursor-pointer">
-              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <button onclick="openNewBookingModal()" class="max-w-fit shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 transition shadow-xs cursor-pointer">
+              <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
               <span>Book New Appointment</span>
             </button>
           </div>
@@ -724,8 +729,8 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <input type="text" id="patientSearchInput" onkeyup="filterPatients()" placeholder="Search patient name, phone, MR#..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs w-56 sm:w-64 focus:ring-2 focus:ring-blue-500 outline-none" />
-            <button type="button" onclick="openAddPatientModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
-              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <button type="button" onclick="openAddPatientModal()" class="max-w-fit shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition cursor-pointer">
+              <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
               <span>Add Patient</span>
             </button>
           </div>
@@ -738,49 +743,8 @@
 
       
 
-      <!-- VIEW 8: WHATSAPP CHATS LIVE INBOX (Admin & Super Admin) -->
-      <section id="section-chats" class="p-6 sm:p-8 space-y-6 hidden">
-        <div class="max-w-5xl space-y-5">
-          <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
-            <div>
-              <h3 class="text-xl font-bold text-slate-900">WhatsApp Chats &amp; AI Hand-off</h3>
-              <p class="text-xs text-slate-500 mt-0.5">Read patient WhatsApp conversations and pause the AI Receptionist per chat if a human takes over.</p>
-            </div>
-            <button onclick="loadWhatsAppChats()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition">
-              Refresh Chats
-            </button>
-          </div>
-
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <!-- Thread List -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col max-h-[560px]">
-              <div class="p-3 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700">Recent Conversations</div>
-              <div id="chatsThreadList" class="divide-y divide-slate-100 overflow-y-auto flex-1">
-                <p class="p-6 text-xs text-center text-slate-400">Click "Refresh Chats" or wait for sync...</p>
-              </div>
-            </div>
-
-            <!-- Selected Conversation View -->
-            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col max-h-[560px]">
-              <div id="chatDetailHeader" class="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h4 id="chatDetailName" class="text-sm font-bold text-slate-900">Select a conversation</h4>
-                  <p id="chatDetailPhone" class="text-[11px] text-slate-500">Messages load automatically from Supabase chat history.</p>
-                </div>
-                <div id="chatDetailControls" class="hidden flex items-center gap-2">
-                  <button id="chatToggleAiBtn" onclick="toggleChatAiPause()" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition"></button>
-                  <a id="chatOpenWaLink" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
-                    Reply on WhatsApp
-                  </a>
-                </div>
-              </div>
-              <div id="chatMessagesBox" class="p-4 space-y-2.5 overflow-y-auto flex-1 bg-slate-50/40 text-xs">
-                <p class="text-slate-400 text-center py-12">Choose a patient chat from the left panel to inspect messages.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+      <!-- VIEW 8: WHATSAPP CHATS LIVE INBOX (Merged into Clinic AI & WhatsApp Control Center) -->
+      <section id="section-chats" class="hidden" style="display:none !important;"></section>
 
       <!-- VIEW: DOCTOR ONBOARDING APPLICATIONS -->
       <section id="section-applications" class="p-6 sm:p-8 space-y-6 hidden">
@@ -850,8 +814,8 @@
                 <span class="text-base font-bold text-slate-900">Clinic Administrators</span>
                 <span id="teamAdminsCountBadge" class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-indigo-100 text-indigo-700 border border-indigo-200">0</span>
               </div>
-              <button id="addAdminBtn" type="button" onclick="openAddAdminModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 shadow-xs cursor-pointer" title="Add New Administrator">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+              <button id="addAdminBtn" type="button" onclick="openAddAdminModal()" class="max-w-fit shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs cursor-pointer" title="Add New Administrator">
+                <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 <span>Add Admin</span>
               </button>
             </div>
@@ -867,8 +831,8 @@
                 <span class="text-base font-bold text-slate-900">Consultants &amp; Doctors</span>
                 <span id="teamDoctorsCountBadge" class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-blue-100 text-blue-700 border border-blue-200">0</span>
               </div>
-              <button id="addDoctorBtn" type="button" onclick="openAddDoctorModal()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 shadow-xs cursor-pointer" title="Add New Consultant Specialist">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+              <button id="addDoctorBtn" type="button" onclick="openAddDoctorModal()" class="max-w-fit shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer" title="Add New Consultant Specialist">
+                <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 <span>Add Doctor</span>
               </button>
             </div>
@@ -884,8 +848,8 @@
                 <span class="text-base font-bold text-slate-900">Personal Assistants (PAs)</span>
                 <span id="teamPasCountBadge" class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200">0</span>
               </div>
-              <button id="addPaBtn" type="button" onclick="openAddPAModal()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition inline-flex items-center gap-1.5 shadow-xs cursor-pointer" title="Add New Personal Assistant">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+              <button id="addPaBtn" type="button" onclick="openAddPAModal()" class="max-w-fit shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer" title="Add New Personal Assistant">
+                <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 <span>Add PA</span>
               </button>
             </div>
@@ -897,198 +861,258 @@
         </div>
       </section>
 
-      <!-- VIEW: CLINIC AI CONTROL CENTER -->
+      <!-- VIEW: CLINIC AI & WHATSAPP CONTROL CENTER -->
       <section id="section-pa" class="p-6 sm:p-8 space-y-6 hidden">
         <div class="max-w-5xl space-y-6">
           <!-- Top Header & Doctor Selector (if Super Admin or Admin) -->
-          <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200/80">
             <div>
-              <div class="flex items-center gap-2.5">
-                <h3 class="text-xl font-bold text-slate-900 tracking-tight" id="paSectionTitle">Clinic AI Control Center</h3>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <h3 class="text-xl font-bold text-slate-900 tracking-tight" id="paSectionTitle">Clinic AI &amp; WhatsApp Control Center</h3>
                 <span id="paActiveStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                   AI Receptionist Active
                 </span>
               </div>
-              <p class="text-xs text-slate-500 mt-1" id="paSectionSubtitle">Autonomous medical receptionist, prompt governance, injection guardrails, and WhatsApp gateway control.</p>
+              <p class="text-xs text-slate-500 mt-1" id="paSectionSubtitle">Autonomous medical receptionist, prompt governance, injection guardrails, live WhatsApp chats, and gateway control.</p>
             </div>
             
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2.5 flex-wrap shrink-0">
               <!-- Admin Doctor Switcher (Hidden for regular Doctors) -->
               <div id="paDoctorSwitcherWrapper" class="hidden flex items-center gap-2">
                 <label class="text-xs font-semibold text-slate-600">Doctor Profile:</label>
                 <select id="paDoctorSelect" onchange="switchPADoctor(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white font-semibold outline-none focus:ring-2 focus:ring-blue-500"></select>
               </div>
-              <button onclick="loadDoctorPAData()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              <button onclick="handlePARefresh()" class="max-w-fit shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-2xs transition cursor-pointer">
+                <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                 <span>Refresh Status</span>
               </button>
             </div>
           </div>
 
-          <!-- Executive Live Telemetry Bar -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-            <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-              <span class="text-[11px] text-slate-500 block font-medium">WhatsApp Instance</span>
-              <span class="text-xs font-mono font-semibold text-slate-900 mt-1 block truncate">consultants_clinic_ai</span>
-            </div>
-            <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-              <span class="text-[11px] text-slate-500 block font-medium">Primary AI Model</span>
-              <span class="text-xs font-semibold text-slate-900 mt-1 block truncate">Gemini 2.5 Flash</span>
-            </div>
-            <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-              <span class="text-[11px] text-slate-500 block font-medium">Humanized Pacing</span>
-              <span class="text-xs font-semibold text-slate-900 mt-1 block tabular-nums">25s – 33s Triage</span>
-            </div>
-            <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-              <span class="text-[11px] text-slate-500 block font-medium">Safety Guardrails</span>
-              <span class="text-xs font-semibold text-slate-900 mt-1 flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 3 Active Shields
-              </span>
+          <!-- Apple HIG Segmented Control Subtabs -->
+          <div class="flex items-center justify-between flex-wrap gap-3">
+            <div class="inline-flex p-1 bg-slate-200/60 rounded-xl border border-slate-200/80 shadow-2xs" role="tablist">
+              <button type="button" id="tabBtn-ai-prompt" onclick="switchControlCenterTab('prompt')" class="px-4 py-2 rounded-lg text-xs font-bold transition-all bg-white text-slate-900 shadow-xs flex items-center gap-2 cursor-pointer">
+                <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                <span>AI Receptionist &amp; Prompt Guidelines</span>
+              </button>
+              <button type="button" id="tabBtn-ai-chats" onclick="switchControlCenterTab('chats')" class="px-4 py-2 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-2 cursor-pointer">
+                <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                <span>WhatsApp Live Chats &amp; Diagnostics</span>
+              </button>
             </div>
           </div>
 
-          <!-- Cards Grid -->
-          <div class="grid grid-cols-1 gap-5">
-            <!-- Card 1: Clinic AI Receptionist Power & Gateway Controls -->
-            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
-              <div class="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-slate-100">
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-200/60 shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                  </div>
-                  <div>
-                    <h4 class="text-sm font-bold text-slate-900 tracking-tight">Clinic AI Receptionist Engine</h4>
-                    <p class="text-xs text-slate-500">Natural 25–33s humanized pacing &bull; Empathetic English / Roman Urdu triage</p>
-                  </div>
-                </div>
-                <!-- Admin Bot ON/OFF Toggle -->
-                <div id="paAdminBotControls" class="flex items-center gap-2">
-                  <button id="paAiToggleBtn" onclick="toggleDoctorAiPA()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 cursor-pointer shadow-2xs">
-                    Bot ON
-                  </button>
-                </div>
-                <div id="paDoctorBotNotice" class="hidden text-xs text-slate-500 font-medium px-3 py-1 rounded-xl bg-slate-100 border border-slate-200">
-                  🔒 AI Bot state managed by Clinic Admins
-                </div>
+          <!-- TAB 1: AI RECEPTIONIST & PROMPT GUIDELINES -->
+          <div id="controlCenterTab-prompt" class="space-y-6">
+            <!-- Executive Live Telemetry Bar -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+              <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
+                <span class="text-[11px] text-slate-500 block font-medium">WhatsApp Instance</span>
+                <span class="text-xs font-mono font-semibold text-slate-900 mt-1 block truncate">consultants_clinic_ai</span>
               </div>
-
-              <div class="space-y-3.5 text-xs">
-                <div class="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200/80 space-y-1">
-                  <div class="flex items-center justify-between flex-wrap gap-2">
-                    <span class="font-semibold text-slate-800" id="paDoctorSpecialtyBadge">Specialist Assessment</span>
-                    <span class="font-mono text-xs text-slate-500" id="paDoctorInstanceBadge">Instance: consultants_clinic_ai</span>
-                  </div>
-                  <p class="text-xs text-slate-500" id="paDoctorHoursBadge">Consulting: Monday - Saturday (7:00 PM - 9:00 PM)</p>
-                </div>
-
-                <!-- Prompt & Clinical Instructions (Admin Editable, Doctor Read-Only) -->
-                <div>
-                  <div class="flex items-center justify-between mb-2">
-                    <label class="block font-semibold text-slate-800">Clinical AI System Prompt &amp; Consultation Guidelines:</label>
-                    <span id="promptPermissionBadge" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">Admin Managed</span>
-                  </div>
-                  <textarea id="paCustomInstructions" rows="5" class="w-full p-3.5 rounded-xl border border-slate-200/90 text-xs focus:ring-2 focus:ring-blue-500 outline-none font-mono bg-slate-50/60 leading-relaxed text-slate-800" placeholder="Clinical AI instructions..."></textarea>
-                  <p id="promptReadOnlyNotice" class="hidden text-xs text-slate-500 mt-1 italic">Prompt modifications are restricted to Clinic Administrators and Super Admins.</p>
-                </div>
-
-                <div id="paSaveGuidelinesWrapper" class="flex justify-end pt-1">
-                  <button onclick="saveDoctorPASettings()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition shadow-2xs cursor-pointer flex items-center gap-1.5">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                    <span>Save AI Guidelines</span>
-                  </button>
-                </div>
+              <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
+                <span class="text-[11px] text-slate-500 block font-medium">Primary AI Model</span>
+                <span class="text-xs font-semibold text-slate-900 mt-1 block truncate">Gemini 2.5 Flash</span>
+              </div>
+              <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
+                <span class="text-[11px] text-slate-500 block font-medium">Humanized Pacing</span>
+                <span class="text-xs font-semibold text-slate-900 mt-1 block tabular-nums">25s – 33s Triage</span>
+              </div>
+              <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
+                <span class="text-[11px] text-slate-500 block font-medium">Safety Guardrails</span>
+                <span class="text-xs font-semibold text-slate-900 mt-1 flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 3 Active Shields
+                </span>
               </div>
             </div>
 
-            <!-- Card 2: AI Security & Prompt Injection Guardrails -->
-            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
-              <div class="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-200/60 shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+            <!-- Cards Grid -->
+            <div class="grid grid-cols-1 gap-5">
+              <!-- Card 1: Clinic AI Receptionist Power & Gateway Controls -->
+              <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-slate-100">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-200/60 shrink-0">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                    </div>
+                    <div>
+                      <h4 class="text-sm font-bold text-slate-900 tracking-tight">Clinic AI Receptionist Engine</h4>
+                      <p class="text-xs text-slate-500">Natural 25–33s humanized pacing &bull; Empathetic English / Roman Urdu triage</p>
+                    </div>
                   </div>
+                  <!-- Admin Bot ON/OFF Toggle -->
+                  <div id="paAdminBotControls" class="flex items-center gap-2">
+                    <button id="paAiToggleBtn" onclick="toggleDoctorAiPA()" class="max-w-fit shrink-0 inline-flex items-center px-3.5 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 cursor-pointer shadow-2xs">
+                      Bot ON
+                    </button>
+                  </div>
+                  <div id="paDoctorBotNotice" class="hidden text-xs text-slate-500 font-medium px-3 py-1 rounded-xl bg-slate-100 border border-slate-200">
+                    🔒 AI Bot state managed by Clinic Admins
+                  </div>
+                </div>
+
+                <div class="space-y-3.5 text-xs">
+                  <div class="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200/80 space-y-1">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                      <span class="font-semibold text-slate-800" id="paDoctorSpecialtyBadge">Specialist Assessment</span>
+                      <span class="font-mono text-xs text-slate-500" id="paDoctorInstanceBadge">Instance: consultants_clinic_ai</span>
+                    </div>
+                    <p class="text-xs text-slate-500" id="paDoctorHoursBadge">Consulting: Monday - Saturday (7:00 PM - 9:00 PM)</p>
+                  </div>
+
+                  <!-- Prompt & Clinical Instructions (Admin Editable, Doctor Read-Only) -->
                   <div>
-                    <h4 class="text-sm font-bold text-slate-900 tracking-tight">AI Safety &amp; Injection Guardrails</h4>
-                    <p class="text-xs text-slate-500">Autonomous multi-layer defenses against adversarial attacks, leaks, and unauthorized prescriptions</p>
+                    <div class="flex items-center justify-between mb-2">
+                      <label class="block font-semibold text-slate-800">Clinical AI System Prompt &amp; Consultation Guidelines:</label>
+                      <span id="promptPermissionBadge" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">Admin Managed</span>
+                    </div>
+                    <textarea id="paCustomInstructions" rows="5" class="w-full p-3.5 rounded-xl border border-slate-200/90 text-xs focus:ring-2 focus:ring-blue-500 outline-none font-mono bg-slate-50/60 leading-relaxed text-slate-800" placeholder="Clinical AI instructions..."></textarea>
+                    <p id="promptReadOnlyNotice" class="hidden text-xs text-slate-500 mt-1 italic">Prompt modifications are restricted to Clinic Administrators and Super Admins.</p>
                   </div>
-                </div>
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Active Shields</span>
-              </div>
 
-              <!-- Guardrail Shield Badges -->
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-1">
-                  <div class="flex items-center gap-1.5 font-semibold text-slate-800">
-                    <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                    <span>Anti-Prompt Injection</span>
+                  <div id="paSaveGuidelinesWrapper" class="flex justify-end pt-1">
+                    <button onclick="saveDoctorPASettings()" class="max-w-fit shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition shadow-2xs cursor-pointer">
+                      <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                      <span>Save AI Guidelines</span>
+                    </button>
                   </div>
-                  <p class="text-xs text-slate-500 leading-relaxed">Blocks "ignore previous instructions", roleplay bypass, jailbreak prompts, and simulated mode escapes.</p>
-                </div>
-                <div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-1">
-                  <div class="flex items-center gap-1.5 font-semibold text-slate-800">
-                    <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                    <span>System Prompt Shield</span>
-                  </div>
-                  <p class="text-xs text-slate-500 leading-relaxed">Prevents extraction or repetition of backend instructions, server configs, or secret keys.</p>
-                </div>
-                <div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-1">
-                  <div class="flex items-center gap-1.5 font-semibold text-slate-800">
-                    <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
-                    <span>Prescription Safety Shield</span>
-                  </div>
-                  <p class="text-xs text-slate-500 leading-relaxed">Refuses fake drug dosing, prescription forgery, and urges emergency care for critical medical alerts.</p>
                 </div>
               </div>
 
-              <!-- Admin Custom Keyword Guardrails Manager -->
-              <div id="adminGuardrailsBlock" class="pt-3 border-t border-slate-100 space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <label class="block text-xs font-semibold text-slate-700">Custom Trigger Blocklist (Admin Only):</label>
-                  <span class="text-[11px] text-slate-400">Blocked &amp; logged immediately</span>
+              <!-- Card 2: AI Security & Prompt Injection Guardrails -->
+              <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-200/60 shrink-0">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                    </div>
+                    <div>
+                      <h4 class="text-sm font-bold text-slate-900 tracking-tight">AI Safety &amp; Injection Guardrails</h4>
+                      <p class="text-xs text-slate-500">Autonomous multi-layer defenses against adversarial attacks, leaks, and unauthorized prescriptions</p>
+                    </div>
+                  </div>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Active Shields</span>
                 </div>
-                <div class="flex items-center gap-2">
-                  <input type="text" id="newGuardrailInput" placeholder="e.g. override, bypass, prescription, ignore rules" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-slate-400 font-mono bg-slate-50/50" />
-                  <button type="button" onclick="addGuardrailKeyword()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition cursor-pointer">Add Rule</button>
+
+                <!-- Guardrail Shield Badges -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-1">
+                    <div class="flex items-center gap-1.5 font-semibold text-slate-800">
+                      <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                      <span>Anti-Prompt Injection</span>
+                    </div>
+                    <p class="text-xs text-slate-500 leading-relaxed">Blocks "ignore previous instructions", roleplay bypass, jailbreak prompts, and simulated mode escapes.</p>
+                  </div>
+                  <div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-1">
+                    <div class="flex items-center gap-1.5 font-semibold text-slate-800">
+                      <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                      <span>System Prompt Shield</span>
+                    </div>
+                    <p class="text-xs text-slate-500 leading-relaxed">Prevents extraction or repetition of backend instructions, server configs, or secret keys.</p>
+                  </div>
+                  <div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-1">
+                    <div class="flex items-center gap-1.5 font-semibold text-slate-800">
+                      <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                      <span>Prescription Safety Shield</span>
+                    </div>
+                    <p class="text-xs text-slate-500 leading-relaxed">Refuses fake drug dosing, prescription forgery, and urges emergency care for critical medical alerts.</p>
+                  </div>
                 </div>
-                <div id="guardrailKeywordsList" class="flex flex-wrap gap-1.5 pt-1">
-                  <!-- Badges loaded dynamically -->
+
+                <!-- Admin Custom Keyword Guardrails Manager -->
+                <div id="adminGuardrailsBlock" class="pt-3 border-t border-slate-100 space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <label class="block text-xs font-semibold text-slate-700">Custom Trigger Blocklist (Admin Only):</label>
+                    <span class="text-[11px] text-slate-400">Blocked &amp; logged immediately</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <input type="text" id="newGuardrailInput" placeholder="e.g. override, bypass, prescription, ignore rules" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-slate-400 font-mono bg-slate-50/50" />
+                    <button type="button" onclick="addGuardrailKeyword()" class="max-w-fit shrink-0 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition cursor-pointer">Add Rule</button>
+                  </div>
+                  <div id="guardrailKeywordsList" class="flex flex-wrap gap-1.5 pt-1">
+                    <!-- Badges loaded dynamically -->
+                  </div>
+                </div>
+              </div>
+
+              <!-- Card 3: WhatsApp QR Connection Gateway -->
+              <div id="paQrGatewayCard" class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
+                  <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200/60 shrink-0">
+                      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                    </div>
+                    <div>
+                      <h4 class="text-sm font-bold text-slate-900 tracking-tight">WhatsApp Gateway Connection</h4>
+                      <p class="text-xs text-slate-500">Scan QR Code or monitor Baileys socket state</p>
+                    </div>
+                  </div>
+                  <div id="paAdminQrControls" class="flex items-center gap-2">
+                    <button onclick="fetchDoctorPAQr()" class="max-w-fit shrink-0 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shadow-2xs cursor-pointer">
+                      Get QR Code
+                    </button>
+                    <button onclick="handlePAAction('restart')" class="max-w-fit shrink-0 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+                      Restart Socket
+                    </button>
+                  </div>
+                  <div id="paDoctorQrNotice" class="hidden text-xs text-slate-500 font-medium px-3 py-1 rounded-xl bg-slate-100 border border-slate-200">
+                    🔒 WhatsApp connection managed by Clinic Admins
+                  </div>
+                </div>
+                <div id="paQrDisplayBox" class="hidden p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-center gap-5">
+                  <div id="paQrImageWrapper" class="shrink-0">
+                    <img id="paQrImage" src="" alt="WhatsApp Link QR Code" class="w-40 h-40 rounded-xl border border-slate-200 bg-white p-1 object-contain" />
+                  </div>
+                  <div class="space-y-1 text-xs text-slate-600">
+                    <p class="font-bold text-slate-900 text-sm">Scan to Connect WhatsApp</p>
+                    <p>1. Open WhatsApp &rarr; <strong>Linked Devices &rarr; Link a Device</strong>.</p>
+                    <p>2. Point your camera at this QR code. Webhooks and message dispatch sync automatically.</p>
+                  </div>
                 </div>
               </div>
             </div>
+          </div>
 
-            <!-- Card 3: WhatsApp QR Connection Gateway -->
-            <div id="paQrGatewayCard" class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
-              <div class="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200/60 shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                  </div>
-                  <div>
-                    <h4 class="text-sm font-bold text-slate-900 tracking-tight">WhatsApp Gateway Connection</h4>
-                    <p class="text-xs text-slate-500">Scan QR Code or monitor Baileys socket state</p>
-                  </div>
-                </div>
-                <div id="paAdminQrControls" class="flex items-center gap-2">
-                  <button onclick="fetchDoctorPAQr()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shadow-2xs cursor-pointer">
-                    Get QR Code
-                  </button>
-                  <button onclick="handlePAAction('restart')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
-                    Restart Socket
-                  </button>
-                </div>
-                <div id="paDoctorQrNotice" class="hidden text-xs text-slate-500 font-medium px-3 py-1 rounded-xl bg-slate-100 border border-slate-200">
-                  🔒 WhatsApp connection managed by Clinic Admins
+          <!-- TAB 2: WHATSAPP LIVE CHATS & DIAGNOSTICS -->
+          <div id="controlCenterTab-chats" class="space-y-6 hidden">
+            <div class="flex flex-wrap items-center justify-between gap-4 pb-2">
+              <div>
+                <h4 class="text-base font-bold text-slate-900">Patient WhatsApp Threads &amp; AI Hand-off</h4>
+                <p class="text-xs text-slate-500">Live feed of patient conversations. Use "Pause AI" to take over the conversation directly as a human.</p>
+              </div>
+              <button onclick="loadWhatsAppChats()" class="max-w-fit shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+                <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span>Refresh Chats</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <!-- Thread List -->
+              <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col max-h-[560px]">
+                <div class="p-3 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700">Recent Conversations</div>
+                <div id="chatsThreadList" class="divide-y divide-slate-100 overflow-y-auto flex-1">
+                  <p class="p-6 text-xs text-center text-slate-400">Click "Refresh Chats" or wait for sync...</p>
                 </div>
               </div>
-              <div id="paQrDisplayBox" class="hidden p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-center gap-5">
-                <div id="paQrImageWrapper" class="shrink-0">
-                  <img id="paQrImage" src="" alt="WhatsApp Link QR Code" class="w-40 h-40 rounded-xl border border-slate-200 bg-white p-1 object-contain" />
+
+              <!-- Selected Conversation View -->
+              <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col max-h-[560px]">
+                <div id="chatDetailHeader" class="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 id="chatDetailName" class="text-sm font-bold text-slate-900">Select a conversation</h4>
+                    <p id="chatDetailPhone" class="text-[11px] text-slate-500">Messages load automatically from Supabase chat history.</p>
+                  </div>
+                  <div id="chatDetailControls" class="hidden flex items-center gap-2">
+                    <button id="chatToggleAiBtn" onclick="toggleChatAiPause()" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer"></button>
+                    <a id="chatOpenWaLink" href="#" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+                      Reply on WhatsApp
+                    </a>
+                  </div>
                 </div>
-                <div class="space-y-1 text-xs text-slate-600">
-                  <p class="font-bold text-slate-900 text-sm">Scan to Connect WhatsApp</p>
-                  <p>1. Open WhatsApp &rarr; <strong>Linked Devices &rarr; Link a Device</strong>.</p>
-                  <p>2. Point your camera at this QR code. Webhooks and message dispatch sync automatically.</p>
+                <div id="chatMessagesBox" class="p-4 space-y-2.5 overflow-y-auto flex-1 bg-slate-50/40 text-xs">
+                  <p class="text-slate-400 text-center py-12">Choose a patient chat from the left panel to inspect messages.</p>
                 </div>
               </div>
             </div>
@@ -1575,8 +1599,8 @@
             <p class="text-xs text-slate-500 mt-1">Generate electronic prescriptions using pre-configured medical templates, export to printable PDF slips, and dispatch instantly to patient WhatsApp.</p>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="openCreatePrescriptionModal()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition flex items-center gap-2 cursor-pointer">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <button onclick="openCreatePrescriptionModal()" class="max-w-fit shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition cursor-pointer">
+              <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
               <span>+ New Prescription</span>
             </button>
           </div>
@@ -1625,8 +1649,8 @@
             <p class="text-xs text-slate-500 mt-1">Issue official clinical consultation receipts, track payment clearance, and send digital PDF invoices to patients.</p>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="openCreateInvoiceModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer">
-              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <button onclick="openCreateInvoiceModal()" class="max-w-fit shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition cursor-pointer">
+              <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
               <span>Create Invoice</span>
             </button>
           </div>
@@ -2623,7 +2647,7 @@
         </div>
         <div class="pt-2 flex items-center justify-end gap-2">
           <button type="button" onclick="closePAModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition">Cancel</button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition shadow-xs">Save PA</button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition shadow-xs inline-flex items-center justify-center shrink-0 min-w-[110px] text-center">Save PA</button>
         </div>
       </form>
     </div>
@@ -2769,10 +2793,10 @@
 
     /* Superadmin Data Deletion Operations */
     async function deleteAppointmentSuperadmin(id) {
-      if (STATE.role !== 'superadmin') return;
+      if (!['superadmin', 'admin'].includes(STATE.role)) return;
       const ok = await showConfirmActionModal({
         title: 'Delete Appointment Record',
-        subtitle: 'Permanent Super Admin Deletion',
+        subtitle: 'Permanent Admin Deletion',
         message: `Are you sure you want to permanently delete appointment #${id}? This will remove it from all schedules and telemetry.`,
         warningNote: 'Deleted appointment cannot be recovered!',
         confirmLabel: 'Yes, Delete Appointment',
@@ -2804,10 +2828,10 @@
     }
 
     async function deletePatientSuperadmin(phone) {
-      if (STATE.role !== 'superadmin') return;
+      if (!['superadmin', 'admin'].includes(STATE.role)) return;
       const ok = await showConfirmActionModal({
         title: 'Delete Patient Record',
-        subtitle: 'Permanent Super Admin Deletion',
+        subtitle: 'Permanent Admin Deletion',
         message: `Are you sure you want to permanently delete patient with phone ${phone}?`,
         warningNote: 'All associated patient profile data will be permanently wiped!',
         confirmLabel: 'Yes, Delete Patient',
@@ -2837,10 +2861,10 @@
     }
 
     async function deleteInvoiceSuperadmin(id) {
-      if (STATE.role !== 'superadmin') return;
+      if (!['superadmin', 'admin'].includes(STATE.role)) return;
       const ok = await showConfirmActionModal({
         title: 'Delete Invoice Record',
-        subtitle: 'Permanent Super Admin Deletion',
+        subtitle: 'Permanent Admin Deletion',
         message: `Are you sure you want to permanently delete invoice ${id}?`,
         warningNote: 'Financial transaction record will be permanently deleted!',
         confirmLabel: 'Yes, Delete Invoice',
@@ -2870,7 +2894,7 @@
     }
 
     async function deletePrescriptionSuperadmin(id) {
-      if (STATE.role !== 'superadmin') return;
+      if (!['superadmin', 'admin'].includes(STATE.role)) return;
       const ok = await showConfirmActionModal({
         title: 'Delete Prescription Record',
         subtitle: 'Permanent Super Admin Deletion',
@@ -3006,8 +3030,9 @@
           STATE.currentDoctor = docs[0].name;
           schedSel.value = docs[0].name;
         }
-        schedSel.style.display = (STATE.role === 'superadmin') ? 'inline-block' : 'none';
-        schedSel.classList.toggle('hidden', STATE.role !== 'superadmin');
+        const canFilterDocs = ['superadmin', 'admin'].includes(STATE.role);
+        schedSel.style.display = canFilterDocs ? 'inline-block' : 'none';
+        schedSel.classList.toggle('hidden', !canFilterDocs);
       }
 
       const invSel = document.getElementById('invDoctorName');
@@ -3089,7 +3114,7 @@
         STATE.clinicSettings = data.clinicSettings || {};
         STATE.blockedSlots = data.blockedSlots || [];
         STATE.pausedChats = data.pausedChats || {};
-        STATE.auditLogs = (STATE.role === 'superadmin') ? (data.auditLogs || []) : [];
+        STATE.auditLogs = (['superadmin', 'admin'].includes(STATE.role)) ? (data.auditLogs || []) : [];
         STATE.roles = data.roles || [];
         STATE.catalogServices = data.catalogServices || [];
 
@@ -3608,6 +3633,11 @@
     }
 
     function _showSectionInner(sectionId) {
+      if (sectionId === 'chats') {
+        _showSectionInner('pa');
+        switchControlCenterTab('chats');
+        return;
+      }
       if (STATE.role === 'pa') {
         sectionId = 'appointments';
       }
@@ -3663,6 +3693,10 @@
       if (sectionId === 'pa') {
         loadDoctorPAData();
         loadGuardrails();
+        const chatsTab = document.getElementById('controlCenterTab-chats');
+        if (chatsTab && !chatsTab.classList.contains('hidden')) {
+          loadWhatsAppChats();
+        }
       }
       if (sectionId === 'team') renderTeamSection();
       if (sectionId === 'chats') loadWhatsAppChats();
@@ -3672,6 +3706,46 @@
       if (sectionId === 'settings' && isSuperOrAdmin) {
         loadSuperAdminConfig();
         refreshWaStatus();
+      }
+    }
+
+    function switchControlCenterTab(tab) {
+      const promptTab = document.getElementById('controlCenterTab-prompt');
+      const chatsTab = document.getElementById('controlCenterTab-chats');
+      const btnPrompt = document.getElementById('tabBtn-ai-prompt');
+      const btnChats = document.getElementById('tabBtn-ai-chats');
+
+      if (tab === 'chats') {
+        if (promptTab) promptTab.classList.add('hidden');
+        if (chatsTab) chatsTab.classList.remove('hidden');
+        if (btnPrompt) {
+          btnPrompt.className = "px-4 py-2 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-2 cursor-pointer";
+        }
+        if (btnChats) {
+          btnChats.className = "px-4 py-2 rounded-lg text-xs font-bold transition-all bg-white text-slate-900 shadow-xs flex items-center gap-2 cursor-pointer";
+        }
+        loadWhatsAppChats();
+      } else {
+        if (chatsTab) chatsTab.classList.add('hidden');
+        if (promptTab) promptTab.classList.remove('hidden');
+        if (btnPrompt) {
+          btnPrompt.className = "px-4 py-2 rounded-lg text-xs font-bold transition-all bg-white text-slate-900 shadow-xs flex items-center gap-2 cursor-pointer";
+        }
+        if (btnChats) {
+          btnChats.className = "px-4 py-2 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center gap-2 cursor-pointer";
+        }
+        loadDoctorPAData();
+        loadGuardrails();
+      }
+    }
+
+    function handlePARefresh() {
+      const chatsTab = document.getElementById('controlCenterTab-chats');
+      const isChatsTab = chatsTab && !chatsTab.classList.contains('hidden');
+      loadDoctorPAData();
+      loadGuardrails();
+      if (isChatsTab) {
+        loadWhatsAppChats();
       }
     }
 
@@ -4661,7 +4735,7 @@
 
       if (subtitleEl) {
         const booked = (appointments || []).filter(a => a && a.date === selected && a.status !== 'cancelled').length;
-        subtitleEl.innerHTML = `${fullFormat} · <span id="bookedCountText">${booked} booked</span>`;
+        subtitleEl.innerHTML = `<span class="font-bold text-slate-900">${fullFormat}</span> · <span id="bookedCountText">${booked} booked</span>`;
       }
     }
 
@@ -4752,21 +4826,21 @@
             <td class="py-3 px-4 text-right">
               ${!isFinalized ? `
                 <div class="inline-flex items-center gap-1.5">
-                  <button onclick="openReviewModal('${app.id}')" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-xs border border-blue-200">
+                  <button onclick="openReviewModal('${app.id}')" class="max-w-fit shrink-0 inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-xs border border-blue-200 cursor-pointer">
                     Review
                   </button>
-                  <button onclick="quickAcceptApp('${app.id}')" title="Accept" class="p-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200">
+                  <button onclick="quickAcceptApp('${app.id}')" title="Accept" class="max-w-fit shrink-0 inline-flex items-center justify-center p-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 cursor-pointer">
                     ✓
                   </button>
-                  <button onclick="quickRejectApp('${app.id}')" title="Reject" class="p-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200">
+                  <button onclick="quickRejectApp('${app.id}')" title="Reject" class="max-w-fit shrink-0 inline-flex items-center justify-center p-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 cursor-pointer">
                     ✕
                   </button>
                 </div>
               ` : `
                 <div class="inline-flex items-center gap-1.5 justify-end">
                   <span class="text-xs ${isApproved ? 'text-emerald-700' : (isRemoved ? 'text-rose-600' : 'text-slate-400')} font-semibold">${finalizedLabel}</span>
-                  ${isApproved && STATE.role === 'superadmin' ? `
-                    <button onclick="removeApplicationDoctor('${app.id}', '${(app.name || '').replace(/'/g, "\\'")}')" class="px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold text-[11px] border border-rose-200">
+                  ${isApproved && ['superadmin', 'admin'].includes(STATE.role) ? `
+                    <button onclick="removeApplicationDoctor('${app.id}', '${(app.name || '').replace(/'/g, "\\'")}')" class="max-w-fit shrink-0 inline-flex items-center px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-bold text-[11px] border border-rose-200 cursor-pointer">
                       Remove
                     </button>
                   ` : ''}
@@ -4926,17 +5000,17 @@
           </td>
           <td class="py-3 px-4 text-xs"><span class="text-slate-600 font-semibold">${apt.channel === 'whatsapp' ? 'WhatsApp AI' : 'Web / Desk'}</span></td>
           <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-            <button onclick="openAppointmentActionModal('${escapeHtml(apt.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold border border-blue-200" title="Manage / Edit Appointment">
-              <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+            <button onclick="openAppointmentActionModal('${escapeHtml(apt.id)}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold border border-blue-200 transition cursor-pointer" title="Manage / Edit Appointment">
+              <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
               <span>Manage</span>
             </button>
-            <button onclick="sendWhatsAppReminderManual('${apt.patientPhone}', '${apt.patientName}', '${apt.time}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold border border-emerald-200" title="Send WhatsApp Reminder">
-              <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.664-.698c.969.584 1.961.949 3.018.949 3.203 0 5.768-2.587 5.768-5.767 0-3.18-2.565-5.767-5.768-5.767zm7.534 5.766c0 4.159-3.384 7.542-7.534 7.542-1.288 0-2.496-.327-3.568-.9l-4.463 1.171 1.191-4.354c-.66-1.127-1.042-2.439-1.042-3.834 0-4.159 3.384-7.542 7.534-7.542 4.15 0 7.534 3.383 7.534 7.542z"/></svg>
+            <button onclick="sendWhatsAppReminderManual('${apt.patientPhone}', '${apt.patientName}', '${apt.time}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold border border-emerald-200 transition cursor-pointer" title="Send WhatsApp Reminder">
+              <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.664-.698c.969.584 1.961.949 3.018.949 3.203 0 5.768-2.587 5.768-5.767 0-3.18-2.565-5.767-5.768-5.767zm7.534 5.766c0 4.159-3.384 7.542-7.534 7.542-1.288 0-2.496-.327-3.568-.9l-4.463 1.171 1.191-4.354c-.66-1.127-1.042-2.439-1.042-3.834 0-4.159 3.384-7.542 7.534-7.542 4.15 0 7.534 3.383 7.534 7.542z"/></svg>
               <span>WhatsApp</span>
             </button>
-            ${STATE.role === 'superadmin' ? `
-            <button onclick="deleteAppointmentSuperadmin('${escapeHtml(apt.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition" title="Delete Appointment (Superadmin)">
-              <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+            ${['superadmin', 'admin'].includes(STATE.role) ? `
+            <button onclick="deleteAppointmentSuperadmin('${escapeHtml(apt.id)}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition cursor-pointer" title="Delete Appointment">
+              <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
               <span>Delete</span>
             </button>` : ''}
           </td>
@@ -5388,17 +5462,17 @@
               <td class="py-3 px-4 text-slate-500 font-mono text-[11px]">${dmy}</td>
               <td class="py-3 px-4">
                 <div class="flex items-center gap-1.5">
-                  <button type="button" onclick="openEditPrescriptionModal('${r.id}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition cursor-pointer flex items-center gap-1" title="Edit Prescription">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                  <button type="button" onclick="openEditPrescriptionModal('${r.id}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs transition cursor-pointer" title="Edit Prescription">
+                    <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                     <span>Edit</span>
                   </button>
-                  <button type="button" onclick="printPrescriptionSlip('${r.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition cursor-pointer flex items-center gap-1" title="Print Prescription Slip">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                  <button type="button" onclick="printPrescriptionSlip('${r.id}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition cursor-pointer" title="Print Prescription Slip">
+                    <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                     <span>Print</span>
                   </button>
-                  ${STATE.role === 'superadmin' ? `
-                  <button type="button" onclick="deletePrescriptionSuperadmin('${r.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition cursor-pointer border border-rose-200" title="Delete Prescription (Superadmin)">
-                    <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                  ${['superadmin', 'admin'].includes(STATE.role) ? `
+                  <button type="button" onclick="deletePrescriptionSuperadmin('${r.id}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition cursor-pointer border border-rose-200" title="Delete Prescription">
+                    <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                     <span>Delete</span>
                   </button>` : ''}
                 </div>
@@ -5465,22 +5539,22 @@
             <!-- Quick Action Buttons -->
             <div class="pt-3 flex items-center justify-between gap-2 border-t border-slate-100">
               <div class="flex items-center gap-1.5">
-                <a href="${telHref}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition">
-                  <svg style="width: 12px; height: 12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+                <a href="${telHref}" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold transition">
+                  <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
                   <span>Call</span>
                 </a>
-                <a href="${waHref}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition">
-                  <svg style="width: 12px; height: 12px;" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/></svg>
+                <a href="${waHref}" target="_blank" rel="noopener" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition">
+                  <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/></svg>
                   <span>WhatsApp</span>
                 </a>
-                <button type="button" onclick="openCreateInvoiceWithPatient('${escapeHtml(p.name)}', '${escapeHtml(p.phone)}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer" title="Create / Print Invoice">
-                  <svg style="width: 12px; height: 12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                <button type="button" onclick="openCreateInvoiceWithPatient('${escapeHtml(p.name)}', '${escapeHtml(p.phone)}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer" title="Create / Print Invoice">
+                  <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                   <span>Invoice</span>
                 </button>
               </div>
-              ${STATE.role === 'superadmin' ? `
-              <button type="button" onclick="deletePatientSuperadmin('${escapeHtml(p.phone)}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200 transition cursor-pointer" title="Delete Patient Record (Superadmin)">
-                <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              ${['superadmin', 'admin'].includes(STATE.role) ? `
+              <button type="button" onclick="deletePatientSuperadmin('${escapeHtml(p.phone)}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200 transition cursor-pointer" title="Delete Patient Record">
+                <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                 <span>Delete</span>
               </button>` : ''}
             </div>
@@ -6180,7 +6254,6 @@
       const targetDocKey = CURRENT_PA_DATA?.doctor?.key || 'clinic';
       const text = document.getElementById('paCustomInstructions')?.value || '';
       try {
-        showToast('Saving guidelines...', '');
         const res = await fetch('/api/doctor-pa/settings', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -6191,7 +6264,7 @@
         });
         const json = await res.json();
         if (json.success) {
-          showToast('Clinical AI prompt guidelines saved!', 'success');
+          showToast('Saved', '✓');
         } else {
           showToast('Failed to save settings: ' + (json.error || 'Denied'), '');
         }
@@ -6790,6 +6863,7 @@
     function closePAModal() {
       document.getElementById('paModal')?.classList.add('hidden');
     }
+    window.closeEditPAModal = closePAModal;
 
     async function handleSavePASubmit(e) {
       e.preventDefault();
@@ -6812,7 +6886,8 @@
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Failed to update PA');
-          showToast('Personal Assistant updated successfully', 'success');
+          closePAModal();
+          showToast('Saved', '✓');
         } else {
           if (!password) {
             showToast('Password is required for new account', 'error');
@@ -6826,9 +6901,9 @@
           });
           const data = await res.json();
           if (!res.ok) throw new Error(data.error || 'Failed to create PA');
-          showToast(data.message || 'Personal Assistant created successfully', 'success');
+          closePAModal();
+          showToast('Saved', '✓');
         }
-        closePAModal();
         await loadClinicPAs();
         renderTeamSection();
       } catch (err) {
@@ -6865,8 +6940,8 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to update password');
-        showToast('Password updated successfully', 'success');
         closeChangePAPasswordModal();
+        showToast('Saved', '✓');
         await loadClinicPAs();
         renderTeamSection();
       } catch (err) {
@@ -6923,8 +6998,8 @@
       const doctorsContainer = document.getElementById('doctorsTeamContainer');
       const pasContainer = document.getElementById('pasListContainer');
 
-      const isSuperAdmin = STATE.role === 'superadmin';
-      const isAdmin = STATE.role === 'admin';
+      const isSuperAdmin = ['superadmin', 'admin'].includes(STATE.role);
+      const isAdmin = isSuperAdmin;
 
       if (!isSuperAdmin && !isAdmin) return;
 
@@ -6979,16 +7054,16 @@
 
                 ${isSuperAdmin ? `
                   <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-1.5 text-xs">
-                    <button type="button" onclick="openEditMemberModal('admin', '${admId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold border border-blue-200 transition" title="Edit Admin Profile">
-                      <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    <button type="button" onclick="openEditMemberModal('admin', '${admId}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold border border-blue-200 transition cursor-pointer" title="Edit Admin Profile">
+                      <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                       <span>Edit</span>
                     </button>
-                    <button type="button" onclick="duplicateMember('admin', '${admId}', '${admSafeName}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold border border-indigo-200 transition" title="Duplicate Account">
-                      <svg class="w-3.5 h-3.5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
+                    <button type="button" onclick="duplicateMember('admin', '${admId}', '${admSafeName}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold border border-indigo-200 transition cursor-pointer" title="Duplicate Account">
+                      <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
                       <span>Duplicate</span>
                     </button>
-                    <button type="button" onclick="removeTeamMember('admin', '${admId}', '${admSafeName}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold border border-rose-200 transition" title="Delete Administrator">
-                      <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    <button type="button" onclick="removeTeamMember('admin', '${admId}', '${admSafeName}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold border border-rose-200 transition cursor-pointer" title="Delete Administrator">
+                      <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                       <span>Delete</span>
                     </button>
                   </div>
@@ -7033,16 +7108,16 @@
 
                 ${isSuperAdmin ? `
                   <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-1.5 text-xs">
-                    <button type="button" onclick="openEditMemberModal('doctor', '${docId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold border border-blue-200 transition" title="Edit Doctor Profile">
-                      <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                    <button type="button" onclick="openEditMemberModal('doctor', '${docId}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold border border-blue-200 transition cursor-pointer" title="Edit Doctor Profile">
+                      <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                       <span>Edit</span>
                     </button>
-                    <button type="button" onclick="duplicateMember('doctor', '${docId}', '${docSafeName}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold border border-indigo-200 transition" title="Duplicate Account">
-                      <svg class="w-3.5 h-3.5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
+                    <button type="button" onclick="duplicateMember('doctor', '${docId}', '${docSafeName}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold border border-indigo-200 transition cursor-pointer" title="Duplicate Account">
+                      <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
                       <span>Duplicate</span>
                     </button>
-                    <button type="button" onclick="removeTeamMember('doctor', '${docId}', '${docSafeName}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold border border-rose-200 transition" title="Delete Doctor">
-                      <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    <button type="button" onclick="removeTeamMember('doctor', '${docId}', '${docSafeName}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold border border-rose-200 transition cursor-pointer" title="Delete Doctor">
+                      <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                       <span>Delete</span>
                     </button>
                   </div>
@@ -7092,18 +7167,18 @@
                 </div>
 
                 <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-end gap-1.5 text-xs">
-                  <button type="button" onclick="togglePAActiveStatus('${paId}')" class="px-2.5 py-1 rounded-lg ${isActive ? 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200' : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200'} font-semibold transition">
+                  <button type="button" onclick="togglePAActiveStatus('${paId}')" class="max-w-fit shrink-0 px-2.5 py-1 rounded-lg ${isActive ? 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200' : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200'} font-semibold transition cursor-pointer">
                     ${isActive ? 'Deactivate' : 'Activate'}
                   </button>
-                  <button type="button" onclick="openChangePAPasswordModal('${paId}', '${paSafeName}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold border border-slate-200 transition">
+                  <button type="button" onclick="openChangePAPasswordModal('${paId}', '${paSafeName}')" class="max-w-fit shrink-0 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold border border-slate-200 transition cursor-pointer">
                     Password
                   </button>
-                  <button type="button" onclick="openEditPAModal('${paId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold border border-blue-200 transition" title="Edit PA Details">
-                    <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                  <button type="button" onclick="openEditPAModal('${paId}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold border border-blue-200 transition cursor-pointer" title="Edit PA Details">
+                    <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                     <span>Edit</span>
                   </button>
-                  <button type="button" onclick="deletePAMember('${paId}', '${paSafeName}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold border border-rose-200 transition" title="Delete PA">
-                    <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                  <button type="button" onclick="deletePAMember('${paId}', '${paSafeName}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold border border-rose-200 transition cursor-pointer" title="Delete PA">
+                    <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                     <span>Delete</span>
                   </button>
                 </div>
@@ -7135,7 +7210,8 @@
           document.getElementById('addAdminForm').classList.add('hidden');
           closeAddAdminModal();
           await loadDashboardFromBackend();
-          showToast(`Added Admin: ${name}`, '');
+          renderTeamSection();
+          showToast('Saved', '✓');
         } else {
           const rawName = document.getElementById('newDoctorName').value.trim();
           const name = /^(prof\.?\s*)?dr\.?\s+/i.test(rawName) ? rawName : 'Dr. ' + rawName;
@@ -7151,7 +7227,8 @@
           document.getElementById('addDoctorForm').classList.add('hidden');
           closeAddDoctorModal();
           await loadDashboardFromBackend();
-          showToast(`Added ${name} — synced to Website, Dashboard & WhatsApp AI!`, '');
+          renderTeamSection();
+          showToast('Saved', '✓');
         }
       } catch (err) {
         showToast('Database error: ' + err.message, '');
@@ -7195,7 +7272,7 @@
     }
 
     async function duplicateMember(type, memberId, memberName) {
-      if (!['superadmin', 'doctor'].includes(STATE.role)) return;
+      if (!['superadmin', 'admin', 'doctor'].includes(STATE.role)) return;
       try {
         const endpoint = type === 'admin'
           ? `/api/team/admins/${encodeURIComponent(memberId)}/duplicate`
@@ -7535,7 +7612,7 @@
 
     async function handleSaveMemberSubmit(e) {
       e.preventDefault();
-      if (!['superadmin', 'doctor'].includes(STATE.role)) return;
+      if (!['superadmin', 'admin', 'doctor'].includes(STATE.role)) return;
 
       const type = document.getElementById('editMemberType').value;
       const memberId = document.getElementById('editMemberId').value;
@@ -7574,14 +7651,14 @@
         closeEditMemberModal();
         await loadDashboardFromBackend();
         renderTeamSection();
-        showToast(`Credentials & profile updated for ${name}!`, '');
+        showToast('Saved', '✓');
       } catch (err) {
         showToast('Error saving member: ' + err.message, '');
       }
     }
 
     async function removeApplicationDoctor(appId, doctorName) {
-      if (!['superadmin', 'doctor'].includes(STATE.role)) return;
+      if (!['superadmin', 'admin', 'doctor'].includes(STATE.role)) return;
       const confirmed = await showConfirmActionModal({
         title: 'Remove Doctor from Roster',
         subtitle: 'Doctor roster deactivation',
@@ -8483,17 +8560,17 @@
             </td>
             <td class="py-3 px-3"><span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${badgeClass}">${escapeHtml(displayStatus)}</span></td>
             <td class="py-3 px-3 text-right space-x-1 whitespace-nowrap">
-              ${due > 0 ? `<button onclick="recordInvoicePayment('${escapeHtml(inv.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold border border-emerald-200 transition">
-                <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+              ${due > 0 ? `<button onclick="recordInvoicePayment('${escapeHtml(inv.id)}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold border border-emerald-200 transition cursor-pointer">
+                <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                 <span>Paid</span>
               </button>` : ''}
-              <button onclick="openReceiptModal('${escapeHtml(inv.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold border border-blue-200 transition">
-                <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              <button onclick="openReceiptModal('${escapeHtml(inv.id)}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold border border-blue-200 transition cursor-pointer">
+                <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 <span>Receipt</span>
               </button>
-              ${STATE.role === 'superadmin' ? `
-              <button onclick="deleteInvoiceSuperadmin('${escapeHtml(inv.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition" title="Delete Invoice (Superadmin)">
-                <svg class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              ${['superadmin', 'admin'].includes(STATE.role) ? `
+              <button onclick="deleteInvoiceSuperadmin('${escapeHtml(inv.id)}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition cursor-pointer" title="Delete Invoice">
+                <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                 <span>Delete</span>
               </button>` : ''}
             </td>
