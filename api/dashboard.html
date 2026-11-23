@@ -6177,7 +6177,7 @@
     }
 
     async function saveDoctorPASettings() {
-      const targetDocKey = CURRENT_PA_DATA?.doctor?.key || '';
+      const targetDocKey = CURRENT_PA_DATA?.doctor?.key || 'clinic';
       const text = document.getElementById('paCustomInstructions')?.value || '';
       try {
         showToast('Saving guidelines...', '');
@@ -6210,7 +6210,8 @@
         const res = await fetch('/api/admin/guardrails');
         if (!res.ok) return;
         const data = await res.json();
-        CURRENT_GUARDRAILS = data;
+        const blocklist = (data.guardrails && (data.guardrails.customBlocklist || data.guardrails.blocklist)) || data.blocklist || data.customBlocklist || [];
+        CURRENT_GUARDRAILS = { ...data, blocklist };
         renderGuardrailsList();
       } catch (err) {
         console.warn('Failed to load guardrails', err);
@@ -6248,12 +6249,13 @@
         const res = await fetch('/api/admin/guardrails', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ blocklist: updated })
+          body: JSON.stringify({ blocklist: updated, customBlocklist: updated })
         });
         const data = await res.json();
         if (data.success) {
           input.value = '';
-          CURRENT_GUARDRAILS.blocklist = data.blocklist || updated;
+          const returnedList = (data.guardrails && (data.guardrails.customBlocklist || data.guardrails.blocklist)) || data.blocklist || data.customBlocklist || updated;
+          CURRENT_GUARDRAILS.blocklist = returnedList;
           renderGuardrailsList();
           showToast('Guardrail rule added', 'success');
         } else {
@@ -6271,11 +6273,12 @@
         const res = await fetch('/api/admin/guardrails', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ blocklist: updated })
+          body: JSON.stringify({ blocklist: updated, customBlocklist: updated })
         });
         const data = await res.json();
         if (data.success) {
-          CURRENT_GUARDRAILS.blocklist = data.blocklist || updated;
+          const returnedList = (data.guardrails && (data.guardrails.customBlocklist || data.guardrails.blocklist)) || data.blocklist || data.customBlocklist || updated;
+          CURRENT_GUARDRAILS.blocklist = returnedList;
           renderGuardrailsList();
           showToast('Guardrail rule removed', 'success');
         }

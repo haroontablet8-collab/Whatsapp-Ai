@@ -453,6 +453,12 @@ CREATE TABLE IF NOT EXISTS public.invoices (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.system_stores (
+    key TEXT PRIMARY KEY,
+    data JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- ------------------------------------------------------------------------------
 -- TRANSACTIONAL CONCURRENCY FUNCTION: fn_book_appointment
 -- ------------------------------------------------------------------------------

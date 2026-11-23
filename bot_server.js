@@ -169,12 +169,24 @@ async function saveRuntimeConfig(updates) {
   return next;
 }
 
-// Generic Supabase System Store (uses dedicated internal keys in patients table)
+// Generic Supabase System Store (supports dedicated system_stores table and resilient patients table fallback)
 const MEMORY_STORE_FALLBACK = {};
 
 async function getSystemStore(key, fallbackValue) {
   const storePhone = `__STORE_${key}__`;
   if (supabase) {
+    try {
+      const { data: ssData, error: ssErr } = await supabase
+        .from('system_stores')
+        .select('data')
+        .eq('key', key)
+        .maybeSingle();
+      if (!ssErr && ssData && ssData.data !== undefined) {
+        MEMORY_STORE_FALLBACK[key] = ssData.data;
+        return ssData.data;
+      }
+    } catch (e) {}
+
     try {
       const { data } = await supabase
         .from('patients')
@@ -207,6 +219,21 @@ async function getSystemStoresBatch(keyFallbackMap) {
 
   if (supabase && keys.length > 0) {
     try {
+      const { data: ssData, error: ssErr } = await supabase
+        .from('system_stores')
+        .select('key, data')
+        .in('key', keys);
+      if (!ssErr && Array.isArray(ssData)) {
+        ssData.forEach(row => {
+          if (row.key && row.data !== undefined) {
+            MEMORY_STORE_FALLBACK[row.key] = row.data;
+            result[row.key] = row.data;
+          }
+        });
+      }
+    } catch (e) {}
+
+    try {
       const storePhones = keys.map(k => `__STORE_${k}__`);
       const { data } = await supabase
         .from('patients')
@@ -219,8 +246,10 @@ async function getSystemStoresBatch(keyFallbackMap) {
         if (!m || !(m[1] in keyFallbackMap)) return;
         try {
           const parsed = JSON.parse(row.notes);
-          MEMORY_STORE_FALLBACK[m[1]] = parsed;
-          result[m[1]] = parsed;
+          if (result[m[1]] === undefined || JSON.stringify(result[m[1]]) === JSON.stringify(keyFallbackMap[m[1]])) {
+            MEMORY_STORE_FALLBACK[m[1]] = parsed;
+            result[m[1]] = parsed;
+          }
         } catch (e) {}
       });
     } catch (e) {
@@ -234,12 +263,24 @@ async function saveSystemStore(key, value) {
   const storePhone = `__STORE_${key}__`;
   MEMORY_STORE_FALLBACK[key] = value;
   if (supabase) {
-    await supabase.from('patients').upsert([{
-      phone: storePhone,
-      full_name: `System Store ${key}`,
-      notes: JSON.stringify(value),
-      last_seen: new Date().toISOString()
-    }], { onConflict: 'phone' });
+    try {
+      await supabase.from('system_stores').upsert([{
+        key: key,
+        data: value,
+        updated_at: new Date().toISOString()
+      }], { onConflict: 'key' });
+    } catch (e) {}
+
+    try {
+      await supabase.from('patients').upsert([{
+        phone: storePhone,
+        full_name: `System Store ${key}`,
+        notes: JSON.stringify(value),
+        last_seen: new Date().toISOString()
+      }], { onConflict: 'phone' });
+    } catch (e) {
+      console.warn(`⚠️ Store write warning (${key}):`, e.message);
+    }
   }
   return value;
 }
@@ -1305,7 +1346,7 @@ async function buildClinicSystemPrompt() {
     const threeDaysStr = new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0];
 
     const [stores, upcomingRes] = await Promise.all([
-      getSystemStoresBatch({ BLOCKED_SLOTS: [], CLINIC_SETTINGS: {} }),
+      getSystemStoresBatch({ BLOCKED_SLOTS: [], CLINIC_SETTINGS: {}, SYSTEM_AI_CONFIG: {}, DOCTOR_PA_SETTINGS: {} }),
       supabase
         ? supabase
             .from('appointments')
@@ -1318,6 +1359,8 @@ async function buildClinicSystemPrompt() {
 
     const blockedSlots = stores.BLOCKED_SLOTS || [];
     const clinicSettings = stores.CLINIC_SETTINGS || {};
+    const aiConfig = stores.SYSTEM_AI_CONFIG || {};
+    const paSettings = stores.DOCTOR_PA_SETTINGS || {};
     reviewMode = clinicSettings && clinicSettings.appointmentApprovalOption === 'review';
 
     (Array.isArray(blockedSlots) ? blockedSlots : []).forEach(b => {
@@ -1379,7 +1422,8 @@ CORE OPERATIONAL RULES:
    - JUMP DIRECTLY TO THE ANSWER:
      * If asked about doctor timings -> State the timing directly in 1 short sentence (e.g., "Prof. Dr. Saqib Bajwa is available Monday to Saturday, 7:00 PM – 9:00 PM.").
      * If asked about fees -> State directly in 1 short sentence (e.g., "Consultation fee details are communicated upon appointment review.").
-     * If booking an appointment -> Ask for patient name and preferred date directly in 1 short line.
+     * If booking an appointment -> Ask for patient name and consultation date directly in 1 short line.
+     * STRICT MANDATE: NEVER ask "what is your preferred time?" or "what time suits you?". Clinic consultation hours are standard (7:00 PM – 9:00 PM, Monday to Saturday). Directly allocate the earliest available evening slot (7:00 PM or next open slot) or state the clinic schedule directly.
    - Answer ONLY what the patient directly asked. NEVER recite doctor CVs, credentials, unsolicited lists, or hospital backgrounds unless specifically asked.
    - NEVER repeat "Assalam-o-Alaikum", "Hello", or greetings if a conversation is already underway.
    - Never use long disclaimers. Get straight to the point.
@@ -1408,7 +1452,8 @@ ${unavailableLines.length > 0 ? unavailableLines.join('\n') : '- No pre-booked c
 
 6. BOOKING & RESCHEDULE PROTOCOL:
    - When a patient requests an appointment with any consultant doctor or for ultrasound/diagnostics:
-     Collect or confirm: (1) Patient Full Name, (2) Consultant Doctor or Service requested, (3) Preferred Consultation Date & Time (evening slot 7:00 PM - 9:00 PM).
+     Collect or confirm: (1) Patient Full Name, (2) Consultant Doctor or Service requested, (3) Consultation Date.
+     DO NOT ask the patient for their preferred time; directly assign the earliest available slot within standard hours (7:00 PM - 9:00 PM, Mon-Sat).
      When confirming the booking, clearly state in 1-2 direct sentences:
      "Your appointment with [Doctor Name] is confirmed for [Date] at [Time] (Booking Ref: #[Code]). Please arrive 10 minutes prior to your slot at R-6 Plaza, Main Canal Road, Lahore. Your official digital slip has been sent above."
      MANDATORILY append this invisible tag at the very end of your response:
@@ -1416,7 +1461,22 @@ ${unavailableLines.length > 0 ? unavailableLines.join('\n') : '- No pre-booked c
    - If the patient requests to reschedule an existing booking:
      [RESCHEDULE_REQUEST: {"patient_name": "Patient Name", "doctor_name": "Doctor Name", "requested_date": "YYYY-MM-DD", "requested_time": "19:00:00", "reason": "Patient request"}]
 
-7. STRICTLY REACTIVE: Only respond to incoming patient messages. Never promise automated outbound reminders.`;
+7. STRICT TIME RULE (DO NOT ASK FOR PREFERRED TIME):
+   - You must NEVER ask "what is your preferred time?", "what time suits you?", or "which time do you prefer?".
+   - Standard specialist hours are 7:00 PM – 9:00 PM, Monday to Saturday. Always assign the earliest available slot (e.g. 7:00 PM) directly or state the standard schedule.
+
+8. STRICTLY REACTIVE: Only respond to incoming patient messages. Never promise automated outbound reminders.`;
+
+  const customClinicInstructions = String(
+    aiConfig.instructions || aiConfig.prompt || aiConfig.systemPrompt || aiConfig.customInstructions ||
+    (paSettings.clinic && paSettings.clinic.instructions) || ''
+  ).trim();
+
+  if (customClinicInstructions) {
+    prompt += `\n\nADMIN CLINICAL SYSTEM GUIDELINES & CUSTOM INSTRUCTIONS (ACTIVE HIGH PRIORITY):\n${customClinicInstructions}`;
+  }
+
+  return prompt;
 }
 
 // 4.1 TAILORED DOCTOR PERSONAL ASSISTANT (PA) SYSTEM PROMPT
@@ -1478,7 +1538,8 @@ YOUR ROLE & VOICE:
    - JUMP DIRECTLY TO THE ANSWER:
      * If asked about consultation timings -> "Consultations are Monday to Saturday, 7:00 PM – 9:00 PM via online video."
      * If asked about fee -> "Consultation fee details are shared upon appointment confirmation."
-     * If booking -> Ask for patient name and preferred date directly in 1 short sentence.
+     * If booking -> Ask for patient name and consultation date directly in 1 short sentence.
+     * STRICT MANDATE: NEVER ask "what is your preferred time?" or "what time suits you?". Video consultations are strictly Monday to Saturday, 7:00 PM to 9:00 PM. Automatically allocate 7:00 PM (or earliest available slot).
    - Never repeat greetings if a conversation is already underway.
    - Keep tone polite, direct, and very brief.
 
@@ -1510,7 +1571,7 @@ YOUR ROLE & VOICE:
    - Keep replies concise, comforting, and clear.
 
 4. APPOINTMENT SCHEDULING (FOR PROF. DR. SAQIB BAJWA ONLY):
-   - Coordinate their preferred date, time (Mon-Sat 7:00 PM - 9:00 PM), and mode (Strictly Online Video Consultation).
+   - Coordinate consultation date and mode (Strictly Online Video Consultation). DO NOT ask for preferred time; allocate 7:00 PM (or earliest available evening slot) directly.
    - Collect their full patient name.
    - Confirm the appointment directly in 1 short sentence:
      "Your online video consultation with Prof. Dr. Saqib Bajwa is confirmed for [Date] at [Time]. Your official booking slip has been sent above."
@@ -1548,7 +1609,7 @@ YOUR ROLE & VOICE:
    - TALK LESS! Do NOT be chatty or wordy. Avoid lengthy introductory speeches or unsolicited CV reciting.
    - MAXIMUM LENGTH: Strictly 1 to 2 direct sentences per message (under 25 words total).
    - Only answer the direct question asked.
-   - If a patient asks about booking, give the hours in 1 short line and ask for their preferred time or name.
+   - If a patient asks about booking, state the hours in 1 short line and ask for their name and consultation date. NEVER ask for preferred time; assign the earliest available slot directly.
    - Keep tone gentle, direct, and very brief.
 
 1. PERSONAL REPRESENTATIVE & GREETING RULE:
@@ -1569,7 +1630,7 @@ ${doctorSpecificRules}
 
 4. APPOINTMENT BOOKING FOR ${docName.toUpperCase()}:
    - When the patient requests an appointment with ${docName}:
-     * Coordinate their preferred date and time (Mon-Sat 7:00 PM - 9:00 PM).
+     * Coordinate consultation date and patient name. DO NOT ask for preferred time; assign the earliest available slot during 7:00 PM - 9:00 PM directly.
      * Confirm their full name.
      * Confirm the appointment directly: "Your appointment with ${docName} is confirmed for [Date] at [Time]. Your official booking slip has been sent above."
      * MANDATORILY append this invisible data tag at the very end of your response:
@@ -2007,12 +2068,13 @@ async function sendWhatsAppMedia(remoteJid, mediaPayload, serverUrl, instance, a
 
   const rawMedia = String(mediaPayload.media || mediaPayload.base64 || mediaPayload.mediaUrl || '').trim();
   const isUrl = /^https?:\/\//i.test(rawMedia);
+  const mimetype = mediaPayload.mimetype || 'image/png';
   const cleanBase64 = isUrl ? '' : rawMedia.replace(/^data:[^;]+;base64,/, '');
-  const effectiveMedia = isUrl ? rawMedia : cleanBase64;
+  const dataUriBase64 = cleanBase64 ? `data:${mimetype};base64,${cleanBase64}` : '';
+  const effectiveMedia = isUrl ? rawMedia : (rawMedia.startsWith('data:') ? rawMedia : (dataUriBase64 || cleanBase64));
   const fileName = mediaPayload.fileName || 'consultants-clinic-receipt.png';
   const caption = mediaPayload.caption || '';
   const mediatype = mediaPayload.mediatype || 'image';
-  const mimetype = mediaPayload.mimetype || 'image/png';
 
   if (isMindApi) {
     const mindUrl = `${cleanBase}/api/send`;
@@ -2574,6 +2636,64 @@ async function logBookingToGoogleSheet(patientName, patientPhone, doctorName, da
   }
 }
 
+// ==================================================
+// MULTI-TURN CHAT CONVERSATION MEMORY ENGINE
+// Retains at least 16-20 recent messages in context so patient details,
+// doctor requests, and symptoms are never lost during extended multi-turn bookings.
+// ==================================================
+const IN_MEMORY_CHAT_HISTORY = new Map();
+
+async function getSessionHistory(phoneOrJid, limit = 20) {
+  if (!phoneOrJid) return [];
+  const normalized = normalizeWhatsAppPhone(phoneOrJid);
+  const candidates = [String(phoneOrJid).trim()];
+  if (normalized && !candidates.includes(normalized)) candidates.push(normalized);
+  if (normalized && !phoneOrJid.includes('@')) candidates.push(`${normalized}@s.whatsapp.net`);
+
+  let dbHistory = [];
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from('chat_history')
+        .select('role, content, created_at')
+        .in('patient_phone', candidates)
+        .order('created_at', { ascending: false })
+        .limit(limit);
+
+      if (!error && data && data.length > 0) {
+        dbHistory = data.reverse();
+      }
+    } catch (e) {
+      console.warn('⚠️ getSessionHistory database note:', e.message);
+    }
+  }
+
+  const mem = IN_MEMORY_CHAT_HISTORY.get(phoneOrJid) || (normalized ? IN_MEMORY_CHAT_HISTORY.get(normalized) : null) || [];
+  if (dbHistory.length > 0) {
+    IN_MEMORY_CHAT_HISTORY.set(phoneOrJid, dbHistory.slice(-limit));
+    if (normalized) IN_MEMORY_CHAT_HISTORY.set(normalized, dbHistory.slice(-limit));
+    return dbHistory;
+  }
+  return mem.slice(-limit);
+}
+
+function recordSessionMessage(phoneOrJid, role, content) {
+  if (!phoneOrJid || !content) return;
+  const normalized = normalizeWhatsAppPhone(phoneOrJid);
+  const item = {
+    role: role === 'assistant' || role === 'model' ? 'assistant' : 'user',
+    content: String(content).trim(),
+    created_at: new Date().toISOString()
+  };
+
+  [phoneOrJid, normalized].filter(Boolean).forEach(key => {
+    const arr = IN_MEMORY_CHAT_HISTORY.get(key) || [];
+    arr.push(item);
+    if (arr.length > 40) arr.shift();
+    IN_MEMORY_CHAT_HISTORY.set(key, arr);
+  });
+}
+
 // ==========================================
 // 8A. META WHATSAPP CLOUD API WEBHOOK (Calls & Messages)
 // ==========================================
@@ -2644,26 +2764,14 @@ const handleMetaWebhookPost = async (req, res) => {
           // Process with Gemini 3.8 Flash (Texting AI + STS Audio)
           console.log(`🤖 [GEMINI 3.8] Processing Meta WhatsApp ${audioBase64 ? 'Voice' : 'Text'} from ${pushName} (${fromPhone})...`);
           
-          let recentHistory = [];
-          if (supabase) {
-            try {
-              const { data: hist } = await supabase
-                .from('chat_history')
-                .select('role, content')
-                .eq('patient_phone', fromPhone)
-                .order('created_at', { ascending: false })
-                .limit(6);
-              if (hist && hist.length > 0) {
-                recentHistory = hist.reverse();
-              }
-            } catch (hErr) {
-              console.warn('History fetch note:', hErr.message);
-            }
-          }
+          const recentHistory = await getSessionHistory(fromPhone, 20);
 
           const runtimeCfg = await getRuntimeConfig();
           const rawReply = await callGemini(pushName, incomingText, recentHistory, audioBase64, runtimeCfg);
           const cleanReply = formatWhatsAppCleanText(rawReply, recentHistory.length > 0);
+
+          recordSessionMessage(fromPhone, 'user', incomingText);
+          recordSessionMessage(fromPhone, 'assistant', cleanReply);
 
           // Save chat history to Supabase
           if (supabase) {
@@ -2916,6 +3024,7 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
     const pausedChats = await getSystemStore('PAUSED_CHATS', {});
     if (pausedChats && pausedChats[remoteJid] && pausedChats[remoteJid].paused) {
       console.log(`🤝 [HUMAN HANDOFF] AI paused for ${remoteJid}; logging inbound message only.`);
+      recordSessionMessage(remoteJid, 'user', incomingText);
       if (supabase) {
         await supabase.from('chat_history').insert([
           { patient_phone: remoteJid, role: 'user', content: incomingText }
@@ -2931,27 +3040,9 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
     // Background asynchronous execution preserved safely by Vercel waitUntil
     waitUntil((async () => {
       try {
-        // Retrieve chat history within a sliding 4-day window (3-5 days range)
-    let recentHistory = [];
-    if (supabase) {
-      const CONTEXT_WINDOW_DAYS = 4;
-      const cutoffDate = new Date(Date.now() - CONTEXT_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
-
-      const { data: history } = await supabase
-        .from('chat_history')
-        .select('role, content, created_at')
-        .eq('patient_phone', remoteJid)
-        .gte('created_at', cutoffDate)
-        .order('created_at', { ascending: false })
-        .limit(25);
-
-      if (history && history.length > 0) {
-        recentHistory = history.reverse();
-        console.log(`🧠 [CONTEXT] Loaded ${recentHistory.length} messages within the last ${CONTEXT_WINDOW_DAYS} days for ${remoteJid}`);
-      } else {
-        console.log(`🌱 [FRESH CONTEXT] No messages within the last ${CONTEXT_WINDOW_DAYS} days; treating as fresh conversation.`);
-      }
-    }
+        // Retrieve multi-turn chat history (retains at least 20 messages for full booking context)
+        const recentHistory = await getSessionHistory(remoteJid, 20);
+        console.log(`🧠 [CONTEXT] Loaded ${recentHistory.length} messages for ${remoteJid}`);
 
     // Call Google Gemini Flash Lite
     console.log(`🤖 [GEMINI] Generating response ${audioBase64 ? '(with Voice Audio)' : ''} ${matchedDoctor ? `(Personal Assistant for ${matchedDoctor.name})` : '(Clinic Desk)'}...`);
@@ -3134,6 +3225,10 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
         cleanReplyText = `✓ Booking confirmed with ${latestBookedSummary.doctorName} for ${formatDateDMY(latestBookedSummary.appointmentDate) || latestBookedSummary.appointmentDate} at ${latestBookedSummary.appointmentTime}${bCode}. Your official receipt slip has been sent above.\n\n` + cleanReplyText;
       }
     }
+
+    // Record multi-turn history into memory and persistent database
+    recordSessionMessage(remoteJid, 'user', incomingText);
+    recordSessionMessage(remoteJid, 'assistant', cleanReplyText);
 
     // Save chat history & deliver reply to patient in parallel to stay well under Vercel 30s timeout
     const historyPromise = supabase
@@ -7432,9 +7527,45 @@ app.get('/api/doctor-pa/status', requireRole('superadmin', 'admin', 'doctor', 'p
     } else if (user.role === 'pa') {
       targetDocKey = user.assignedDoctorKey || 'dr_saqib';
     } else if (user.role === 'superadmin' || user.role === 'admin') {
-      targetDocKey = (req.query.doctorKey || 'dr_saqib').toLowerCase();
+      targetDocKey = (req.query.doctorKey || 'clinic').toLowerCase();
     } else {
       return res.status(403).json({ error: 'Forbidden' });
+    }
+
+    // List of all profiles for Super Admin dropdown
+    const allDoctors = [
+      { key: 'clinic', name: 'Consultants Clinic AI (General Reception)', specialty: 'Clinic Front-Desk & Triage' },
+      ...Object.keys(unified)
+        .filter(k => unified[k].role === 'doctor')
+        .map(k => ({ key: k, name: unified[k].name, specialty: unified[k].specialty }))
+    ];
+
+    if (['clinic', 'clinic_ai', 'general'].includes(targetDocKey)) {
+      const [aiConfig, paSettings, paPausedMap] = await Promise.all([
+        getSystemStore('SYSTEM_AI_CONFIG', {}),
+        getSystemStore('DOCTOR_PA_SETTINGS', {}),
+        getSystemStore('DOCTOR_PA_PAUSED', {})
+      ]);
+      const isAiPaused = Boolean(paPausedMap['clinic']);
+      const activeInstructions = aiConfig.instructions || aiConfig.prompt || (paSettings.clinic && paSettings.clinic.instructions) || '';
+
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({
+        success: true,
+        doctor: {
+          key: 'clinic',
+          name: 'Consultants Clinic AI (General Reception)',
+          specialty: 'Clinical Front-Desk Receptionist',
+          phone: '03210420707',
+          username: 'clinic'
+        },
+        instanceName: 'consultants_clinic_ai',
+        connectionState: 'open',
+        isAiPaused,
+        settings: { instructions: activeInstructions },
+        chats: [],
+        allDoctors: ['superadmin', 'admin'].includes(user.role) ? allDoctors : []
+      });
     }
 
     const doctor = unified[targetDocKey] || DOCTOR_ACCOUNTS[targetDocKey];
@@ -7620,18 +7751,123 @@ app.post('/api/doctor-pa/settings', requireRole('superadmin', 'admin'), async (r
 
     const targetDocKey = (req.body.doctorKey || 'dr_saqib').toLowerCase();
     const { instructions, fee } = req.body || {};
+    const cleanInstructions = String(instructions || '').trim();
 
     const paSettings = await getSystemStore('DOCTOR_PA_SETTINGS', {});
     paSettings[targetDocKey] = {
       ...(paSettings[targetDocKey] || {}),
-      instructions: String(instructions || '').trim(),
+      instructions: cleanInstructions,
       fee: fee ? Number(fee) : null,
       updatedAt: new Date().toISOString()
     };
     await saveSystemStore('DOCTOR_PA_SETTINGS', paSettings);
+
+    // If saving for general clinic receptionist, also sync with SYSTEM_AI_CONFIG
+    if (['clinic', 'clinic_ai', 'general', 'all'].includes(targetDocKey)) {
+      const aiConfig = await getSystemStore('SYSTEM_AI_CONFIG', {});
+      aiConfig.instructions = cleanInstructions;
+      aiConfig.prompt = cleanInstructions;
+      aiConfig.systemPrompt = cleanInstructions;
+      aiConfig.updatedAt = new Date().toISOString();
+      await saveSystemStore('SYSTEM_AI_CONFIG', aiConfig);
+    }
+
     await logAudit(user, 'Updated Doctor AI Guidelines', `Saved customized prompt instructions for ${targetDocKey}`);
 
     return res.json({ success: true, settings: paSettings[targetDocKey] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// ==================================================
+// CLINICAL AI SYSTEM PROMPT & SETTINGS API (Admin & Superadmin)
+// ==================================================
+app.get('/api/admin/ai-settings', requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    const [aiConfig, paSettings, guardrails] = await Promise.all([
+      getSystemStore('SYSTEM_AI_CONFIG', {
+        instructions: '',
+        prompt: '',
+        systemPrompt: '',
+        isAiPaused: false,
+        model: 'gemini-2.5-flash',
+        maxOutputTokens: 120
+      }),
+      getSystemStore('DOCTOR_PA_SETTINGS', {}),
+      getSystemStore('SYSTEM_GUARDRAILS', { customBlocklist: [] })
+    ]);
+
+    const activePrompt = aiConfig.instructions || aiConfig.prompt || aiConfig.systemPrompt || (paSettings.clinic && paSettings.clinic.instructions) || '';
+
+    return res.json({
+      success: true,
+      aiConfig,
+      prompt: activePrompt,
+      instructions: activePrompt,
+      systemPrompt: activePrompt,
+      isAiPaused: Boolean(aiConfig.isAiPaused),
+      guardrails: guardrails.customBlocklist || guardrails.blocklist || []
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/ai-settings', requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    const body = req.body || {};
+    const current = await getSystemStore('SYSTEM_AI_CONFIG', {
+      instructions: '',
+      prompt: '',
+      systemPrompt: '',
+      isAiPaused: false,
+      model: 'gemini-2.5-flash',
+      maxOutputTokens: 120
+    });
+
+    const newPrompt = String(
+      body.instructions !== undefined ? body.instructions :
+      (body.prompt !== undefined ? body.prompt :
+      (body.systemPrompt !== undefined ? body.systemPrompt :
+      (body.customInstructions !== undefined ? body.customInstructions : (current.instructions || current.prompt || ''))))
+    ).trim();
+
+    const updated = {
+      ...current,
+      instructions: newPrompt,
+      prompt: newPrompt,
+      systemPrompt: newPrompt,
+      isAiPaused: typeof body.isAiPaused === 'boolean' ? body.isAiPaused : current.isAiPaused,
+      model: body.model || current.model || 'gemini-2.5-flash',
+      maxOutputTokens: Number(body.maxOutputTokens) || current.maxOutputTokens || 120,
+      updatedAt: new Date().toISOString()
+    };
+
+    await saveSystemStore('SYSTEM_AI_CONFIG', updated);
+
+    // Sync in DOCTOR_PA_SETTINGS for clinic
+    const paSettings = await getSystemStore('DOCTOR_PA_SETTINGS', {});
+    const docKey = (body.doctorKey || 'clinic').toLowerCase();
+    paSettings[docKey] = {
+      ...(paSettings[docKey] || {}),
+      instructions: newPrompt,
+      updatedAt: updated.updatedAt
+    };
+    await saveSystemStore('DOCTOR_PA_SETTINGS', paSettings);
+
+    // Synchronize to in-memory runtime config
+    if (RUNTIME_CONFIG_CACHE && typeof updated.isAiPaused === 'boolean') {
+      RUNTIME_CONFIG_CACHE.isAiPaused = updated.isAiPaused;
+    }
+
+    await logAudit(req.authUser, 'Updated Clinical AI System Prompt & Settings', `Prompt size: ${newPrompt.length} chars`);
+    return res.json({
+      success: true,
+      aiConfig: updated,
+      prompt: newPrompt,
+      instructions: newPrompt
+    });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -7670,7 +7906,18 @@ app.get('/api/admin/guardrails', requireRole('superadmin', 'admin'), async (req,
       prescriptionProtection: true,
       customBlocklist: []
     });
-    return res.json({ success: true, guardrails });
+    const blocklist = Array.isArray(guardrails.customBlocklist)
+      ? guardrails.customBlocklist
+      : (Array.isArray(guardrails.blocklist) ? guardrails.blocklist : []);
+    guardrails.customBlocklist = blocklist;
+    guardrails.blocklist = blocklist;
+
+    return res.json({
+      success: true,
+      guardrails,
+      blocklist,
+      customBlocklist: blocklist
+    });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -7686,17 +7933,38 @@ app.post('/api/admin/guardrails', requireRole('superadmin', 'admin'), async (req
       customBlocklist: []
     });
 
+    const rawInputList = body.customBlocklist || body.blocklist || (body.guardrails && (body.guardrails.customBlocklist || body.guardrails.blocklist));
+    const normalizedBlocklist = Array.isArray(rawInputList)
+      ? Array.from(new Set(rawInputList.map(k => String(k).trim().toLowerCase()).filter(Boolean)))
+      : (Array.isArray(current.customBlocklist) ? current.customBlocklist : []);
+
     const updated = {
       ...current,
-      injectionProtection: typeof body.injectionProtection === 'boolean' ? body.injectionProtection : current.injectionProtection,
-      systemPromptShield: typeof body.systemPromptShield === 'boolean' ? body.systemPromptShield : current.systemPromptShield,
-      prescriptionProtection: typeof body.prescriptionProtection === 'boolean' ? body.prescriptionProtection : current.prescriptionProtection,
-      customBlocklist: Array.isArray(body.customBlocklist) ? body.customBlocklist.map(k => String(k).trim()).filter(Boolean) : current.customBlocklist
+      injectionProtection: typeof body.injectionProtection === 'boolean'
+        ? body.injectionProtection
+        : (body.guardrails && typeof body.guardrails.injectionProtection === 'boolean' ? body.guardrails.injectionProtection : current.injectionProtection),
+      systemPromptShield: typeof body.systemPromptShield === 'boolean'
+        ? body.systemPromptShield
+        : (body.guardrails && typeof body.guardrails.systemPromptShield === 'boolean' ? body.guardrails.systemPromptShield : current.systemPromptShield),
+      prescriptionProtection: typeof body.prescriptionProtection === 'boolean'
+        ? body.prescriptionProtection
+        : (body.guardrails && typeof body.guardrails.prescriptionProtection === 'boolean' ? body.guardrails.prescriptionProtection : current.prescriptionProtection),
+      customBlocklist: normalizedBlocklist,
+      blocklist: normalizedBlocklist
     };
 
     await saveSystemStore('SYSTEM_GUARDRAILS', updated);
     await logAudit(req.authUser, 'Updated AI Security Guardrails', `Injection Shield: ${updated.injectionProtection}, Custom Rules: ${updated.customBlocklist.length}`);
-    return res.json({ success: true, guardrails: updated });
+    return res.json({
+      success: true,
+      guardrails: updated,
+      blocklist: updated.customBlocklist,
+      customBlocklist: updated.customBlocklist
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
