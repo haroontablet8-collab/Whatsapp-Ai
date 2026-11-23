@@ -3395,11 +3395,9 @@ app.get(['/simple-dashboard', '/simple-dashboard.html', '/monitor', '/overview']
 });
 
 // 10. PROTECTED DASHBOARD & SYNCED DATABASE ROUTES
-app.get(['/dashboard', '/dashboard.html'], async (req, res) => {
-  const user = await getAuthUser(req);
-  if (!user) {
-    return res.redirect('/login');
-  }
+let DASHBOARD_HTML_CACHE = null;
+function getDashboardHtml() {
+  if (DASHBOARD_HTML_CACHE) return DASHBOARD_HTML_CACHE;
   const candidatePaths = [
     path.join(__dirname, 'dashboard.html'),
     path.join(__dirname, 'api', 'dashboard.html'),
@@ -3408,9 +3406,25 @@ app.get(['/dashboard', '/dashboard.html'], async (req, res) => {
     path.join(process.cwd(), 'api', 'dashboard.html')
   ];
   for (const p of candidatePaths) {
-    if (fs.existsSync(p)) {
-      return res.sendFile(p);
-    }
+    try {
+      if (fs.existsSync(p)) {
+        DASHBOARD_HTML_CACHE = fs.readFileSync(p, 'utf8');
+        return DASHBOARD_HTML_CACHE;
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+
+app.get(['/dashboard', '/dashboard.html'], async (req, res) => {
+  const user = await getAuthUser(req);
+  if (!user) {
+    return res.redirect('/login');
+  }
+  const html = getDashboardHtml();
+  if (html) {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(html);
   }
   return res.redirect('/login');
 });
