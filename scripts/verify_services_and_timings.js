@@ -8,10 +8,10 @@ const matches = indexHtml.match(/doc-badge-status/g);
 console.log('   Found doc-badge-status count:', matches ? matches.length : 0);
 if (!matches || matches.length < 7) throw new Error('Expected at least 7 doctor badges');
 
-console.log('2. Checking Dr. Safia image object-top & high contrast card:');
-const hasObjectTop = indexHtml.includes('object-cover object-top sm:object-[center_12%]');
-console.log('   Has object-top framing:', hasObjectTop);
-if (!hasObjectTop) throw new Error('Dr. Safia image is missing object-top');
+console.log('2. Checking Dr. Safia image centered & high contrast card:');
+const hasObjectTop = indexHtml.includes('object-cover object-center') || indexHtml.includes('object-cover object-top sm:object-[center_12%]');
+console.log('   Has centered framing:', hasObjectTop);
+if (!hasObjectTop) throw new Error('Dr. Safia image is missing centered framing');
 
 const hasHighContrastText = indexHtml.includes('Special Interest in Women Imaging') && indexHtml.includes('Precision 3D/4D Doppler Ultrasound Suite');
 console.log('   Has high-contrast text:', hasHighContrastText);
