@@ -717,21 +717,27 @@ async function getUnifiedUserCredentials() {
   delete map['docter'];
   delete map['dr_haroon'];
 
-  // Guarantee Haroon, SuperAdmin, and Lamees authoritative credentials
+  // Guarantee Haroon, SuperAdmin, and Lamees authoritative credentials (respecting dynamic password updates)
   if (map['haroon']) {
     map['haroon'].role = 'admin';
-    map['haroon'].rawPassword = process.env.ADMIN_PASSWORD || 'Haroon#321';
-    map['haroon'].passwordHash = hashPassword(map['haroon'].rawPassword);
+    if (!dynamicCreds['haroon']?.passwordHash) {
+      map['haroon'].rawPassword = process.env.ADMIN_PASSWORD || 'Haroon#321';
+      map['haroon'].passwordHash = hashPassword(map['haroon'].rawPassword);
+    }
   }
   if (map['superadmin']) {
     map['superadmin'].role = 'superadmin';
-    map['superadmin'].rawPassword = process.env.SUPERADMIN_PASSWORD || 'Saqib#SuperAdmin2026';
-    map['superadmin'].passwordHash = hashPassword(map['superadmin'].rawPassword);
+    if (!dynamicCreds['superadmin']?.passwordHash) {
+      map['superadmin'].rawPassword = process.env.SUPERADMIN_PASSWORD || 'Saqib#SuperAdmin2026';
+      map['superadmin'].passwordHash = hashPassword(map['superadmin'].rawPassword);
+    }
   }
   if (map['lamees']) {
     map['lamees'].role = 'admin';
-    map['lamees'].rawPassword = 'Lamees#321';
-    map['lamees'].passwordHash = hashPassword('Lamees#321');
+    if (!dynamicCreds['lamees']?.passwordHash) {
+      map['lamees'].rawPassword = 'Lamees#321';
+      map['lamees'].passwordHash = hashPassword('Lamees#321');
+    }
   }
 
   return map;
@@ -792,26 +798,107 @@ function requireRole(...allowedRoles) {
   };
 }
 
-async function logAudit(actorUser, action, details = '', ip = null, customType = null) {
-  try {
-    const logs = await getSystemStore('AUDIT_LOGS', []);
-    const next = Array.isArray(logs) ? logs : [];
-    const clientIp = ip || (actorUser && actorUser.ip) || '127.0.0.1';
+function normalizeAuditLog(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const actUpper = String(entry.action || '').toUpperCase();
+  const detUpper = String(entry.details || '').toUpperCase();
+  const isExplicitCritical = entry.critical === true || entry.is_critical === true || entry.isCritical === true || entry.isBig === true || entry.logType === 'big';
+  const isExplicitNonCritical = entry.critical === false || entry.is_critical === false || entry.isCritical === false || entry.logType === 'small';
 
-    // Auto-classify into "big" (major/critical) vs "small" (routine/operational)
-    const actUpper = String(action || '').toUpperCase();
-    const isBig = customType === 'big' || customType === 'major' ||
+  let isBig = false;
+  if (isExplicitCritical) {
+    isBig = true;
+  } else if (isExplicitNonCritical) {
+    isBig = false;
+  } else {
+    isBig = actUpper.includes('PASSWORD') ||
+      actUpper.includes('CREDENTIAL') ||
       actUpper.includes('DELETE') ||
       actUpper.includes('REMOVE') ||
       actUpper.includes('APPROVE') ||
       actUpper.includes('REJECT') ||
-      actUpper.includes('PASSWORD') ||
       actUpper.includes('CONFIG') ||
       actUpper.includes('DEACTIVATE') ||
       actUpper.includes('ACTIVATE') ||
       actUpper.includes('OFF DAY') ||
       actUpper.includes('LEAVE') ||
-      actUpper.includes('ROLE');
+      actUpper.includes('ROLE') ||
+      actUpper.includes('BOT') ||
+      actUpper.includes('POWER') ||
+      actUpper.includes('GUARDRAIL') ||
+      actUpper.includes('SECURITY') ||
+      (actUpper.includes('ADD') && (actUpper.includes('DOCTOR') || actUpper.includes('ADMIN') || detUpper.includes('DOCTOR') || detUpper.includes('ADMIN') || actUpper.includes('STAFF'))) ||
+      (actUpper.includes('CREATE') && (actUpper.includes('DOCTOR') || actUpper.includes('ADMIN') || actUpper.includes('ASSISTANT') || detUpper.includes('ASSISTANT')));
+  }
+
+  return {
+    ...entry,
+    logType: isBig ? 'big' : 'small',
+    isBig: isBig,
+    isCritical: isBig,
+    critical: isBig,
+    is_critical: isBig
+  };
+}
+
+async function logAudit(actorUser, action, details = '', ipOrOptions = null, customTypeOrOptions = null) {
+  try {
+    const logs = await getSystemStore('AUDIT_LOGS', []);
+    const next = Array.isArray(logs) ? logs : [];
+
+    let clientIp = '127.0.0.1';
+    let opts = {};
+    let customType = null;
+
+    if (typeof ipOrOptions === 'object' && ipOrOptions !== null) {
+      opts = ipOrOptions;
+      clientIp = opts.ip || (actorUser && actorUser.ip) || '127.0.0.1';
+    } else if (typeof ipOrOptions === 'string') {
+      clientIp = ipOrOptions;
+      if (typeof customTypeOrOptions === 'object' && customTypeOrOptions !== null) {
+        opts = customTypeOrOptions;
+      } else if (typeof customTypeOrOptions === 'string') {
+        customType = customTypeOrOptions;
+      }
+    } else {
+      clientIp = (actorUser && actorUser.ip) || '127.0.0.1';
+      if (typeof customTypeOrOptions === 'object' && customTypeOrOptions !== null) {
+        opts = customTypeOrOptions;
+      } else if (typeof customTypeOrOptions === 'string') {
+        customType = customTypeOrOptions;
+      }
+    }
+
+    const actUpper = String(action || '').toUpperCase();
+    const detUpper = String(details || '').toUpperCase();
+
+    let forcedCritical = null;
+    if (opts.critical !== undefined) forcedCritical = Boolean(opts.critical);
+    else if (opts.is_critical !== undefined) forcedCritical = Boolean(opts.is_critical);
+    else if (opts.isCritical !== undefined) forcedCritical = Boolean(opts.isCritical);
+    else if (opts.isBig !== undefined) forcedCritical = Boolean(opts.isBig);
+
+    const isBig = forcedCritical !== null ? forcedCritical : (
+      customType === 'big' || customType === 'major' || customType === 'critical' ||
+      actUpper.includes('PASSWORD') ||
+      actUpper.includes('CREDENTIAL') ||
+      actUpper.includes('DELETE') ||
+      actUpper.includes('REMOVE') ||
+      actUpper.includes('APPROVE') ||
+      actUpper.includes('REJECT') ||
+      actUpper.includes('CONFIG') ||
+      actUpper.includes('DEACTIVATE') ||
+      actUpper.includes('ACTIVATE') ||
+      actUpper.includes('OFF DAY') ||
+      actUpper.includes('LEAVE') ||
+      actUpper.includes('ROLE') ||
+      actUpper.includes('BOT') ||
+      actUpper.includes('POWER') ||
+      actUpper.includes('GUARDRAIL') ||
+      actUpper.includes('SECURITY') ||
+      (actUpper.includes('ADD') && (actUpper.includes('DOCTOR') || actUpper.includes('ADMIN') || detUpper.includes('DOCTOR') || detUpper.includes('ADMIN') || actUpper.includes('STAFF'))) ||
+      (actUpper.includes('CREATE') && (actUpper.includes('DOCTOR') || actUpper.includes('ADMIN') || actUpper.includes('ASSISTANT') || detUpper.includes('ASSISTANT')))
+    );
 
     const logEntry = {
       id: 'aud_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -821,13 +908,17 @@ async function logAudit(actorUser, action, details = '', ip = null, customType =
       role: (actorUser && actorUser.role) || 'system',
       ip: clientIp,
       action,
-      details,
+      details: typeof details === 'string' ? details : JSON.stringify(details),
       logType: isBig ? 'big' : 'small',
-      isCritical: isBig
+      isBig: isBig,
+      isCritical: isBig,
+      critical: isBig,
+      is_critical: isBig
     };
 
     next.unshift(logEntry);
     await saveSystemStore('AUDIT_LOGS', next.slice(0, 500));
+    return logEntry;
   } catch (e) {
     console.warn('⚠️ Audit log warning:', e.message);
   }
@@ -3673,7 +3764,7 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
       storeSpec.ADMINS = DEFAULT_ADMINS_LIST;
       storeSpec.PAUSED_CHATS = {};
     }
-    if (effectiveRole === 'superadmin') {
+    if (['superadmin', 'admin'].includes(effectiveRole)) {
       storeSpec.DOCTOR_APPLICATIONS = DEFAULT_APPLICATIONS_SEED;
       storeSpec.AUDIT_LOGS = [];
     }
@@ -3856,13 +3947,14 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
 
     const rawAuditLogs = Array.isArray(stores.AUDIT_LOGS) ? stores.AUDIT_LOGS : [];
     const auditLogs = rawAuditLogs.map(entry => {
+      let resolved = entry;
       if (entry && entry.action === 'Removed Doctor' && entry.details) {
         const detStr = String(entry.details).trim();
         if (docNameById[detStr]) {
-          return { ...entry, details: `${docNameById[detStr]} (Doctor ID: ${detStr.slice(0, 8)}...)` };
+          resolved = { ...entry, details: `${docNameById[detStr]} (Doctor ID: ${detStr.slice(0, 8)}...)` };
         }
       }
-      return entry;
+      return normalizeAuditLog(resolved);
     });
 
     // Doctor Hours Isolation: When a doctor logs in, only provide their own hours
@@ -4231,7 +4323,10 @@ app.get('/api/admin/credentials', requireRole('superadmin', 'admin'), async (req
   }
 });
 
-app.put('/api/admin/credentials/:key', requireRole('superadmin', 'admin'), async (req, res) => {
+app.all(['/api/admin/credentials/:key'], requireRole('superadmin', 'admin'), async (req, res) => {
+  if (!['PUT', 'PATCH'].includes(req.method)) {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
   try {
     const { username, password, name, role, customRoleId, services, phone, specialty, roleTitle } = req.body || {};
     const key = req.params.key;
@@ -4276,6 +4371,10 @@ app.put('/api/admin/credentials/:key', requireRole('superadmin', 'admin'), async
       }
     }
 
+    const targetUser = updatedCred.name ? `${updatedCred.name} (@${cleanUser})` : cleanUser;
+    if (password && String(password).trim()) {
+      await logAudit(req.authUser, 'Password Changed', 'Changed password for ' + targetUser, { critical: true, is_critical: true });
+    }
     await logAudit(req.authUser, 'Updated Credentials', `${updatedCred.name || key} (@${cleanUser})`);
     return res.json({ success: true, credential: sanitizeCredential(updatedCred) });
   } catch (err) {
@@ -4284,7 +4383,10 @@ app.put('/api/admin/credentials/:key', requireRole('superadmin', 'admin'), async
 });
 
 // Update Doctor Details & Credentials
-app.put('/api/team/doctors/:id', requireRole('superadmin', 'admin'), async (req, res) => {
+app.all(['/api/team/doctors/:id', '/api/admin/doctors/:id'], requireRole('superadmin', 'admin'), async (req, res) => {
+  if (!['PUT', 'PATCH'].includes(req.method)) {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
   try {
     const target = decodeURIComponent(req.params.id);
     const { name, specialty, phone, username, password, customRoleId, services, timings } = req.body || {};
@@ -4327,6 +4429,10 @@ app.put('/api/team/doctors/:id', requireRole('superadmin', 'admin'), async (req,
       await saveSystemStore('DOCTOR_META', meta);
     }
 
+    const targetUser = name ? `${name.trim()} (@${finalUser})` : finalUser;
+    if (password && String(password).trim()) {
+      await logAudit(req.authUser, 'Password Changed', 'Changed password for ' + targetUser, { critical: true, is_critical: true });
+    }
     await logAudit(req.authUser, 'Updated Doctor Profile', `${name.trim()} (@${finalUser})`);
     return res.json({ success: true, doctor: sanitizeCredential(credsStore[key]) });
   } catch (err) {
@@ -4386,7 +4492,10 @@ app.post('/api/team/doctors/:id/duplicate', requireRole('superadmin', 'admin'), 
 });
 
 // Update Admin Details & Credentials
-app.put('/api/team/admins/:id', requireRole('superadmin', 'admin'), async (req, res) => {
+app.all(['/api/team/admins/:id', '/api/admin/admins/:id', '/api/admin/members/:id'], requireRole('superadmin', 'admin'), async (req, res) => {
+  if (!['PUT', 'PATCH'].includes(req.method)) {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
   try {
     const { name, phone, roleTitle, username, password, customRoleId, services } = req.body || {};
     const admins = await getSystemStore('ADMINS', DEFAULT_ADMINS_LIST);
@@ -4430,8 +4539,134 @@ app.put('/api/team/admins/:id', requireRole('superadmin', 'admin'), async (req, 
     delete credsStore[aKey].password;
     await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
 
+    const targetUser = admins[idx].name ? `${admins[idx].name} (@${cleanUser})` : cleanUser;
+    if (hasNewPass) {
+      await logAudit(req.authUser, 'Password Changed', 'Changed password for ' + targetUser, { critical: true, is_critical: true });
+    }
     await logAudit(req.authUser, 'Updated Admin Profile', `${admins[idx].name} (@${cleanUser})`);
     return res.json({ success: true, admin: sanitizeCredential(admins[idx]) });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Dedicated Admin Password Change endpoint: POST /api/admin/change-password
+app.all(['/api/admin/change-password', '/api/change-password'], requireRole('superadmin', 'admin'), async (req, res) => {
+  if (!['POST', 'PUT', 'PATCH'].includes(req.method)) {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+  try {
+    const { username, password, newPassword, targetUser, userId } = req.body || {};
+    const passToSet = (newPassword || password || '').trim();
+    if (!passToSet || passToSet.length < 4) {
+      return res.status(400).json({ error: 'New password must be at least 4 characters.' });
+    }
+
+    const target = (targetUser || username || userId || req.authUser?.username || '').trim();
+    if (!target) {
+      return res.status(400).json({ error: 'Target user is required.' });
+    }
+
+    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
+    const unified = await getUnifiedUserCredentials();
+    const all = { ...unified, ...credsStore };
+
+    const matchKey = Object.keys(all).find(k =>
+      k.toLowerCase() === target.toLowerCase() ||
+      all[k]?.username?.toLowerCase() === target.toLowerCase() ||
+      all[k]?.id === target ||
+      all[k]?.adminId === target ||
+      all[k]?.name?.toLowerCase() === target.toLowerCase()
+    ) || target.toLowerCase().replace(/[^a-z0-9]/g, '_');
+
+    const existing = credsStore[matchKey] || all[matchKey] || {};
+    const updatedAccount = {
+      ...existing,
+      username: existing.username || target,
+      passwordHash: hashPassword(passToSet),
+      role: existing.role || 'admin',
+      name: existing.name || target
+    };
+    delete updatedAccount.rawPassword;
+    delete updatedAccount.password;
+
+    credsStore[matchKey] = updatedAccount;
+    await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
+
+    if (updatedAccount.role === 'admin') {
+      const admins = await getSystemStore('ADMINS', DEFAULT_ADMINS_LIST);
+      const aIdx = admins.findIndex(a => a.id === target || a.id === matchKey || a.username?.toLowerCase() === target.toLowerCase() || a.name?.toLowerCase() === target.toLowerCase());
+      if (aIdx !== -1) {
+        admins[aIdx].passwordHash = hashPassword(passToSet);
+        delete admins[aIdx].rawPassword;
+        delete admins[aIdx].password;
+        await saveSystemStore('ADMINS', admins);
+      }
+    }
+
+    const targetDisplayName = updatedAccount.name ? `${updatedAccount.name} (@${updatedAccount.username || matchKey})` : (updatedAccount.username || target);
+    await logAudit(req.authUser, 'Password Changed', 'Changed password for ' + targetDisplayName, { critical: true, is_critical: true });
+
+    return res.json({ success: true, message: `Password changed for ${targetDisplayName}` });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Dedicated User Password Endpoint: PUT / PATCH / POST /api/users/:id/password
+app.all(['/api/users/:id/password', '/api/admin/users/:id/password'], requireRole('superadmin', 'admin'), async (req, res) => {
+  if (!['PUT', 'PATCH', 'POST'].includes(req.method)) {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+  try {
+    const target = req.params.id;
+    const { password, newPassword } = req.body || {};
+    const passToSet = (newPassword || password || '').trim();
+    if (!passToSet || passToSet.length < 4) {
+      return res.status(400).json({ error: 'Password must be at least 4 characters.' });
+    }
+
+    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
+    const unified = await getUnifiedUserCredentials();
+    const all = { ...unified, ...credsStore };
+
+    const matchKey = Object.keys(all).find(k =>
+      k.toLowerCase() === target.toLowerCase() ||
+      all[k]?.username?.toLowerCase() === target.toLowerCase() ||
+      all[k]?.id === target ||
+      all[k]?.adminId === target ||
+      all[k]?.name?.toLowerCase() === target.toLowerCase()
+    ) || target.toLowerCase().replace(/[^a-z0-9]/g, '_');
+
+    const existing = credsStore[matchKey] || all[matchKey] || {};
+    const updatedAccount = {
+      ...existing,
+      username: existing.username || target,
+      passwordHash: hashPassword(passToSet),
+      role: existing.role || 'admin',
+      name: existing.name || target
+    };
+    delete updatedAccount.rawPassword;
+    delete updatedAccount.password;
+
+    credsStore[matchKey] = updatedAccount;
+    await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
+
+    if (updatedAccount.role === 'admin') {
+      const admins = await getSystemStore('ADMINS', DEFAULT_ADMINS_LIST);
+      const aIdx = admins.findIndex(a => a.id === target || a.id === matchKey || a.username?.toLowerCase() === target.toLowerCase() || a.name?.toLowerCase() === target.toLowerCase());
+      if (aIdx !== -1) {
+        admins[aIdx].passwordHash = hashPassword(passToSet);
+        delete admins[aIdx].rawPassword;
+        delete admins[aIdx].password;
+        await saveSystemStore('ADMINS', admins);
+      }
+    }
+
+    const targetDisplayName = updatedAccount.name ? `${updatedAccount.name} (@${updatedAccount.username || matchKey})` : (updatedAccount.username || target);
+    await logAudit(req.authUser, 'Password Changed', 'Changed password for ' + targetDisplayName, { critical: true, is_critical: true });
+
+    return res.json({ success: true, message: `Password changed for ${targetDisplayName}` });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -5197,16 +5432,7 @@ app.post('/api/appointments/cancel', cancelLimiter, async (req, res) => {
     }
 
     // Remove from in-memory stores if any
-    const auditLogs = await getSystemStore('AUDIT_LOGS', []);
-    auditLogs.unshift({
-      id: 'aud_' + Date.now(),
-      timestamp: new Date().toISOString(),
-      actor: matchedAppt.patient_name || 'Patient',
-      role: 'patient',
-      action: 'Cancelled Appointment',
-      details: `${matchedAppt.patient_name} cancelled slot on ${matchedAppt.appointment_date} at ${matchedAppt.appointment_time}`
-    });
-    await saveSystemStore('AUDIT_LOGS', auditLogs.slice(0, 100));
+    await logAudit({ name: matchedAppt.patient_name || 'Patient', role: 'patient' }, 'Cancelled Appointment', `${matchedAppt.patient_name} cancelled slot on ${matchedAppt.appointment_date} at ${matchedAppt.appointment_time}`);
 
     console.log(`✅ [APPOINTMENT CANCELLED] ID: ${matchedAppt.id} for ${matchedAppt.patient_name} on ${matchedAppt.appointment_date}`);
 
@@ -5799,13 +6025,56 @@ app.post('/api/doctor/pas', requireRole('doctor', 'superadmin', 'admin'), async 
   }
 });
 
-app.put('/api/doctor/pas/:id', requireRole('doctor', 'superadmin', 'admin'), async (req, res) => {
+// Dedicated Personal Assistant Password Change endpoint: PATCH / PUT / POST /api/doctor-pa/:id/password
+app.all(['/api/doctor-pa/:id/password', '/api/doctor/pas/:id/password', '/api/doctor-pas/:id/password'], requireRole('doctor', 'superadmin', 'admin'), async (req, res) => {
+  if (!['PATCH', 'PUT', 'POST'].includes(req.method)) {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+  try {
+    const id = req.params.id;
+    const { password, newPassword } = req.body || {};
+    const passToSet = (password || newPassword || '').trim();
+    if (!passToSet || passToSet.length < 4) {
+      return res.status(400).json({ error: 'Password must be at least 4 characters.' });
+    }
+
+    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
+    const key = Object.keys(credsStore).find(k => k === id || credsStore[k]?.id === id || credsStore[k]?.username === id || credsStore[k]?.accountKey === id);
+    if (!key || !credsStore[key]) {
+      return res.status(404).json({ error: 'Personal Assistant account not found' });
+    }
+
+    const pa = credsStore[key];
+    if (req.authUser.role === 'doctor' && !doctorMatches(pa.doctorName || pa.assignedDoctor, req.authUser.name)) {
+      return res.status(403).json({ error: 'You can only edit your own Personal Assistants.' });
+    }
+
+    pa.passwordHash = hashPassword(passToSet);
+    delete pa.rawPassword;
+    delete pa.password;
+    pa.updatedAt = new Date().toISOString();
+    credsStore[key] = pa;
+    await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
+
+    const targetUser = pa.name ? `${pa.name} (@${pa.username || key})` : (pa.username || key);
+    await logAudit(req.authUser, 'Password Changed', 'Changed password for ' + targetUser, { critical: true, is_critical: true });
+
+    return res.json({ success: true, message: `Password updated for ${targetUser}` });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.all(['/api/doctor/pas/:id', '/api/doctor-pa/:id'], requireRole('doctor', 'superadmin', 'admin'), async (req, res) => {
+  if (!['PUT', 'PATCH'].includes(req.method)) {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
   try {
     const id = req.params.id;
     const { name, phone, password, status, active } = req.body || {};
 
     const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
-    const key = Object.keys(credsStore).find(k => k === id || credsStore[k]?.id === id || credsStore[k]?.username === id);
+    const key = Object.keys(credsStore).find(k => k === id || credsStore[k]?.id === id || credsStore[k]?.username === id || credsStore[k]?.accountKey === id);
     if (!key || !credsStore[key]) {
       return res.status(404).json({ error: 'Personal Assistant account not found' });
     }
@@ -5817,7 +6086,13 @@ app.put('/api/doctor/pas/:id', requireRole('doctor', 'superadmin', 'admin'), asy
 
     if (name) pa.name = name.trim();
     if (phone !== undefined) pa.phone = phone.trim();
-    if (password && password.trim()) pa.passwordHash = hashPassword(password.trim());
+    if (password && String(password).trim()) {
+      pa.passwordHash = hashPassword(String(password).trim());
+      delete pa.rawPassword;
+      delete pa.password;
+      const targetUser = pa.name ? `${pa.name} (@${pa.username || key})` : (pa.username || key);
+      await logAudit(req.authUser, 'Password Changed', 'Changed password for ' + targetUser, { critical: true, is_critical: true });
+    }
     if (status !== undefined) {
       pa.status = status;
       pa.active = status === 'active';
@@ -6730,18 +7005,24 @@ app.post('/api/chats/:phone/toggle-ai', requireRole('superadmin', 'admin', 'doct
   }
 });
 
-// API: Super Admin Audit Logs
-app.get('/api/audit-logs', requireRole('superadmin'), async (req, res) => {
-  const logs = await getSystemStore('AUDIT_LOGS', []);
-  const list = Array.isArray(logs) ? logs : [];
-  const bigLogs = list.filter(l => l.logType === 'big' || l.isCritical);
-  const smallLogs = list.filter(l => l.logType === 'small' || !l.isCritical);
-  return res.json({
-    logs: list,
-    bigLogs,
-    smallLogs,
-    counts: { total: list.length, big: bigLogs.length, small: smallLogs.length }
-  });
+// API: Super Admin & Admin Audit Logs
+app.get(['/api/admin/audit-logs', '/api/audit-logs'], requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    const rawLogs = await getSystemStore('AUDIT_LOGS', []);
+    const list = (Array.isArray(rawLogs) ? rawLogs : []).map(normalizeAuditLog);
+    const bigLogs = list.filter(l => l.critical || l.isCritical || l.isBig || l.logType === 'big');
+    const smallLogs = list.filter(l => !l.critical && !l.isCritical && !l.isBig && l.logType !== 'big');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      success: true,
+      logs: list,
+      bigLogs,
+      smallLogs,
+      counts: { total: list.length, big: bigLogs.length, small: smallLogs.length }
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 // Strictly Reactive Policy: Unprompted outbound doctor notifications disabled
@@ -8095,3 +8376,9 @@ if (!process.env.VERCEL) {
 }
 
 module.exports = app;
+module.exports.logAudit = logAudit;
+module.exports.normalizeAuditLog = normalizeAuditLog;
+module.exports.getSystemStore = getSystemStore;
+module.exports.saveSystemStore = saveSystemStore;
+module.exports.signSessionToken = signSessionToken;
+module.exports.verifySessionToken = verifySessionToken;
