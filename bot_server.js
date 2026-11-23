@@ -1312,13 +1312,13 @@ const CLINIC_MASTER_FACULTY = [
   }
 ];
 
-// Helpers: Active Doctors Sync with Supabase + Custom Hours/Meta
+// Helpers: Active Doctors Sync with Supabase + Custom Hours/Meta + Today's Leave / Availability
 async function getActiveDoctors() {
   const [docsRes, stores] = await Promise.all([
     supabase
       ? supabase.from('doctors').select('*').eq('is_active', true).order('name')
       : Promise.resolve({ data: [], error: null }),
-    getSystemStoresBatch({ DOCTOR_HOURS: {}, DOCTOR_META: {} })
+    getSystemStoresBatch({ DOCTOR_HOURS: {}, DOCTOR_META: {}, BLOCKED_SLOTS: [] })
   ]);
 
   const dbDocs = (!docsRes.error && docsRes.data) ? docsRes.data : [];
@@ -1334,16 +1334,48 @@ async function getActiveDoctors() {
 
   const hoursMap = stores.DOCTOR_HOURS || {};
   const metaMap = stores.DOCTOR_META || {};
+  const blockedSlots = Array.isArray(stores.BLOCKED_SLOTS) ? stores.BLOCKED_SLOTS : [];
+
+  // Current date & weekday in Pakistan timezone (Asia/Karachi)
+  const now = new Date();
+  const todayStr = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+  const dayNameShort = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Asia/Karachi' }).format(now);
 
   return merged.map(d => {
     const key = (d.name || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
     const meta = metaMap[key] || {};
+    const hours = hoursMap[key] || d.clinicHours || null;
+    const todayHours = (hours && hours[dayNameShort]) ? hours[dayNameShort] : null;
+
+    const fullDayBlock = blockedSlots.find(b => {
+      const isDateMatch = b.date === todayStr || (b.dateFrom && b.dateTo && todayStr >= b.dateFrom && todayStr <= b.dateTo);
+      return isDateMatch && b.fullDay !== false && (b.doctorName === 'ALL' || doctorMatches(b.doctorName, d.name));
+    });
+
+    const isOnLeaveToday = Boolean(fullDayBlock) || Boolean(todayHours && (todayHours.isOnLeave || todayHours.onLeave));
+    const isClosedToday = (todayHours && todayHours.isOpen === false) || (dayNameShort === 'Sun' && (!todayHours || todayHours.isOpen === false));
+    const isAvailableToday = !isOnLeaveToday && !isClosedToday;
+
+    let todayTiming = '7:00 PM – 9:00 PM';
+    if (todayHours && todayHours.start && todayHours.end) {
+      todayTiming = `${todayHours.start} – ${todayHours.end}`;
+    } else if (d.timings) {
+      todayTiming = d.timings.replace(/^Daily\s*/i, '').trim();
+    }
+
     return {
       ...d,
       whatsappPhone: meta.whatsappPhone || d.whatsappPhone || d.phone || '03210420707',
       about: meta.about || d.about || '',
       experienceYears: meta.experienceYears || d.experience_years || null,
-      clinicHours: hoursMap[key] || d.clinicHours || null
+      clinicHours: hours,
+      todayDate: todayStr,
+      todayDay: dayNameShort,
+      todayTiming,
+      isOnLeaveToday,
+      isClosedToday,
+      isAvailableToday,
+      leaveReason: fullDayBlock ? (fullDayBlock.reason || 'Doctor Leave / Off Day') : (isOnLeaveToday ? 'On Leave' : null)
     };
   });
 }

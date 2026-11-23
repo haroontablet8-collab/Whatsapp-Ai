@@ -903,6 +903,36 @@ window.closeDoctorWeeklySchedule = function() {
   }
 };
 
+window.toggleDoctorTimingDropdown = function(event, btnEl, docName) {
+  if (event) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
+  const container = btnEl.closest('.doctor-timing-dropdown');
+  if (!container) return;
+  const menu = container.querySelector('.doctor-dropdown-menu');
+  const chevron = container.querySelector('.doc-chevron');
+  if (!menu) return;
+
+  const isCurrentlyOpen = !menu.classList.contains('hidden');
+
+  // Close all open doctor dropdowns first
+  document.querySelectorAll('.doctor-timing-dropdown .doctor-dropdown-menu').forEach(m => m.classList.add('hidden'));
+  document.querySelectorAll('.doctor-timing-dropdown .doc-chevron').forEach(c => c.classList.remove('rotate-180'));
+
+  if (!isCurrentlyOpen) {
+    menu.classList.remove('hidden');
+    if (chevron) chevron.classList.add('rotate-180');
+  }
+};
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.doctor-timing-dropdown')) {
+    document.querySelectorAll('.doctor-timing-dropdown .doctor-dropdown-menu').forEach(m => m.classList.add('hidden'));
+    document.querySelectorAll('.doctor-timing-dropdown .doc-chevron').forEach(c => c.classList.remove('rotate-180'));
+  }
+});
+
 async function syncPublicDoctorsDirectory() {
   try {
     const res = await fetch('/api/doctors');
@@ -920,11 +950,92 @@ async function syncPublicDoctorsDirectory() {
         const h3 = art.querySelector('h3');
         const artDocName = h3 ? h3.textContent.trim() : '';
         if (doctorMatchesPublic(artDocName, doc.name)) {
-          // Update timing badge
+          const badgeBtn = art.querySelector('.doctor-timing-badge');
+          const dot = art.querySelector('.doc-status-dot');
+          const statusText = art.querySelector('.doc-badge-status');
+          const sepText = art.querySelector('.doc-badge-sep');
           const timeBadgeText = art.querySelector('.doc-badge-time');
-          if (timeBadgeText && doc.timings) {
-            const cleanTime = doc.timings.replace(/^Daily\s*/i, '').trim();
-            if (cleanTime) timeBadgeText.textContent = cleanTime;
+          const chevron = art.querySelector('.doc-chevron');
+
+          const dropBanner = art.querySelector('.doc-dropdown-status-banner');
+          const dropDot = art.querySelector('.doc-dropdown-dot');
+          const dropStatus = art.querySelector('.doc-dropdown-status-text');
+          const dropTime = art.querySelector('.doc-dropdown-time-text');
+          const dropReason = art.querySelector('.doc-dropdown-reason');
+
+          const isLeave = Boolean(doc.isOnLeaveToday);
+          const isClosed = Boolean(doc.isClosedToday && !isLeave);
+
+          const timingStr = doc.todayTiming || (doc.timings ? doc.timings.replace(/^Daily\s*/i, '').trim() : '7:00 PM – 9:00 PM');
+
+          if (badgeBtn) {
+            if (isLeave) {
+              // Doctor is on leave: show red button with Off / On Leave
+              badgeBtn.className = 'doctor-timing-badge bg-rose-50/95 hover:bg-rose-100 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-rose-900 border border-rose-300 shadow flex items-center gap-1.5 cursor-pointer hover:shadow-md transition-all active:scale-95 group z-10';
+              badgeBtn.title = 'Doctor is on leave today (Click to view schedule)';
+              if (dot) dot.className = 'doc-status-dot pulse-leave';
+              if (statusText) {
+                statusText.textContent = 'Off Today';
+                statusText.className = 'doc-badge-status text-rose-700 font-bold text-[11px]';
+              }
+              if (sepText) sepText.className = 'doc-badge-sep text-rose-300';
+              if (timeBadgeText) {
+                timeBadgeText.textContent = 'On Leave';
+                timeBadgeText.className = 'doc-badge-time font-semibold text-rose-700 text-[11px]';
+              }
+              if (chevron) chevron.setAttribute('class', 'doc-chevron w-3 h-3 text-rose-600 transition-transform duration-200');
+
+              if (dropBanner) dropBanner.className = 'doc-dropdown-status-banner flex items-center justify-between p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-bold mb-2';
+              if (dropDot) dropDot.className = 'doc-dropdown-dot w-2 h-2 rounded-full bg-rose-500';
+              if (dropStatus) dropStatus.textContent = 'On Leave Today';
+              if (dropTime) dropTime.textContent = 'OPD Off';
+              if (dropReason) {
+                dropReason.textContent = doc.leaveReason || 'Doctor is on leave today.';
+                dropReason.classList.remove('hidden');
+              }
+            } else if (isClosed) {
+              // Doctor is closed today (e.g. Sunday)
+              badgeBtn.className = 'doctor-timing-badge bg-slate-50/95 hover:bg-slate-100 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-slate-800 border border-slate-300 shadow flex items-center gap-1.5 cursor-pointer hover:shadow-md transition-all active:scale-95 group z-10';
+              badgeBtn.title = 'Clinic closed today (Click to view weekly schedule)';
+              if (dot) dot.className = 'doc-status-dot w-2 h-2 rounded-full bg-slate-400';
+              if (statusText) {
+                statusText.textContent = 'Closed';
+                statusText.className = 'doc-badge-status text-slate-600 font-bold text-[11px]';
+              }
+              if (sepText) sepText.className = 'doc-badge-sep text-slate-300';
+              if (timeBadgeText) {
+                timeBadgeText.textContent = 'Sunday Off';
+                timeBadgeText.className = 'doc-badge-time font-medium text-slate-500 text-[11px]';
+              }
+              if (chevron) chevron.setAttribute('class', 'doc-chevron w-3 h-3 text-slate-500 transition-transform duration-200');
+
+              if (dropBanner) dropBanner.className = 'doc-dropdown-status-banner flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-bold mb-2';
+              if (dropDot) dropDot.className = 'doc-dropdown-dot w-2 h-2 rounded-full bg-slate-400';
+              if (dropStatus) dropStatus.textContent = 'Closed Today';
+              if (dropTime) dropTime.textContent = 'Sunday';
+              if (dropReason) dropReason.classList.add('hidden');
+            } else {
+              // Doctor is available: live green button
+              badgeBtn.className = 'doctor-timing-badge bg-emerald-50/95 hover:bg-emerald-100/90 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-emerald-950 border border-emerald-300 shadow flex items-center gap-1.5 cursor-pointer hover:shadow-md transition-all active:scale-95 group z-10';
+              badgeBtn.title = 'Available today (Click to view schedule)';
+              if (dot) dot.className = 'doc-status-dot pulse-available';
+              if (statusText) {
+                statusText.textContent = 'Available';
+                statusText.className = 'doc-badge-status text-emerald-700 font-bold text-[11px]';
+              }
+              if (sepText) sepText.className = 'doc-badge-sep text-slate-300';
+              if (timeBadgeText) {
+                timeBadgeText.textContent = timingStr;
+                timeBadgeText.className = 'doc-badge-time font-bold text-slate-800 text-[11px]';
+              }
+              if (chevron) chevron.setAttribute('class', 'doc-chevron w-3 h-3 text-emerald-700 transition-transform duration-200');
+
+              if (dropBanner) dropBanner.className = 'doc-dropdown-status-banner flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold mb-2';
+              if (dropDot) dropDot.className = 'doc-dropdown-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+              if (dropStatus) dropStatus.textContent = 'Available Today';
+              if (dropTime) dropTime.textContent = timingStr;
+              if (dropReason) dropReason.classList.add('hidden');
+            }
           }
 
           // Update phone / whatsapp links
