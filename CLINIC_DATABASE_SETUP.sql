@@ -225,3 +225,13 @@ GRANT SELECT (id, doctor_name, blocked_date, blocked_time) ON public.blocked_slo
 
 REVOKE ALL ON public.doctors FROM anon;
 GRANT SELECT (id, name, specialty, is_active) ON public.doctors TO anon;
+
+-- 8. SYSTEM STORES TABLE (AI Guardrails, System AI Prompts, System Configurations)
+CREATE TABLE IF NOT EXISTS public.system_stores (
+    key TEXT PRIMARY KEY,
+    data JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.system_stores ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "service_role_all_system_stores" ON public.system_stores FOR ALL TO service_role USING (true) WITH CHECK (true);
+
