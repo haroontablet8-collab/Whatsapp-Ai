@@ -1118,7 +1118,7 @@
               <h3 class="text-xl font-bold text-slate-900">Super Admin Activity &amp; Audit Log</h3>
               <p class="text-xs text-slate-500">Timestamped record of logins, settings changes, API/bot toggles, approvals, credential changes, and deletions.</p>
             </div>
-            <button onclick="loadDashboardFromBackend()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+            <button onclick="refreshAuditLogs()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
               Refresh Log
             </button>
           </div>
@@ -3089,7 +3089,7 @@
         STATE.clinicSettings = data.clinicSettings || {};
         STATE.blockedSlots = data.blockedSlots || [];
         STATE.pausedChats = data.pausedChats || {};
-        STATE.auditLogs = (STATE.role === 'superadmin') ? (data.auditLogs || []) : [];
+        STATE.auditLogs = (STATE.role === 'superadmin' || STATE.role === 'admin') ? (data.auditLogs || []) : [];
         STATE.roles = data.roles || [];
         STATE.catalogServices = data.catalogServices || [];
 
@@ -6406,9 +6406,26 @@
     STATE.activeAuditTab = STATE.activeAuditTab || 'critical';
 
     function isCriticalAuditLog(l) {
-      if (l.isBig) return true;
+      if (l.critical === true || l.is_critical === true || l.isCritical === true || l.isBig === true || l.logType === 'big') return true;
       const text = `${l.action || ''} ${l.details || ''} ${l.actor || ''}`.toUpperCase();
-      return /DELETE|REMOVE|APPROV|REJECT|PASSWORD|CONFIG|CREDENTIAL|DEACTIVATE|ACTIVATE|LEAVE|ROLE|INCIDENT|ERROR|FAIL|BREACH|SECURITY|SECRET/i.test(text);
+      return /DELETE|REMOVE|APPROV|REJECT|PASSWORD|CONFIG|CREDENTIAL|DEACTIVATE|ACTIVATE|LEAVE|ROLE|INCIDENT|ERROR|FAIL|BREACH|SECURITY|SECRET|BOT|POWER/i.test(text);
+    }
+
+    async function refreshAuditLogs() {
+      try {
+        const res = await fetch('/api/admin/audit-logs', { credentials: 'same-origin' });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.logs)) {
+            STATE.auditLogs = data.logs;
+            renderAuditLogSection();
+            showToast('Audit logs refreshed', 'success');
+            return;
+          }
+        }
+      } catch (e) {}
+      await loadDashboardFromBackend();
+      renderAuditLogSection();
     }
 
     function switchAuditTab(tab) {
