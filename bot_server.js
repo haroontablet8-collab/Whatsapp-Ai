@@ -7604,11 +7604,6 @@ app.get('/api/doctor-pa/status', requireRole('superadmin', 'admin', 'doctor', 'p
       } catch (e) {}
     }
 
-    // List of all doctors for Super Admin dropdown
-    const allDoctors = Object.keys(unified)
-      .filter(k => unified[k].role === 'doctor')
-      .map(k => ({ key: k, name: unified[k].name, specialty: unified[k].specialty }));
-
     res.setHeader('Cache-Control', 'no-store');
     return res.json({
       success: true,
@@ -7961,10 +7956,6 @@ app.post('/api/admin/guardrails', requireRole('superadmin', 'admin'), async (req
       blocklist: updated.customBlocklist,
       customBlocklist: updated.customBlocklist
     });
-  } catch (err) {
-    return res.status(500).json({ error: err.message });
-  }
-});
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
