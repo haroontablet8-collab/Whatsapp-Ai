@@ -4019,7 +4019,10 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
         name: authUser.name,
         role: effectiveRole,
         specialty: authUser.specialty || '',
-        phone: authUser.phone || ''
+        phone: authUser.phone || '',
+        doctorName: authUser.doctorName || authUser.assignedDoctor || '',
+        assignedDoctor: authUser.assignedDoctor || authUser.doctorName || '',
+        permissions: authUser.permissions || (effectiveRole === 'pa' ? { overview: true, appointments: true, patients: true, canBook: true, canReschedule: true, canBlock: false } : null)
       },
       doctors,
       appointments,
@@ -5986,6 +5989,7 @@ app.get('/api/doctor/pas', requireRole('doctor', 'superadmin', 'admin'), async (
             doctorName: u.doctorName || u.assignedDoctor || targetDoc,
             status: u.status || (u.active !== false ? 'active' : 'inactive'),
             active: u.active !== false && u.status !== 'inactive',
+            permissions: u.permissions || { overview: true, appointments: true, patients: true, canBook: true, canReschedule: true, canBlock: false },
             createdAt: u.createdAt || null
           });
         }
@@ -6000,7 +6004,7 @@ app.get('/api/doctor/pas', requireRole('doctor', 'superadmin', 'admin'), async (
 
 app.post('/api/doctor/pas', requireRole('doctor', 'superadmin', 'admin'), async (req, res) => {
   try {
-    const { name, username, phone, password, doctorName } = req.body || {};
+    const { name, username, phone, password, doctorName, permissions } = req.body || {};
     if (!name || !username || !password) {
       return res.status(400).json({ error: 'Name, username, and password are required' });
     }
@@ -6027,6 +6031,15 @@ app.post('/api/doctor/pas', requireRole('doctor', 'superadmin', 'admin'), async 
       return res.status(409).json({ error: `Username "${cleanUser}" is already taken. Please choose another.` });
     }
 
+    const defaultPerms = {
+      overview: true,
+      appointments: true,
+      patients: true,
+      canBook: true,
+      canReschedule: true,
+      canBlock: false
+    };
+
     const paKey = 'pa_' + cleanUser.replace(/^pa_/, '');
     const paObj = {
       id: 'pa_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -6038,6 +6051,7 @@ app.post('/api/doctor/pas', requireRole('doctor', 'superadmin', 'admin'), async 
       role: 'pa',
       doctorName: targetDoc,
       assignedDoctor: targetDoc,
+      permissions: (permissions && typeof permissions === 'object') ? { ...defaultPerms, ...permissions } : defaultPerms,
       status: 'active',
       active: true,
       createdAt: new Date().toISOString()
@@ -6057,6 +6071,40 @@ app.post('/api/doctor/pas', requireRole('doctor', 'superadmin', 'admin'), async 
   }
 });
 
+// Helper: Resolves a PA account from persistent system store or default built-in accounts
+async function resolvePAAccount(id) {
+  const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
+  const unified = await getUnifiedUserCredentials();
+  const cleanId = String(id || '').trim();
+  const cleanUser = cleanId.toLowerCase().replace(/^@/, '');
+
+  let key = Object.keys(credsStore).find(k => (
+    k === cleanId || k === cleanUser ||
+    credsStore[k]?.id === cleanId ||
+    credsStore[k]?.username === cleanId || credsStore[k]?.username === cleanUser ||
+    credsStore[k]?.accountKey === cleanId
+  ));
+
+  if (!key) {
+    key = Object.keys(unified).find(k => (
+      k === cleanId || k === cleanUser ||
+      unified[k]?.id === cleanId ||
+      unified[k]?.username === cleanId || unified[k]?.username === cleanUser ||
+      unified[k]?.accountKey === cleanId
+    ));
+    if (key && unified[key]) {
+      credsStore[key] = {
+        ...unified[key],
+        id: unified[key].id || key,
+        accountKey: key,
+        role: 'pa',
+        permissions: unified[key].permissions || { overview: true, appointments: true, patients: true, canBook: true, canReschedule: true, canBlock: false }
+      };
+    }
+  }
+  return { credsStore, key, pa: key ? credsStore[key] : null };
+}
+
 // Dedicated Personal Assistant Password Change endpoint: PATCH / PUT / POST /api/doctor-pa/:id/password
 app.all(['/api/doctor-pa/:id/password', '/api/doctor/pas/:id/password', '/api/doctor-pas/:id/password'], requireRole('doctor', 'superadmin', 'admin'), async (req, res) => {
   if (!['PATCH', 'PUT', 'POST'].includes(req.method)) {
@@ -6070,13 +6118,11 @@ app.all(['/api/doctor-pa/:id/password', '/api/doctor/pas/:id/password', '/api/do
       return res.status(400).json({ error: 'Password must be at least 4 characters.' });
     }
 
-    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
-    const key = Object.keys(credsStore).find(k => k === id || credsStore[k]?.id === id || credsStore[k]?.username === id || credsStore[k]?.accountKey === id);
-    if (!key || !credsStore[key]) {
+    const { credsStore, key, pa } = await resolvePAAccount(id);
+    if (!key || !pa) {
       return res.status(404).json({ error: 'Personal Assistant account not found' });
     }
 
-    const pa = credsStore[key];
     if (req.authUser.role === 'doctor' && !doctorMatches(pa.doctorName || pa.assignedDoctor, req.authUser.name)) {
       return res.status(403).json({ error: 'You can only edit your own Personal Assistants.' });
     }
@@ -6103,21 +6149,23 @@ app.all(['/api/doctor/pas/:id', '/api/doctor-pa/:id'], requireRole('doctor', 'su
   }
   try {
     const id = req.params.id;
-    const { name, phone, password, status, active } = req.body || {};
+    const { name, phone, password, status, active, permissions, doctorName } = req.body || {};
 
-    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
-    const key = Object.keys(credsStore).find(k => k === id || credsStore[k]?.id === id || credsStore[k]?.username === id || credsStore[k]?.accountKey === id);
-    if (!key || !credsStore[key]) {
+    const { credsStore, key, pa } = await resolvePAAccount(id);
+    if (!key || !pa) {
       return res.status(404).json({ error: 'Personal Assistant account not found' });
     }
 
-    const pa = credsStore[key];
     if (req.authUser.role === 'doctor' && !doctorMatches(pa.doctorName || pa.assignedDoctor, req.authUser.name)) {
       return res.status(403).json({ error: 'You can only edit your own Personal Assistants.' });
     }
 
     if (name) pa.name = name.trim();
     if (phone !== undefined) pa.phone = phone.trim();
+    if (doctorName && req.authUser.role !== 'doctor') {
+      pa.doctorName = doctorName;
+      pa.assignedDoctor = doctorName;
+    }
     if (password && String(password).trim()) {
       pa.passwordHash = hashPassword(String(password).trim());
       delete pa.rawPassword;
@@ -6132,6 +6180,12 @@ app.all(['/api/doctor/pas/:id', '/api/doctor-pa/:id'], requireRole('doctor', 'su
     if (active !== undefined) {
       pa.active = Boolean(active);
       pa.status = pa.active ? 'active' : 'inactive';
+    }
+    if (permissions && typeof permissions === 'object') {
+      pa.permissions = {
+        ...(pa.permissions || {}),
+        ...permissions
+      };
     }
     pa.updatedAt = new Date().toISOString();
 
@@ -6148,13 +6202,11 @@ app.all(['/api/doctor/pas/:id', '/api/doctor-pa/:id'], requireRole('doctor', 'su
 app.post('/api/doctor/pas/:id/toggle', requireRole('doctor', 'superadmin', 'admin'), async (req, res) => {
   try {
     const id = req.params.id;
-    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
-    const key = Object.keys(credsStore).find(k => k === id || credsStore[k]?.id === id || credsStore[k]?.username === id);
-    if (!key || !credsStore[key]) {
+    const { credsStore, key, pa } = await resolvePAAccount(id);
+    if (!key || !pa) {
       return res.status(404).json({ error: 'Personal Assistant account not found' });
     }
 
-    const pa = credsStore[key];
     if (req.authUser.role === 'doctor' && !doctorMatches(pa.doctorName || pa.assignedDoctor, req.authUser.name)) {
       return res.status(403).json({ error: 'You can only manage your own Personal Assistants.' });
     }
@@ -6178,13 +6230,11 @@ app.post('/api/doctor/pas/:id/toggle', requireRole('doctor', 'superadmin', 'admi
 app.delete('/api/doctor/pas/:id', requireRole('doctor', 'superadmin', 'admin'), async (req, res) => {
   try {
     const id = req.params.id;
-    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
-    const key = Object.keys(credsStore).find(k => k === id || credsStore[k]?.id === id || credsStore[k]?.username === id);
-    if (!key || !credsStore[key]) {
+    const { credsStore, key, pa } = await resolvePAAccount(id);
+    if (!key || !pa) {
       return res.status(404).json({ error: 'Personal Assistant account not found' });
     }
 
-    const pa = credsStore[key];
     if (req.authUser.role === 'doctor' && !doctorMatches(pa.doctorName || pa.assignedDoctor, req.authUser.name)) {
       return res.status(403).json({ error: 'You can only delete your own Personal Assistants.' });
     }
@@ -7948,11 +7998,17 @@ app.get('/api/doctor-pa/qr', requireRole('superadmin', 'admin'), async (req, res
 
     const unified = await getUnifiedUserCredentials();
     const targetDocKey = (user.role === 'doctor' ? user.accountKey : (user.role === 'pa' ? (user.assignedDoctorKey || 'dr_saqib') : (req.query.doctorKey || 'dr_saqib'))).toLowerCase();
-    const doctor = unified[targetDocKey] || DOCTOR_ACCOUNTS[targetDocKey];
-    if (!doctor) return res.status(404).json({ error: 'Doctor not found' });
+    const doctor = unified[targetDocKey] || DOCTOR_ACCOUNTS[targetDocKey] || { paInstanceName: targetDocKey === 'clinic' ? 'consultants_clinic_ai' : `${targetDocKey}_pa` };
 
-    const instanceName = doctor.paInstanceName || `${targetDocKey}_pa`;
+    const instanceName = doctor.paInstanceName || (targetDocKey === 'clinic' ? 'consultants_clinic_ai' : `${targetDocKey}_pa`);
     const cfg = await getRuntimeConfig(true);
+    const force = req.query.force === 'true' || req.query.regenerate === 'true';
+
+    if (force) {
+      await callEvolution(`/instance/logout/${instanceName}`, 'DELETE', cfg).catch(() => {});
+      await callEvolution(`/instance/restart/${instanceName}`, 'POST', cfg).catch(() => {});
+      await logAudit(user, 'Regenerated WhatsApp QR Code', `Forced new QR code for ${instanceName}`);
+    }
 
     let result = await callEvolution(`/instance/connect/${instanceName}`, 'GET', cfg);
     if (!result.ok && result.status === 404) {
@@ -7980,8 +8036,17 @@ app.get('/api/doctor-pa/qr', requireRole('superadmin', 'admin'), async (req, res
     }
 
     const json = typeof result.data === 'object' ? result.data : JSON.parse(result.raw || '{}');
-    const qrBase64 = json.base64 || json.qrcode?.base64 || null;
-    const qrCodeStr = json.code || json.qrcode?.code || null;
+    let qrBase64 = json.base64 || json.qrcode?.base64 || null;
+    let qrCodeStr = json.code || json.qrcode?.code || null;
+
+    if (!qrBase64 && !qrCodeStr && json.instance?.state === 'open' && force) {
+      await callEvolution(`/instance/logout/${instanceName}`, 'DELETE', cfg).catch(() => {});
+      const retry = await callEvolution(`/instance/connect/${instanceName}`, 'GET', cfg);
+      const retryJson = typeof retry.data === 'object' ? retry.data : JSON.parse(retry.raw || '{}');
+      qrBase64 = retryJson.base64 || retryJson.qrcode?.base64 || qrBase64;
+      qrCodeStr = retryJson.code || retryJson.qrcode?.code || qrCodeStr;
+    }
+
     const state = json.instance?.state || (qrBase64 || qrCodeStr ? 'connecting' : 'open');
 
     return res.json({

@@ -1388,13 +1388,9 @@
                   <label class="block text-xs font-semibold text-slate-600 mb-1">Specialty *</label>
                   <input type="text" id="docProfileSpecialty" required placeholder="e.g. Skin / Dermatology" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" />
                 </div>
-                <div>
+                <div class="sm:col-span-2">
                   <label class="block text-xs font-semibold text-slate-600 mb-1">Qualifications / Info</label>
                   <input type="text" id="docProfileQualifications" placeholder="e.g. MBBS, FCPS" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 mb-1">Working Time Summary</label>
-                  <input type="text" id="docProfileTimings" placeholder="e.g. 7:00 PM – 9:00 PM Daily" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none" />
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-slate-600 mb-1">Direct Phone</label>
@@ -1409,70 +1405,108 @@
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Bio / Professional Profile / Bio</label>
                 <textarea id="docProfileBio" rows="2" placeholder="Brief summary of your clinical background and specialty..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
               </div>
-              <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer">
                 Save My Profile
               </button>
             </form>
           </div>
 
-          <!-- MAJOR 2: SUPER ADMIN AI BOT POWER, WHATSAPP QR & API KEYS -->
-          <div id="superadminSettingsBlock" class="hidden bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 shadow-xs space-y-5">
+          <!-- MAJOR 1B: DOCTOR PERSONAL ASSISTANT (PA) MANAGEMENT (Doctor Role Only) -->
+          <div id="doctorPaSettingsCard" class="hidden bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 shadow-xs space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
               <div>
-                <h4 class="text-base font-bold text-slate-900">AI Bot, WhatsApp QR &amp; API Controls</h4>
-                <p class="text-xs text-slate-500 mt-0.5">Pause/resume AI, link or switch WhatsApp number via QR, and update API keys.</p>
+                <h4 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <span>My Personal Assistant (PA)</span>
+                  <span id="docPaCountBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">0 Active</span>
+                </h4>
+                <p class="text-xs text-slate-500 mt-0.5">Manage your Personal Assistant accounts and control their access to Today's Schedule, Appointments, and Patients.</p>
               </div>
-              <span id="saBotStatusBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                 AI Receptionist ON
+              <button type="button" onclick="openAddPAModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer">
+                <svg style="width: 14px; height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <span>Add New PA</span>
+              </button>
+            </div>
+
+            <div id="doctorPaListContainer" class="space-y-3">
+              <!-- Dynamically populated with doctor's PAs -->
+            </div>
+          </div>
+
+          <!-- MAJOR 2: SUPER ADMIN AI BOT POWER, WHATSAPP QR & API KEYS (Apple HIG Inset Grouped) -->
+          <div id="superadminSettingsBlock" class="hidden bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-xs space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-600 text-white flex items-center justify-center font-bold shadow-xs">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                </div>
+                <div>
+                  <h4 class="text-lg font-bold text-slate-900 tracking-tight">Super Admin System Controls</h4>
+                  <p class="text-xs text-slate-500 mt-0.5">Manage live WhatsApp Gateway sockets, AI Receptionist power, and secure API credentials.</p>
+                </div>
+              </div>
+              <span id="saBotStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>AI Receptionist ON</span>
               </span>
             </div>
 
-            <!-- Bot ON / OFF -->
-            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h5 class="text-sm font-bold text-slate-900">AI Receptionist Power</h5>
-                <p class="text-xs text-slate-600">Pause or resume automatic replies to incoming WhatsApp messages.</p>
-              </div>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="setBotPower(false)" id="btnTurnBotOn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">
-                   Turn Bot ON
-                </button>
-                <button type="button" onclick="setBotPower(true)" id="btnTurnBotOff" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-xs">
-                  Turn Bot OFF
-                </button>
+            <!-- Apple HIG Inset Grouped Card 1: AI Master Power Switch -->
+            <div class="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">System Automation</span>
+                  <h5 class="text-sm font-bold text-slate-900 mt-0.5">AI Receptionist Master Power</h5>
+                  <p class="text-xs text-slate-600 mt-0.5">Instantly pause or resume autonomous appointment booking replies across all connected WhatsApp numbers.</p>
+                </div>
+                <div class="inline-flex p-1 bg-slate-200/80 rounded-xl shadow-inner gap-1 min-h-[44px] items-center">
+                  <button type="button" onclick="setBotPower(false)" id="btnTurnBotOn" class="min-h-[38px] px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                    <span>Turn Bot ON</span>
+                  </button>
+                  <button type="button" onclick="setBotPower(true)" id="btnTurnBotOff" class="min-h-[38px] px-4 py-2 rounded-lg bg-transparent hover:bg-slate-300/70 text-slate-700 text-xs font-bold transition cursor-pointer flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                    <span>Turn Bot OFF</span>
+                  </button>
+                </div>
               </div>
             </div>
 
-            <!-- WhatsApp Gateway (Evolution API) -->
-            <div class="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-4">
+            <!-- Apple HIG Inset Grouped Card 2: WhatsApp Gateway & Evolution API Connection -->
+            <div class="rounded-2xl border border-slate-200/90 bg-white shadow-xs p-5 sm:p-6 space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-base">⚡</div>
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm shadow-2xs">
+                    ⚡
+                  </div>
                   <div>
                     <h5 class="text-sm font-bold text-slate-900 flex items-center gap-2">
-                      <span>WhatsApp Gateway (Evolution API)</span>
+                      <span>WhatsApp Socket Gateway</span>
                       <span id="saWaStateBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Connected &bull; consultants_clinic_ai</span>
                     </h5>
-                    <p class="text-xs text-slate-500 mt-0.5">High-speed Baileys socket gateway powering automated WhatsApp clinical appointments</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Evolution API v2.0 Baileys socket for automatic appointment dispatching and doctor notifications.</p>
                   </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" onclick="refreshWaStatus()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shadow-2xs">
-                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-                    Status
+                  <button type="button" onclick="refreshWaStatus()" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 shadow-2xs">
+                    <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    <span>Status</span>
                   </button>
-                  <button type="button" onclick="testEvolutionWhatsApp()" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                    Test Ping
+                  <button type="button" onclick="testEvolutionWhatsApp()" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    <span>Test Ping</span>
                   </button>
-                  <button type="button" onclick="fetchDoctorPAQr()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
-                    Get QR Code
+                  <button type="button" onclick="fetchDoctorPAQr()" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer" title="Get QR Code for active session">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/></svg>
+                    <span>Get QR Code</span>
+                  </button>
+                  <button type="button" onclick="fetchDoctorPAQr(true)" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer" title="Clear stale session, reset socket and regenerate a brand new QR code">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    <span>Re-create QR Code</span>
                   </button>
                 </div>
               </div>
 
-              <!-- Evolution API Credentials & Routing Grid -->
+              <!-- Evolution API Credentials & Routing Inset Grid -->
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                 <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                   <span class="text-slate-500 block text-[11px] font-medium uppercase tracking-wider">Gateway Engine</span>
@@ -1480,7 +1514,7 @@
                 </div>
                 <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                   <span class="text-slate-500 block text-[11px] font-medium uppercase tracking-wider">Instance Name</span>
-                  <span class="font-bold text-slate-800 text-xs mt-0.5 block">consultants_clinic_ai</span>
+                  <span class="font-bold text-slate-800 text-xs mt-0.5 block font-mono">consultants_clinic_ai</span>
                 </div>
                 <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                   <span class="text-slate-500 block text-[11px] font-medium uppercase tracking-wider">Server Host</span>
@@ -1492,8 +1526,8 @@
                 </div>
               </div>
 
-              <!-- Webhook Synced Card -->
-              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <!-- Synchronized Webhook Inset Row -->
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div class="space-y-0.5">
                   <div class="flex items-center gap-1.5">
                     <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -1501,40 +1535,37 @@
                   </div>
                   <span class="font-mono text-slate-600 text-[11px]">https://consultantsclinic.vercel.app/webhook</span>
                 </div>
-                <button type="button" onclick="navigator.clipboard.writeText('https://consultantsclinic.vercel.app/webhook'); showToast('Webhook URL copied to clipboard!', '');" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs border border-slate-300 flex items-center gap-1.5 cursor-pointer shadow-2xs">
+                <button type="button" onclick="navigator.clipboard.writeText('https://consultantsclinic.vercel.app/webhook'); showToast('Webhook URL copied to clipboard!', '');" class="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs border border-slate-300 flex items-center gap-1.5 cursor-pointer shadow-2xs">
                   <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                  Copy Webhook URL
+                  <span>Copy Webhook URL</span>
                 </button>
               </div>
             </div>
 
-            
-            <!-- API Keys with Anti-Theft Auto-Masking -->
-            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
+            <!-- Apple HIG Inset Grouped Card 3: API Keys with Anti-Theft Auto-Masking -->
+            <div class="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60">
                 <div>
                   <h5 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                     <span>API Keys &amp; Gateway Security</span>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Auto-Masking Active</span>
                   </h5>
-                  <p class="text-xs text-slate-600">Keys are masked automatically after 6 seconds so they cannot be stolen via screen sharing or inspection.</p>
+                  <p class="text-xs text-slate-600 mt-0.5">Sensitive keys are masked automatically after 6 seconds to prevent leakage over screen share or recording.</p>
                 </div>
                 <div id="apiKeyAutoMaskBadge" class="hidden text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
                   🔒 Masking in <span id="maskCountdown">6</span>s
                 </div>
               </div>
-              <div class="max-w-md">
-                <div class="relative">
-                  <div class="flex items-center justify-between mb-1">
-                    <label class="text-xs font-semibold text-slate-700">Google Gemini AI API Key</label>
-                    <button type="button" onclick="toggleKeyVisibility('saGeminiKey')" class="text-[11px] text-blue-600 hover:text-blue-800 font-semibold">Peek (3s)</button>
-                  </div>
-                  <input type="password" id="saGeminiKey" oninput="onKeyInputStarted('saGeminiKey')" placeholder="Loading..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none tnum" autocomplete="off" spellcheck="false" />
+              <div class="max-w-md space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <label class="text-xs font-semibold text-slate-700">Google Gemini AI API Key</label>
+                  <button type="button" onclick="toggleKeyVisibility('saGeminiKey')" class="text-[11px] text-blue-600 hover:text-blue-800 font-semibold cursor-pointer">Peek (3s)</button>
                 </div>
+                <input type="password" id="saGeminiKey" oninput="onKeyInputStarted('saGeminiKey')" placeholder="Loading..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none tnum" autocomplete="off" spellcheck="false" />
               </div>
               <div class="flex items-center justify-between pt-1">
-                <span class="text-[11px] text-slate-500">Key is masked automatically. Never stored in browser memory.</span>
-                <button type="button" onclick="saveSuperAdminConfig()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs">
+                <span class="text-[11px] text-slate-500">Key is masked automatically. Never stored in browser plain text.</span>
+                <button type="button" onclick="saveSuperAdminConfig()" class="min-h-[44px] px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer">
                   Save API Key
                 </button>
               </div>
@@ -1834,6 +1865,29 @@
       </div>
 
       <form id="createPrescriptionForm" onsubmit="submitNewPrescription(event)" class="p-6 overflow-y-auto space-y-4 text-xs">
+        <!-- Patient Category Selection: Existing Patient vs New Patient -->
+        <div>
+          <label class="block text-slate-700 font-bold mb-1.5 text-xs">Patient Type *</label>
+          <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+            <button type="button" id="btnRxTabExisting" onclick="switchRxPatientType('existing')" class="py-2 text-xs font-bold rounded-lg transition bg-white text-emerald-700 shadow-xs cursor-pointer flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+              <span>Existing Patient</span>
+            </button>
+            <button type="button" id="btnRxTabNew" onclick="switchRxPatientType('new')" class="py-2 text-xs font-bold rounded-lg transition text-slate-600 hover:text-slate-900 cursor-pointer flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+              <span>New Patient</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- EXISTING PATIENT SELECTOR -->
+        <div id="rxExistingPatientBlock" class="space-y-1.5">
+          <label class="block text-slate-700 font-semibold text-xs">Choose Registered Patient *</label>
+          <select id="rxSelectExistingPatient" onchange="onRxExistingPatientSelected(this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white outline-none focus:ring-2 focus:ring-emerald-500 font-medium">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-slate-700 font-bold mb-1">Patient Name *</label>
@@ -1850,9 +1904,85 @@
           <input type="text" id="rxModalDiagnosis" required placeholder="e.g. Generalized Anxiety &amp; Sleep Disruption" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white outline-none focus:ring-2 focus:ring-emerald-500 font-medium" />
         </div>
 
-        <!-- Prescribed Medicines -->
+        <!-- Prescribed Medicines Section with Common Medicine Selector -->
         <div class="space-y-2">
-          <label class="block text-slate-700 font-bold">Prescribed Medicines &amp; Dosages *</label>
+          <div class="flex items-center justify-between">
+            <label class="block text-slate-700 font-bold">Prescribed Medicines &amp; Dosages *</label>
+            <button type="button" onclick="clearRxMedicines()" class="text-[11px] text-rose-600 hover:text-rose-700 font-semibold cursor-pointer">Clear List</button>
+          </div>
+
+          <!-- Quick Medicine Builder Box -->
+          <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/80 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-emerald-900 uppercase tracking-wide flex items-center gap-1">
+                <span>💊 Quick Medicine Picker</span>
+              </span>
+              <span class="text-[10px] text-emerald-700">Appends numbered list automatically</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Common Medicine *</label>
+                <select id="rxQuickMedicineSelect" onchange="onRxQuickMedicineChange(this.value)" class="w-full px-3 py-2 rounded-lg border border-emerald-300 bg-white text-xs font-medium outline-none focus:ring-2 focus:ring-emerald-500">
+                  <option value="">-- Choose Common Medicine --</option>
+                  <optgroup label="Antacids / PPI / GI">
+                    <option value="Cap Omeprazole 20mg">Cap Omeprazole 20mg</option>
+                    <option value="Cap Omeprazole 40mg">Cap Omeprazole 40mg</option>
+                    <option value="Cap Esomeprazole 40mg">Cap Esomeprazole 40mg</option>
+                    <option value="Tab Famotidine 40mg">Tab Famotidine 40mg</option>
+                    <option value="Tab Domperidone 10mg">Tab Domperidone 10mg</option>
+                    <option value="Tab Itopride 50mg">Tab Itopride 50mg</option>
+                    <option value="Syr Gaviscon Liquid">Syr Gaviscon Liquid</option>
+                    <option value="Tab Spasmonil (Drotaverine)">Tab Spasmonil (Drotaverine)</option>
+                  </optgroup>
+                  <optgroup label="Antibiotics / Antiprotozoal">
+                    <option value="Tab Ciprofloxacin 500mg">Tab Ciprofloxacin 500mg</option>
+                    <option value="Tab Metronidazole 400mg">Tab Metronidazole 400mg</option>
+                    <option value="Tab Amoxicillin + Clavulanic Acid 1g">Tab Amoxicillin + Clavulanic Acid 1g</option>
+                    <option value="Tab Azithromycin 500mg">Tab Azithromycin 500mg</option>
+                    <option value="Tab Rifaximin 550mg">Tab Rifaximin 550mg</option>
+                    <option value="Tab Cefixime 400mg">Tab Cefixime 400mg</option>
+                  </optgroup>
+                  <optgroup label="Pain / Antipyretic / NSAID">
+                    <option value="Tab Paracetamol 500mg">Tab Paracetamol 500mg</option>
+                    <option value="Tab Panadol Extra">Tab Panadol Extra</option>
+                    <option value="Tab Ibuprofen 400mg">Tab Ibuprofen 400mg</option>
+                    <option value="Tab Diclofenac Sodium 50mg">Tab Diclofenac Sodium 50mg</option>
+                    <option value="Tab Tramadol + Paracetamol">Tab Tramadol + Paracetamol</option>
+                  </optgroup>
+                  <optgroup label="Cardiovascular / Metabolic / General">
+                    <option value="Tab Amlodipine 5mg">Tab Amlodipine 5mg</option>
+                    <option value="Tab Metformin 500mg">Tab Metformin 500mg</option>
+                    <option value="Tab Rosuvastatin 10mg">Tab Rosuvastatin 10mg</option>
+                    <option value="Tab Montelukast 10mg">Tab Montelukast 10mg</option>
+                    <option value="Tab Cetirizine 10mg">Tab Cetirizine 10mg</option>
+                    <option value="Tab ORS Sachet in 1L Water">Tab ORS Sachet in 1L Water</option>
+                  </optgroup>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-700 mb-1">Dosage / How Much to Take *</label>
+                <input type="text" id="rxQuickDosageInput" placeholder="e.g. 1 Tab BD x 5 Days (After Meals)" class="w-full px-3 py-2 rounded-lg border border-emerald-300 bg-white text-xs font-medium outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+
+            <!-- Quick Dosage Chips & Add Button -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+                <span class="text-slate-500 font-semibold">Presets:</span>
+                <button type="button" onclick="setRxDosagePreset('1 Tab OD (Before Breakfast) x 14 Days')" class="px-2 py-0.5 rounded bg-white hover:bg-emerald-100 text-slate-700 border border-slate-200 cursor-pointer">1 OD x 14d</button>
+                <button type="button" onclick="setRxDosagePreset('1 Tab BD (After Meals) x 5 Days')" class="px-2 py-0.5 rounded bg-white hover:bg-emerald-100 text-slate-700 border border-slate-200 cursor-pointer">1 BD x 5d</button>
+                <button type="button" onclick="setRxDosagePreset('1 Tab TDS (After Meals) x 3 Days')" class="px-2 py-0.5 rounded bg-white hover:bg-emerald-100 text-slate-700 border border-slate-200 cursor-pointer">1 TDS x 3d</button>
+                <button type="button" onclick="setRxDosagePreset('1 Tab SOS (As needed for pain/fever)')" class="px-2 py-0.5 rounded bg-white hover:bg-emerald-100 text-slate-700 border border-slate-200 cursor-pointer">SOS</button>
+              </div>
+
+              <button type="button" onclick="addMedicineToPrescriptionList()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition flex items-center gap-1 cursor-pointer">
+                <span>+ Add to Medicine List</span>
+              </button>
+            </div>
+          </div>
+
           <textarea id="rxModalMedicines" rows="3" required placeholder="1. Tab Escitalopram 10mg - 1 Tab at night (30 Days)&#10;2. Tab Clonazepam 0.5mg - 1/2 Tab if needed for sleep" class="w-full p-3 rounded-xl border border-slate-300 text-xs bg-white outline-none focus:ring-2 focus:ring-emerald-500 font-mono"></textarea>
         </div>
 
@@ -2641,6 +2771,62 @@
             <input type="tel" id="paModalPhone" required placeholder="0300 1234567" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-emerald-500" />
           </div>
         </div>
+        <!-- Doctor Delegated Permissions / Access Control for PA -->
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/90 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-800 text-xs flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+              <span>Delegated Access &amp; Privileges</span>
+            </span>
+            <span class="text-[10px] text-slate-500 font-medium">Doctor Controls at Will</span>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">Choose exactly which tabs and actions this Personal Assistant is authorized to use for their assigned doctor:</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-slate-700">
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:bg-emerald-50/50 transition">
+              <input type="checkbox" id="paPermOverview" checked class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500" />
+              <div class="text-[11px]">
+                <span class="font-bold block text-slate-800">Schedule / Overview Tab</span>
+                <span class="text-[10px] text-slate-500">View today's queue &amp; doctor status</span>
+              </div>
+            </label>
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:bg-emerald-50/50 transition">
+              <input type="checkbox" id="paPermAppointments" checked class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500" />
+              <div class="text-[11px]">
+                <span class="font-bold block text-slate-800">Appointments Tab</span>
+                <span class="text-[10px] text-slate-500">View and manage appointment roster</span>
+              </div>
+            </label>
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:bg-emerald-50/50 transition">
+              <input type="checkbox" id="paPermPatients" checked class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500" />
+              <div class="text-[11px]">
+                <span class="font-bold block text-slate-800">Patients Tab</span>
+                <span class="text-[10px] text-slate-500">Access registered patient directory</span>
+              </div>
+            </label>
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:bg-emerald-50/50 transition">
+              <input type="checkbox" id="paPermBook" checked class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500" />
+              <div class="text-[11px]">
+                <span class="font-bold block text-slate-800">Book New Appointments</span>
+                <span class="text-[10px] text-slate-500">Can schedule new patient bookings</span>
+              </div>
+            </label>
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:bg-emerald-50/50 transition">
+              <input type="checkbox" id="paPermReschedule" checked class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500" />
+              <div class="text-[11px]">
+                <span class="font-bold block text-slate-800">Reschedule / Status Change</span>
+                <span class="text-[10px] text-slate-500">Change time, confirm, complete, cancel</span>
+              </div>
+            </label>
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:bg-emerald-50/50 transition">
+              <input type="checkbox" id="paPermBlock" class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500" />
+              <div class="text-[11px]">
+                <span class="font-bold block text-slate-800">Block Slots / Doctor Leave</span>
+                <span class="text-[10px] text-slate-500">Authorize marking doctor off-day</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
         <div id="paModalPasswordWrap">
           <label id="paModalPasswordLabel" class="block font-semibold text-slate-700 mb-1">Login Password *</label>
           <input type="password" id="paModalPassword" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono outline-none focus:ring-2 focus:ring-emerald-500" />
@@ -3497,29 +3683,56 @@
       }
 
       if (isPA) {
-        // PA Role Scope: When STATE.role === 'pa', the PA can see the whole Appointments page and APPOINTMENTS ONLY!
-        const allOtherNavs = ['nav-schedule', 'nav-patients', 'nav-prescriptions', 'nav-invoices', 'nav-settings', 'nav-pa', 'nav-chats', 'nav-team', 'nav-audit', 'nav-error-logs', 'nav-whatsapp-logs', 'nav-applications'];
-        allOtherNavs.forEach(id => {
+        // PA Role Scope: Overview, Appointments, Patients (subject to Doctor's granted permissions)
+        const paPerms = (STATE.currentUser && STATE.currentUser.permissions) || { overview: true, appointments: true, patients: true, canBook: true, canReschedule: true, canBlock: false };
+        const allowOverview = paPerms.overview !== false;
+        const allowAppts = paPerms.appointments !== false;
+        const allowPatients = paPerms.patients !== false;
+
+        const navSchedule = document.getElementById('nav-schedule');
+        if (navSchedule) {
+          navSchedule.style.display = allowOverview ? 'flex' : 'none';
+          navSchedule.classList.toggle('hidden', !allowOverview);
+        }
+
+        const navAppts = document.getElementById('nav-appointments');
+        if (navAppts) {
+          navAppts.style.display = allowAppts ? 'flex' : 'none';
+          navAppts.classList.toggle('hidden', !allowAppts);
+        }
+
+        if (navPatients) {
+          navPatients.style.display = allowPatients ? 'flex' : 'none';
+          navPatients.classList.toggle('hidden', !allowPatients);
+        }
+
+        // Hide administrative/clinical tabs not authorized for PA
+        const hiddenNavs = ['nav-prescriptions', 'nav-invoices', 'nav-settings', 'nav-pa', 'nav-chats', 'nav-team', 'nav-audit', 'nav-error-logs', 'nav-whatsapp-logs', 'nav-applications'];
+        hiddenNavs.forEach(id => {
           const el = document.getElementById(id);
           if (el) {
             el.style.display = 'none';
             el.classList.add('hidden');
           }
         });
-        const navAppts = document.getElementById('nav-appointments');
-        if (navAppts) {
-          navAppts.style.display = 'flex';
-          navAppts.classList.remove('hidden');
-        }
         if (currentUserRoleBadge) currentUserRoleBadge.textContent = 'Personal Assistant (PA)';
-        if (roleHeaderBadge) roleHeaderBadge.textContent = 'PA Access (Appointments Only)';
-        if (STATE.activeSection !== 'appointments') {
-          setTimeout(() => showSection('appointments'), 0);
+        if (roleHeaderBadge) roleHeaderBadge.textContent = 'PA Access (Overview, Appts, Patients)';
+
+        const availableTabs = [];
+        if (allowOverview) availableTabs.push('schedule');
+        if (allowAppts) availableTabs.push('appointments');
+        if (allowPatients) availableTabs.push('patients');
+        if (availableTabs.length && !availableTabs.includes(STATE.activeSection)) {
+          setTimeout(() => showSection(availableTabs[0]), 0);
         }
       }
 
-      // Settings cards by role: Doctor and PA have full equal co-ownership of clinical operations!
+      // Settings cards by role: Doctor and PA have clinical profile cards
       toggleEl('doctorOwnProfileCard', isDoc && !isPA);
+      toggleEl('doctorPaSettingsCard', isDoc && !isPA);
+      if (isDoc && !isPA) {
+        renderDoctorPaSettings();
+      }
       toggleEl('superadminSettingsBlock', isSuperOrAdmin);
       toggleEl('superadminHandoverBlock', isSA);
       toggleEl('settingsHoursCard', true);
@@ -5223,6 +5436,121 @@
       return cleanA === cleanB || (tokA && tokA.length > 2 && cleanB.includes(tokA)) || (tokB && tokB.length > 2 && cleanA.includes(tokB));
     }
 
+    function switchRxPatientType(type) {
+      STATE.rxPatientType = type;
+      const btnExist = document.getElementById('btnRxTabExisting');
+      const btnNew = document.getElementById('btnRxTabNew');
+      const blockExist = document.getElementById('rxExistingPatientBlock');
+      const nameInput = document.getElementById('rxModalPatientName');
+      const phoneInput = document.getElementById('rxModalPatientPhone');
+
+      if (type === 'existing') {
+        if (btnExist) btnExist.className = 'py-2 text-xs font-bold rounded-lg transition bg-white text-emerald-700 shadow-xs cursor-pointer flex items-center justify-center gap-1.5';
+        if (btnNew) btnNew.className = 'py-2 text-xs font-bold rounded-lg transition text-slate-600 hover:text-slate-900 cursor-pointer flex items-center justify-center gap-1.5';
+        if (blockExist) blockExist.classList.remove('hidden');
+        populateRxExistingPatients();
+      } else {
+        if (btnExist) btnExist.className = 'py-2 text-xs font-bold rounded-lg transition text-slate-600 hover:text-slate-900 cursor-pointer flex items-center justify-center gap-1.5';
+        if (btnNew) btnNew.className = 'py-2 text-xs font-bold rounded-lg transition bg-white text-emerald-700 shadow-xs cursor-pointer flex items-center justify-center gap-1.5';
+        if (blockExist) blockExist.classList.add('hidden');
+        if (nameInput) nameInput.value = '';
+        if (phoneInput) phoneInput.value = '';
+      }
+    }
+
+    function populateRxExistingPatients() {
+      const sel = document.getElementById('rxSelectExistingPatient');
+      if (!sel) return;
+      const patients = STATE.patients || [];
+      if (!patients.length) {
+        sel.innerHTML = '<option value="">-- No registered patients found --</option>';
+        return;
+      }
+      sel.innerHTML = '<option value="">-- Choose Registered Patient --</option>' +
+        patients.map(p => {
+          const name = p.name || p.full_name || 'Patient';
+          const phone = p.phone || '';
+          return `<option value="${escapeHtml(phone)}">${escapeHtml(name)} (${escapeHtml(phone)})</option>`;
+        }).join('');
+    }
+
+    function onRxExistingPatientSelected(phone) {
+      if (!phone) return;
+      const patients = STATE.patients || [];
+      const p = patients.find(x => x.phone === phone);
+      if (p) {
+        if (document.getElementById('rxModalPatientName')) document.getElementById('rxModalPatientName').value = p.name || p.full_name || '';
+        if (document.getElementById('rxModalPatientPhone')) document.getElementById('rxModalPatientPhone').value = p.phone || '';
+      }
+    }
+
+    function onRxQuickMedicineChange(val) {
+      if (!val) return;
+      const dosageInput = document.getElementById('rxQuickDosageInput');
+      if (dosageInput && !dosageInput.value) {
+        if (val.includes('Omeprazole') || val.includes('Esomeprazole')) {
+          dosageInput.value = '1 Cap OD (Before Breakfast) x 14 Days';
+        } else if (val.includes('Paracetamol') || val.includes('Panadol')) {
+          dosageInput.value = '1 Tab TDS (After Meals) x 3 Days';
+        } else if (val.includes('Ciprofloxacin') || val.includes('Metronidazole') || val.includes('Amoxicillin') || val.includes('Rifaximin')) {
+          dosageInput.value = '1 Tab BD (After Meals) x 5 Days';
+        } else if (val.includes('Domperidone') || val.includes('Itopride')) {
+          dosageInput.value = '1 Tab TDS (15 mins Before Meals) x 7 Days';
+        } else if (val.includes('Gaviscon')) {
+          dosageInput.value = '2 Tsp TDS (After Meals & at Bedtime) x 5 Days';
+        } else {
+          dosageInput.value = '1 Tab BD x 5 Days';
+        }
+      }
+    }
+
+    function setRxDosagePreset(preset) {
+      const input = document.getElementById('rxQuickDosageInput');
+      if (input) input.value = preset;
+    }
+
+    function addMedicineToPrescriptionList() {
+      const sel = document.getElementById('rxQuickMedicineSelect');
+      const dosageInput = document.getElementById('rxQuickDosageInput');
+      const textarea = document.getElementById('rxModalMedicines');
+      if (!sel || !textarea) return;
+
+      const medName = sel.value.trim();
+      const dosage = (dosageInput?.value || '').trim();
+
+      if (!medName) {
+        showToast('Please select a medicine first', '');
+        sel.focus();
+        return;
+      }
+      if (!dosage) {
+        showToast('Please enter dosage / how much to take', '');
+        dosageInput?.focus();
+        return;
+      }
+
+      const currentText = textarea.value.trim();
+      const lines = currentText ? currentText.split('\n').filter(l => l.trim().length > 0) : [];
+      const nextNum = lines.length + 1;
+      const newLine = `${nextNum}. ${medName} — ${dosage}`;
+
+      if (currentText) {
+        textarea.value = `${currentText}\n${newLine}`;
+      } else {
+        textarea.value = newLine;
+      }
+
+      sel.value = '';
+      if (dosageInput) dosageInput.value = '';
+      showToast(`Added ${medName} (#${nextNum})`, '✓');
+    }
+
+    function clearRxMedicines() {
+      const textarea = document.getElementById('rxModalMedicines');
+      if (textarea) textarea.value = '';
+      showToast('Medicine list cleared', '');
+    }
+
     function openCreatePrescriptionModal() {
       STATE.editingPrescriptionId = null;
       const modal = document.getElementById('createPrescriptionModal');
@@ -5234,6 +5562,8 @@
       const submitBtn = document.getElementById('btnSubmitPrescription');
       if (submitBtn) submitBtn.innerHTML = `<span>✓ Issue Prescription &amp; Log to EMR</span>`;
       document.getElementById('createPrescriptionForm')?.reset();
+      populateRxExistingPatients();
+      switchRxPatientType('existing');
       modal.classList.remove('hidden');
       document.getElementById('rxModalPatientName')?.focus();
     }
@@ -6169,25 +6499,28 @@
       loadDoctorPAData(docKey);
     }
 
-    async function fetchDoctorPAQr() {
+    async function fetchDoctorPAQr(force = false) {
       const img = document.getElementById('paQrImage');
       const box = document.getElementById('paQrDisplayBox');
-      showToast('Requesting QR code from Evolution API...', '');
+      showToast(force ? 'Re-creating fresh WhatsApp QR code...' : 'Requesting QR code from Evolution API...', '');
       try {
         const targetDocKey = CURRENT_PA_DATA?.doctor?.key || '';
-        const query = targetDocKey ? `?doctorKey=${encodeURIComponent(targetDocKey)}` : '';
+        const params = new URLSearchParams();
+        if (targetDocKey) params.set('doctorKey', targetDocKey);
+        if (force) params.set('force', 'true');
+        const query = params.toString() ? `?${params.toString()}` : '';
         const res = await fetch('/api/doctor-pa/qr' + query, { credentials: 'same-origin' });
         const data = await res.json();
         if (data.base64) {
           if (img) img.src = data.base64.startsWith('data:') ? data.base64 : `data:image/png;base64,${data.base64}`;
           if (box) box.classList.remove('hidden');
-          showToast('Scan QR code with WhatsApp', '');
+          showToast(force ? 'Fresh QR generated! Scan with WhatsApp' : 'Scan QR code with WhatsApp', 'success');
         } else if (data.code) {
           if (img && data.base64) img.src = data.base64.startsWith('data:') ? data.base64 : `data:image/png;base64,${data.base64}`;
           if (box) box.classList.remove('hidden');
           showToast('Scan QR code with WhatsApp', '');
-        } else if (data.state === 'open') {
-          showToast('WhatsApp is already connected and active!', 'success');
+        } else if (data.state === 'open' && !force) {
+          showToast('WhatsApp is already connected and active! Click "Re-create QR Code" to pair again.', 'success');
           await loadDoctorPAData(targetDocKey);
         } else {
           showToast('Could not fetch QR: ' + (data.error || 'Retry in a moment'), '');
@@ -6846,17 +7179,31 @@
       document.getElementById('paModalPassword').required = true;
       document.getElementById('paModalPasswordWrap')?.classList.remove('hidden');
       document.getElementById('paModalPasswordLabel').textContent = 'Login Password *';
+
+      // Set default delegated permissions
+      if (document.getElementById('paPermOverview')) document.getElementById('paPermOverview').checked = true;
+      if (document.getElementById('paPermAppointments')) document.getElementById('paPermAppointments').checked = true;
+      if (document.getElementById('paPermPatients')) document.getElementById('paPermPatients').checked = true;
+      if (document.getElementById('paPermBook')) document.getElementById('paPermBook').checked = true;
+      if (document.getElementById('paPermReschedule')) document.getElementById('paPermReschedule').checked = true;
+      if (document.getElementById('paPermBlock')) document.getElementById('paPermBlock').checked = false;
       
       const docSel = document.getElementById('paModalDoctor');
       if (docSel) {
         const docs = getClinicDoctors();
-        docSel.innerHTML = docs.map(d => `<option value="${escapeHtml(d.name)}">${escapeHtml(d.name)}</option>`).join('');
+        const curDoc = STATE.role === 'doctor' ? STATE.currentUser.name : (docs[0]?.name || '');
+        docSel.innerHTML = docs.map(d => `<option value="${escapeHtml(d.name)}" ${d.name === curDoc ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('');
+        if (STATE.role === 'doctor') {
+          docSel.disabled = true;
+        } else {
+          docSel.disabled = false;
+        }
       }
       document.getElementById('paModal')?.classList.remove('hidden');
     }
 
     function openEditPAModal(paId) {
-      const pa = (STATE.pas || []).find(p => p.id === paId || p.accountKey === paId);
+      const pa = (STATE.pas || []).find(p => p.id === paId || p.accountKey === paId || p.username === paId);
       if (!pa) return;
 
       document.getElementById('paModalTitle').textContent = 'Edit Personal Assistant';
@@ -6868,11 +7215,25 @@
       document.getElementById('paModalPassword').value = '';
       document.getElementById('paModalPassword').required = false;
       document.getElementById('paModalPasswordLabel').textContent = 'Change Password (Optional)';
+
+      // Permissions checkboxes
+      const perms = pa.permissions || { overview: true, appointments: true, patients: true, canBook: true, canReschedule: true, canBlock: false };
+      if (document.getElementById('paPermOverview')) document.getElementById('paPermOverview').checked = perms.overview !== false;
+      if (document.getElementById('paPermAppointments')) document.getElementById('paPermAppointments').checked = perms.appointments !== false;
+      if (document.getElementById('paPermPatients')) document.getElementById('paPermPatients').checked = perms.patients !== false;
+      if (document.getElementById('paPermBook')) document.getElementById('paPermBook').checked = perms.canBook !== false;
+      if (document.getElementById('paPermReschedule')) document.getElementById('paPermReschedule').checked = perms.canReschedule !== false;
+      if (document.getElementById('paPermBlock')) document.getElementById('paPermBlock').checked = Boolean(perms.canBlock);
       
       const docSel = document.getElementById('paModalDoctor');
       if (docSel) {
         const docs = getClinicDoctors();
         docSel.innerHTML = docs.map(d => `<option value="${escapeHtml(d.name)}" ${d.name === (pa.doctorName || pa.assignedDoctor) ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('');
+        if (STATE.role === 'doctor') {
+          docSel.disabled = true;
+        } else {
+          docSel.disabled = false;
+        }
       }
       document.getElementById('paModal')?.classList.remove('hidden');
     }
@@ -6889,11 +7250,20 @@
       const username = document.getElementById('paModalUsername').value.trim();
       const phone = document.getElementById('paModalPhone').value.trim();
       const password = document.getElementById('paModalPassword').value.trim();
-      const doctorName = document.getElementById('paModalDoctor').value;
+      const doctorName = document.getElementById('paModalDoctor').value || (STATE.role === 'doctor' ? STATE.currentUser.name : '');
+
+      const permissions = {
+        overview: document.getElementById('paPermOverview')?.checked ?? true,
+        appointments: document.getElementById('paPermAppointments')?.checked ?? true,
+        patients: document.getElementById('paPermPatients')?.checked ?? true,
+        canBook: document.getElementById('paPermBook')?.checked ?? true,
+        canReschedule: document.getElementById('paPermReschedule')?.checked ?? true,
+        canBlock: document.getElementById('paPermBlock')?.checked ?? false
+      };
 
       try {
         if (id) {
-          const payload = { name, phone, doctorName };
+          const payload = { name, phone, doctorName, permissions };
           if (password) payload.password = password;
           const res = await fetch(`/api/doctor/pas/${encodeURIComponent(id)}`, {
             method: 'PUT',
@@ -6913,7 +7283,7 @@
           const res = await fetch('/api/doctor/pas', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name, username, phone, password, doctorName }),
+            body: JSON.stringify({ name, username, phone, password, doctorName, permissions }),
             credentials: 'same-origin'
           });
           const data = await res.json();
@@ -6923,9 +7293,105 @@
         }
         await loadClinicPAs();
         renderTeamSection();
+        renderDoctorPaSettings();
+        if (['superadmin', 'admin'].includes(STATE.role)) {
+          refreshAuditLogs();
+        }
       } catch (err) {
         showToast(err.message, 'error');
       }
+    }
+
+    function renderDoctorPaSettings() {
+      const container = document.getElementById('doctorPaListContainer');
+      const badge = document.getElementById('docPaCountBadge');
+      if (!container) return;
+
+      const isDoctor = STATE.role === 'doctor';
+      const targetDoctor = isDoctor ? STATE.currentUser.name : null;
+
+      const pas = (STATE.pas || []).filter(p => !targetDoctor || doctorMatches(p.doctorName || p.assignedDoctor, targetDoctor));
+
+      if (badge) {
+        const activeCount = pas.filter(p => p.active !== false && p.status !== 'inactive').length;
+        badge.textContent = `${activeCount} Active`;
+      }
+
+      if (!pas.length) {
+        container.innerHTML = `
+          <div class="p-6 rounded-2xl border border-dashed border-slate-300 text-center bg-slate-50/60 space-y-2">
+            <div class="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto text-base font-bold">PA</div>
+            <p class="text-xs font-semibold text-slate-700">No Personal Assistants assigned yet</p>
+            <p class="text-[11px] text-slate-500 max-w-sm mx-auto">Create a Personal Assistant account to delegate your Schedule, Appointments, and Patients tabs with custom permissions.</p>
+            <button type="button" onclick="openAddPAModal()" class="mt-1 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+              <span>Add Your First PA</span>
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = pas.map(pa => {
+        const paId = pa.id || pa.accountKey || pa.username;
+        const isActive = pa.active !== false && pa.status !== 'inactive';
+        const perms = pa.permissions || { overview: true, appointments: true, patients: true, canBook: true, canReschedule: true, canBlock: false };
+
+        return `
+          <div class="p-4 rounded-2xl border border-slate-200/90 bg-white hover:border-emerald-300 transition shadow-2xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl ${isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'} flex items-center justify-center font-bold text-xs uppercase shadow-2xs">
+                  ${escapeHtml((pa.name || 'PA').substring(0, 2))}
+                </div>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <h5 class="text-sm font-bold text-slate-900">${escapeHtml(pa.name)}</h5>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isActive ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-600 border border-slate-200'}">
+                      ${isActive ? 'Active' : 'Inactive'}
+                    </span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 mt-0.5 font-medium">
+                    <span class="font-mono text-slate-700">@${escapeHtml(pa.username || paId)}</span>
+                    ${pa.phone ? `<span>&bull;</span> <span>${escapeHtml(pa.phone)}</span>` : ''}
+                    <span>&bull;</span>
+                    <span class="text-slate-600">Assigned: ${escapeHtml(pa.doctorName || targetDoctor || 'Doctor')}</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Actions for PA -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="openEditPAModal('${escapeHtml(paId)}')" class="min-h-[38px] px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition cursor-pointer flex items-center gap-1" title="Edit Name, Phone & Permissions">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                  <span>Edit &amp; Access</span>
+                </button>
+                <button type="button" onclick="openChangePAPasswordModal('${escapeHtml(paId)}', '${escapeHtml(pa.name)}')" class="min-h-[38px] px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer flex items-center gap-1" title="Change Password">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                  <span>Password</span>
+                </button>
+                <button type="button" onclick="togglePAStatus('${escapeHtml(paId)}')" class="min-h-[38px] px-3 py-1.5 rounded-lg ${isActive ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'} text-xs font-semibold transition cursor-pointer" title="Toggle Active / Inactive">
+                  ${isActive ? 'Deactivate' : 'Activate'}
+                </button>
+                <button type="button" onclick="deletePA('${escapeHtml(paId)}', '${escapeHtml(pa.name)}')" class="min-h-[38px] px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition cursor-pointer" title="Delete PA">
+                  Delete
+                </button>
+              </div>
+            </div>
+
+            <!-- Privileges chips -->
+            <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5 text-[10px]">
+              <span class="text-slate-400 font-semibold mr-1">Granted Privileges:</span>
+              <span class="px-2 py-0.5 rounded ${perms.overview !== false ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold' : 'bg-slate-100 text-slate-400 line-through'}">Overview</span>
+              <span class="px-2 py-0.5 rounded ${perms.appointments !== false ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold' : 'bg-slate-100 text-slate-400 line-through'}">Appointments</span>
+              <span class="px-2 py-0.5 rounded ${perms.patients !== false ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold' : 'bg-slate-100 text-slate-400 line-through'}">Patients</span>
+              <span class="px-2 py-0.5 rounded ${perms.canBook !== false ? 'bg-blue-50 text-blue-700 border border-blue-200 font-bold' : 'bg-slate-100 text-slate-400 line-through'}">Book</span>
+              <span class="px-2 py-0.5 rounded ${perms.canReschedule !== false ? 'bg-blue-50 text-blue-700 border border-blue-200 font-bold' : 'bg-slate-100 text-slate-400 line-through'}">Reschedule</span>
+              <span class="px-2 py-0.5 rounded ${perms.canBlock ? 'bg-amber-50 text-amber-700 border border-amber-200 font-bold' : 'bg-slate-100 text-slate-400 line-through'}">Leave / Off-Days</span>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     function openChangePAPasswordModal(paId, paName) {
@@ -6961,6 +7427,8 @@
         showToast('Saved', '✓');
         await loadClinicPAs();
         renderTeamSection();
+        renderDoctorPaSettings();
+        if (['superadmin', 'admin'].includes(STATE.role)) refreshAuditLogs();
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -6978,10 +7446,13 @@
         showToast(data.active ? 'Personal Assistant activated' : 'Personal Assistant deactivated', 'success');
         await loadClinicPAs();
         renderTeamSection();
+        renderDoctorPaSettings();
+        if (['superadmin', 'admin'].includes(STATE.role)) refreshAuditLogs();
       } catch (err) {
         showToast(err.message, 'error');
       }
     }
+    window.togglePAStatus = togglePAActiveStatus;
 
     async function deletePAMember(paId, paName) {
       const confirmed = await showConfirmActionModal({
@@ -7005,10 +7476,13 @@
         showToast(`Personal Assistant ${paName || ''} deleted`, 'success');
         await loadClinicPAs();
         renderTeamSection();
+        renderDoctorPaSettings();
+        if (['superadmin', 'admin'].includes(STATE.role)) refreshAuditLogs();
       } catch (err) {
         showToast(err.message, 'error');
       }
     }
+    window.deletePA = deletePAMember;
 
     function renderTeamSection() {
       const adminsContainer = document.getElementById('adminsListContainer');
@@ -7939,13 +8413,13 @@
       e.preventDefault();
       const payload = {
         currentName: STATE.currentDoctor,
-        name: document.getElementById('docProfileName').value.trim(),
-        specialty: document.getElementById('docProfileSpecialty').value.trim(),
-        qualifications: document.getElementById('docProfileQualifications').value.trim(),
-        timings: document.getElementById('docProfileTimings').value.trim(),
-        phone: document.getElementById('docProfilePhone').value.trim(),
-        whatsappPhone: document.getElementById('docProfileWhatsapp').value.trim(),
-        about: document.getElementById('docProfileBio').value.trim()
+        name: document.getElementById('docProfileName')?.value.trim() || '',
+        specialty: document.getElementById('docProfileSpecialty')?.value.trim() || '',
+        qualifications: document.getElementById('docProfileQualifications')?.value.trim() || '',
+        timings: document.getElementById('docProfileTimings')?.value?.trim() || '',
+        phone: document.getElementById('docProfilePhone')?.value.trim() || '',
+        whatsappPhone: document.getElementById('docProfileWhatsapp')?.value.trim() || '',
+        about: document.getElementById('docProfileBio')?.value.trim() || ''
       };
       try {
         const res = await fetch('/api/doctor/profile', {
