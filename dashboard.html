@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title id="dashboardPageTitle">Prof. Dr. Saqib Bajwa | Clinical Portal</title>
+  <title id="dashboardPageTitle">Consultants Clinic Portal</title>
   <link rel="icon" href="assets/images/favicon.png" type="image/png">
   <!-- Progressive Web App (PWA) -->
   <link rel="manifest" href="/manifest.json">
@@ -244,99 +244,179 @@
     <!-- ========================================== -->
     <aside id="dashboardSidebar" class="fixed md:sticky top-0 h-screen z-50 w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0 select-none shadow-2xl border-r border-slate-800 transform -translate-x-full md:translate-x-0 transition-transform duration-200" style="background-color: #0f172a !important;">
       <!-- Clinical Branding Header (Fixed Top) -->
-      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3 bg-slate-900 shrink-0" style="background-color: #0f172a !important;">
+      <div class="px-5 py-4 border-b border-slate-800/80 flex items-center justify-between gap-3 bg-slate-900 shrink-0" style="background-color: #0f172a !important;">
         <div class="flex items-center gap-3 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-blue-600/20 text-blue-400 flex items-center justify-center shrink-0 border border-blue-500/30">
-            <!-- Medical Stethoscope SVG matching screenshot -->
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <div class="w-9 h-9 rounded-xl bg-blue-600/15 text-blue-400 flex items-center justify-center shrink-0 border border-blue-500/25 shadow-inner">
+            <!-- Apple-style Stethoscope Symbol -->
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 4.5v6a4.5 4.5 0 009 0v-6M9 15v2.25a3.75 3.75 0 007.5 0V15m-15-9a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0zm9 0a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0zm6 11.25a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />
             </svg>
           </div>
           <div class="min-w-0">
-            <h1 class="font-bold text-white text-base tracking-tight truncate">Doctor Portal</h1>
-            <p class="text-[10px] text-slate-400 font-medium uppercase tracking-wider truncate">Clinical Management Hub</p>
+            <h1 class="font-bold text-white text-sm tracking-tight truncate">Consultants Clinic</h1>
+            <p class="text-[10px] text-slate-400 font-medium uppercase tracking-wider truncate">Clinical Portal</p>
           </div>
         </div>
         <!-- Mobile Drawer Close Button -->
-        <button onclick="toggleMobileSidebar(false)" class="md:hidden text-slate-400 hover:text-white p-1 rounded-lg" aria-label="Close Menu">✕</button>
+        <button onclick="toggleMobileSidebar(false)" class="md:hidden text-slate-400 hover:text-white min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl" aria-label="Close Menu">✕</button>
       </div>
 
       <!-- Navigation Menu: flex-1 min-h-0 overflow-y-auto direct child of aside -->
-      <nav class="p-3 pt-3 space-y-1 text-sm font-medium overflow-y-auto flex-1 min-h-0 bg-slate-900" style="background-color: #0f172a !important;">
-
-        <!-- 1. Today's Schedule -->
-        <button onclick="showSection('schedule')" id="nav-schedule" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors active-nav">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-          <span>Today's Schedule</span>
-        </button>
-
-        <!-- 2. Appointments -->
-        <button onclick="showSection('appointments')" id="nav-appointments" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-300">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-          <span>Appointments</span>
-        </button>
-
-        <!-- 3. Patients -->
-        <button onclick="showSection('patients')" id="nav-patients" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-300">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-          <span>Patients</span>
-        </button>
-
-        <!-- Prescriptions -->
-        <button onclick="showSection('prescriptions')" id="nav-prescriptions" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-300">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-          <span>Prescriptions</span>
-        </button>
-
-        <!-- Invoices -->
-        <button onclick="showSection('invoices')" id="nav-invoices" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-300">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-          <span>Invoices</span>
-        </button>
-
-        <!-- Doctor Applications (Superadmin & Admin) -->
-        <button onclick="showSection('applications')" id="nav-applications" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-300">
-          <div class="flex items-center gap-3">
-            <svg class="w-5 h-5 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            <span>Doctor Applications</span>
+      <!-- SKELETON NAVIGATION PLACEHOLDER (Visible until /api/dashboard-data resolves) -->
+      <div id="sidebarNavSkeleton" class="p-3 space-y-3.5 animate-pulse flex-1 overflow-y-auto bg-slate-900" style="background-color: #0f172a !important;">
+        <!-- Group 1 Skeleton -->
+        <div>
+          <div class="h-2 w-24 bg-slate-800 rounded mb-2.5 ml-2"></div>
+          <div class="space-y-1.5">
+            <div class="h-11 rounded-xl bg-slate-800/70 w-full flex items-center px-3.5 gap-3">
+              <div class="w-4 h-4 rounded bg-slate-700/60 shrink-0"></div>
+              <div class="h-3 w-28 rounded bg-slate-700/60"></div>
+            </div>
+            <div class="h-11 rounded-xl bg-slate-800/40 w-full flex items-center px-3.5 gap-3">
+              <div class="w-4 h-4 rounded bg-slate-700/50 shrink-0"></div>
+              <div class="h-3 w-24 rounded bg-slate-700/50"></div>
+            </div>
+            <div class="h-11 rounded-xl bg-slate-800/40 w-full flex items-center px-3.5 gap-3">
+              <div class="w-4 h-4 rounded bg-slate-700/50 shrink-0"></div>
+              <div class="h-3 w-20 rounded bg-slate-700/50"></div>
+            </div>
+            <div class="h-11 rounded-xl bg-slate-800/40 w-full flex items-center px-3.5 gap-3">
+              <div class="w-4 h-4 rounded bg-slate-700/50 shrink-0"></div>
+              <div class="h-3 w-24 rounded bg-slate-700/50"></div>
+            </div>
           </div>
-          <span id="pendingApplicationsCount" class="hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-slate-900">0</span>
-        </button>
+        </div>
+        <!-- Group 2 Skeleton -->
+        <div class="pt-2 border-t border-slate-800/50">
+          <div class="h-2 w-20 bg-slate-800 rounded mb-2.5 ml-2"></div>
+          <div class="space-y-1.5">
+            <div class="h-11 rounded-xl bg-slate-800/40 w-full flex items-center px-3.5 gap-3">
+              <div class="w-4 h-4 rounded bg-slate-700/50 shrink-0"></div>
+              <div class="h-3 w-28 rounded bg-slate-700/50"></div>
+            </div>
+          </div>
+        </div>
+        <!-- Group 3 Skeleton -->
+        <div class="pt-2 border-t border-slate-800/50">
+          <div class="h-2 w-28 bg-slate-800 rounded mb-2.5 ml-2"></div>
+          <div class="space-y-1.5">
+            <div class="h-11 rounded-xl bg-slate-800/40 w-full flex items-center px-3.5 gap-3">
+              <div class="w-4 h-4 rounded bg-slate-700/50 shrink-0"></div>
+              <div class="h-3 w-32 rounded bg-slate-700/50"></div>
+            </div>
+          </div>
+        </div>
+      </div>
 
-        <!-- Team Directory -->
-        <button onclick="showSection('team')" id="nav-team" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-300">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
-          <span id="nav-team-label">Team Directory</span>
-        </button>
-        
+      <!-- TRUE DYNAMIC NAVIGATION (Revealed cleanly when session data loads) -->
+      <nav id="dashboardNav" class="hidden p-3 pt-2 space-y-3.5 text-sm font-medium overflow-y-auto flex-1 min-h-0 bg-slate-900" style="background-color: #0f172a !important;">
 
-        <!-- 10. Settings -->
-        <button onclick="showSection('settings')" id="nav-settings" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-300">
-          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-          <span>Settings</span>
-        </button>
+        <!-- GROUP 1: CLINICAL OPERATIONS -->
+        <div id="nav-group-operations" class="space-y-1">
+          <div class="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider select-none">
+            Clinical Operations
+          </div>
 
-        <!-- ADMIN EXTENSIONS (Visible based on role) -->
-        <div class="pt-3 border-t border-slate-800 space-y-1">
-          <button onclick="showSection('pa')" id="nav-pa" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-400 text-xs">
-            <svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+          <!-- 1. Today's Schedule -->
+          <button onclick="showSection('schedule')" id="nav-schedule" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors active-nav text-white">
+            <svg class="w-5 h-5 shrink-0 opacity-90" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            <span>Today's Schedule</span>
+          </button>
+
+          <!-- 2. Appointments -->
+          <button onclick="showSection('appointments')" id="nav-appointments" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
+            <svg class="w-5 h-5 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+            <span>Appointments</span>
+          </button>
+
+          <!-- 3. Patients -->
+          <button onclick="showSection('patients')" id="nav-patients" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
+            <svg class="w-5 h-5 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+            <span>Patients</span>
+          </button>
+
+          <!-- 4. Prescriptions -->
+          <button onclick="showSection('prescriptions')" id="nav-prescriptions" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
+            <svg class="w-5 h-5 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span>Prescriptions</span>
+          </button>
+
+          <!-- 5. Invoices -->
+          <button onclick="showSection('invoices')" id="nav-invoices" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
+            <svg class="w-5 h-5 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Invoices</span>
+          </button>
+        </div>
+
+        <!-- GROUP 2: TEAM & ROSTER -->
+        <div id="nav-group-team" class="space-y-1 pt-2 border-t border-slate-800/60">
+          <div class="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider select-none">
+            Team &amp; Roster
+          </div>
+
+          <!-- Team Directory -->
+          <button onclick="showSection('team')" id="nav-team" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
+            <svg class="w-5 h-5 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <span id="nav-team-label">Team Directory</span>
+          </button>
+
+          <!-- Doctor Applications (Superadmin & Admin) -->
+          <button onclick="showSection('applications')" id="nav-applications" class="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
+            <div class="flex items-center gap-3">
+              <svg class="w-5 h-5 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              <span>Doctor Applications</span>
+            </div>
+            <span id="pendingApplicationsCount" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">0</span>
+          </button>
+        </div>
+
+        <!-- GROUP 3: AUTOMATION & DIAGNOSTICS -->
+        <div id="nav-group-diagnostics" class="space-y-1 pt-2 border-t border-slate-800/60">
+          <div class="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider select-none">
+            Automation &amp; Diagnostics
+          </div>
+
+          <!-- Clinic AI Control -->
+          <button onclick="showSection('pa')" id="nav-pa" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
+            <svg class="w-5 h-5 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
             <span id="nav-pa-label">Clinic AI Control</span>
           </button>
-          <button onclick="showSection('chats')" id="nav-chats" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-400 text-xs">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+
+          <!-- WhatsApp Chats -->
+          <button onclick="showSection('chats')" id="nav-chats" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
+            <svg class="w-5 h-5 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
             <span>WhatsApp Chats</span>
           </button>
-          <button onclick="showSection('audit')" id="nav-audit" class="hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-400 text-xs">
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+
+          <!-- Audit Log -->
+          <button onclick="showSection('audit')" id="nav-audit" class="hidden w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
+            <svg class="w-5 h-5 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             <span>Audit Log</span>
           </button>
-          <button onclick="showSection('error-logs')" id="nav-error-logs" class="hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-400 text-xs">
-            <svg class="w-4 h-4 shrink-0 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+
+          <!-- Incident & Error Logs -->
+          <button onclick="showSection('error-logs')" id="nav-error-logs" class="hidden w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
+            <svg class="w-5 h-5 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
             <span>Incident &amp; Error Logs</span>
           </button>
-          <button onclick="showSection('whatsapp-logs')" id="nav-whatsapp-logs" class="hidden w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-400 text-xs">
-            <svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+
+          <!-- WhatsApp Diagnostic Log -->
+          <button onclick="showSection('whatsapp-logs')" id="nav-whatsapp-logs" class="hidden w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
+            <svg class="w-5 h-5 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
             <span>WhatsApp Diagnostic Log</span>
+          </button>
+        </div>
+
+        <!-- GROUP 4: SETTINGS / PREFERENCES -->
+        <div id="nav-group-settings" class="space-y-1 pt-2 border-t border-slate-800/60">
+          <div class="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider select-none">
+            Preferences
+          </div>
+
+          <!-- 10. Settings -->
+          <button onclick="showSection('settings')" id="nav-settings" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800/80 hover:text-white transition-colors text-slate-300">
+            <svg class="w-5 h-5 shrink-0 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <span>Settings</span>
           </button>
         </div>
       </nav>
@@ -355,50 +435,63 @@
     <main class="flex-1 flex flex-col min-w-0 bg-[#f8fafc] overflow-y-auto">
 
       <!-- Top Header matching Reverse-Engineered Screenshot -->
-      <header class="bg-white border-b border-slate-200 px-4 sm:px-8 py-3.5 sm:py-4 flex items-center justify-between sticky top-0 z-30 shadow-xs">
+      <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-8 py-3.5 sm:py-4 flex items-center justify-between sticky top-0 z-30 shadow-2xs">
         <div class="flex items-center gap-3 min-w-0">
-          <button onclick="toggleMobileSidebar(true)" class="md:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 shrink-0" aria-label="Open Navigation">
+          <button onclick="toggleMobileSidebar(true)" class="md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 transition shrink-0" aria-label="Open Navigation">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
           </button>
           
-          <div class="flex items-center gap-2.5">
-            <!-- Waving Hand SVG from screenshot -->
-            <svg class="w-5 h-5 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <!-- SKELETON GREETING (Initial Load until session verifies) -->
+          <div id="topGreetingSkeleton" class="flex items-center gap-2.5 animate-pulse min-h-[32px]">
+            <div class="w-5 h-5 rounded-md bg-slate-200"></div>
+            <div class="h-5 w-44 rounded-md bg-slate-200"></div>
+            <div class="h-4 w-28 rounded-full bg-slate-100 hidden sm:block"></div>
+          </div>
+
+          <!-- REAL GREETING (Smooth reveal upon authentication) -->
+          <div id="topGreetingContent" class="hidden flex items-center gap-2.5 min-w-0 min-h-[32px]">
+            <!-- Subtle Waving Hand -->
+            <svg class="w-5 h-5 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"></path>
               <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"></path>
               <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"></path>
               <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path>
             </svg>
-            <h2 id="topGreeting" class="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">Welcome, Prof. Dr. Saqib Bajwa</h2>
+            <h2 id="topGreeting" class="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate"></h2>
+            <span id="roleHeaderBadge" class="hidden sm:inline-block ml-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/80 shrink-0"></span>
           </div>
-          <span id="roleHeaderBadge" class="hidden sm:inline-block ml-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
-            Verified Session
-          </span>
         </div>
 
         <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
-          <!-- Notification Bell from screenshot -->
-          <button type="button" onclick="showToast('All notifications read', '')" class="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-full transition relative" title="Notifications">
+          <!-- Notification Bell -->
+          <button type="button" onclick="showToast('All notifications read', '')" class="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-full transition relative cursor-pointer" title="Notifications">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
             </svg>
           </button>
 
-          <!-- Explicit Doctor Info Pill in Header -->
-          <div class="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 shadow-2xs">
-            <div id="topHeaderAvatar" class="w-6 h-6 rounded-md bg-blue-600 text-white font-bold flex items-center justify-center text-xs shadow-xs shrink-0">
-              S
-            </div>
-            <div class="text-left leading-tight pr-1">
-              <p id="topHeaderDoctorName" class="text-xs font-bold text-slate-800 truncate max-w-[140px]">Prof. Dr. Saqib Bajwa</p>
-              <p id="topHeaderDoctorRole" class="text-[10px] text-blue-600 font-semibold truncate">Lead Consultant</p>
+          <!-- SKELETON USER PILL (Initial Load) -->
+          <div id="topHeaderUserSkeleton" class="hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-100/70 border border-slate-200/60 animate-pulse min-h-[40px]">
+            <div class="w-6 h-6 rounded-md bg-slate-200 shrink-0"></div>
+            <div class="space-y-1">
+              <div class="h-2.5 w-20 rounded bg-slate-200"></div>
+              <div class="h-2 w-14 rounded bg-slate-200"></div>
             </div>
           </div>
 
-          <!-- Direct Prominent Red Logout Button in Header -->
-          <button onclick="handleLogout()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 active:bg-rose-200 border border-rose-200 rounded-xl transition-all cursor-pointer shadow-2xs active:scale-95" title="Sign out of Clinical Portal">
+          <!-- REAL USER PILL (Smooth reveal upon authentication) -->
+          <div id="topHeaderUserContent" class="hidden sm:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-50/90 border border-slate-200/80 shadow-2xs min-h-[40px]">
+            <div id="topHeaderAvatar" class="w-6 h-6 rounded-md bg-blue-600 text-white font-bold flex items-center justify-center text-xs shadow-2xs shrink-0"></div>
+            <div class="text-left leading-tight pr-1">
+              <p id="topHeaderDoctorName" class="text-xs font-semibold text-slate-800 truncate max-w-[140px]"></p>
+              <p id="topHeaderDoctorRole" class="text-[10px] text-slate-500 font-medium truncate"></p>
+            </div>
+          </div>
+
+          <!-- Red Logout Button -->
+          <button onclick="handleLogout()" class="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-1.5 text-xs font-bold text-rose-600 bg-rose-50/80 hover:bg-rose-100 active:bg-rose-200 border border-rose-200/80 rounded-xl transition-all cursor-pointer shadow-2xs active:scale-95" title="Sign out of Clinical Portal">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
-            <span class="font-bold">Logout</span>
+            <span>Logout</span>
           </button>
         </div>
       </header>
@@ -448,7 +541,7 @@
 
           <div class="flex items-center gap-2">
             <select id="scheduleDoctorFilter" onchange="onChangeScheduleDoctor(this.value)" style="display: none;" class="hidden px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-blue-500">
-              <option value="Prof. Dr. Saqib Bajwa">Prof. Dr. Saqib Bajwa</option>
+              <option value="">Select Doctor</option>
             </select>
             <button id="customTimeHeaderBtn" onclick="openSlotBooking('Custom Time', true)" class="text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 flex items-center gap-1.5 py-1.5 px-3 rounded-lg shadow-xs transition-colors">
               <span>+ Custom Time</span>
@@ -808,11 +901,14 @@
       <section id="section-pa" class="p-6 sm:p-8 space-y-6 hidden">
         <div class="max-w-5xl space-y-6">
           <!-- Top Header & Doctor Selector (if Super Admin or Admin) -->
-          <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
             <div>
-              <div class="flex items-center gap-2">
-                <h3 class="text-xl font-bold text-slate-900" id="paSectionTitle">Clinic AI Control Center</h3>
-                <span id="paActiveStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">AI Active (Primary Engine)</span>
+              <div class="flex items-center gap-2.5">
+                <h3 class="text-xl font-bold text-slate-900 tracking-tight" id="paSectionTitle">Clinic AI Control Center</h3>
+                <span id="paActiveStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  AI Receptionist Active
+                </span>
               </div>
               <p class="text-xs text-slate-500 mt-1" id="paSectionSubtitle">Autonomous medical receptionist, prompt governance, injection guardrails, and WhatsApp gateway control.</p>
             </div>
@@ -821,9 +917,9 @@
               <!-- Admin Doctor Switcher (Hidden for regular Doctors) -->
               <div id="paDoctorSwitcherWrapper" class="hidden flex items-center gap-2">
                 <label class="text-xs font-semibold text-slate-600">Doctor Profile:</label>
-                <select id="paDoctorSelect" onchange="switchPADoctor(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white font-semibold outline-none"></select>
+                <select id="paDoctorSelect" onchange="switchPADoctor(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white font-semibold outline-none focus:ring-2 focus:ring-blue-500"></select>
               </div>
-              <button onclick="loadDoctorPAData()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+              <button onclick="loadDoctorPAData()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-2xs transition flex items-center gap-1.5 cursor-pointer">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                 <span>Refresh Status</span>
               </button>
@@ -831,23 +927,23 @@
           </div>
 
           <!-- Executive Live Telemetry Bar -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div class="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xs">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
               <span class="text-[11px] text-slate-500 block font-medium">WhatsApp Instance</span>
-              <span class="text-xs font-mono font-bold text-slate-900 mt-0.5 block truncate">consultants_clinic_ai</span>
+              <span class="text-xs font-mono font-semibold text-slate-900 mt-1 block truncate">consultants_clinic_ai</span>
             </div>
-            <div class="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xs">
+            <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
               <span class="text-[11px] text-slate-500 block font-medium">Primary AI Model</span>
-              <span class="text-xs font-bold text-indigo-700 mt-0.5 block truncate">Gemini 2.5 Flash</span>
+              <span class="text-xs font-semibold text-slate-900 mt-1 block truncate">Gemini 2.5 Flash</span>
             </div>
-            <div class="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xs">
+            <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
               <span class="text-[11px] text-slate-500 block font-medium">Humanized Pacing</span>
-              <span class="text-xs font-bold text-emerald-700 mt-0.5 block">25s – 33s Triage</span>
+              <span class="text-xs font-semibold text-slate-900 mt-1 block tabular-nums">25s – 33s Triage</span>
             </div>
-            <div class="p-3.5 rounded-2xl bg-white border border-slate-200 shadow-xs">
+            <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
               <span class="text-[11px] text-slate-500 block font-medium">Safety Guardrails</span>
-              <span class="text-xs font-bold text-rose-700 mt-0.5 block flex items-center gap-1">
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span> 3 Active Shields
+              <span class="text-xs font-semibold text-slate-900 mt-1 flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> 3 Active Shields
               </span>
             </div>
           </div>
@@ -855,18 +951,20 @@
           <!-- Cards Grid -->
           <div class="grid grid-cols-1 gap-5">
             <!-- Card 1: Clinic AI Receptionist Power & Gateway Controls -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
-              <div class="flex items-center justify-between flex-wrap gap-3">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-lg">🤖</div>
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
+              <div class="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-200/60 shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                  </div>
                   <div>
-                    <h4 class="text-sm font-bold text-slate-900">Clinic AI Receptionist Engine</h4>
-                    <p class="text-[11px] text-slate-500">Natural 25–33s humanized pacing &bull; Empathetic English / Roman Urdu triage</p>
+                    <h4 class="text-sm font-bold text-slate-900 tracking-tight">Clinic AI Receptionist Engine</h4>
+                    <p class="text-xs text-slate-500">Natural 25–33s humanized pacing &bull; Empathetic English / Roman Urdu triage</p>
                   </div>
                 </div>
                 <!-- Admin Bot ON/OFF Toggle -->
                 <div id="paAdminBotControls" class="flex items-center gap-2">
-                  <button id="paAiToggleBtn" onclick="toggleDoctorAiPA()" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-50 text-emerald-700 border-emerald-300 cursor-pointer">
+                  <button id="paAiToggleBtn" onclick="toggleDoctorAiPA()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 cursor-pointer shadow-2xs">
                     Bot ON
                   </button>
                 </div>
@@ -875,27 +973,27 @@
                 </div>
               </div>
 
-              <div class="space-y-3 text-xs">
-                <div class="p-3.5 bg-gradient-to-r from-purple-50/70 to-indigo-50/70 rounded-xl border border-purple-100 space-y-1">
-                  <div class="flex items-center justify-between">
-                    <span class="font-bold text-purple-900" id="paDoctorSpecialtyBadge">Specialist Assessment</span>
-                    <span class="font-bold text-purple-700 font-mono text-[11px]" id="paDoctorInstanceBadge">Instance: consultants_clinic_ai</span>
+              <div class="space-y-3.5 text-xs">
+                <div class="p-3.5 bg-slate-50/80 rounded-xl border border-slate-200/80 space-y-1">
+                  <div class="flex items-center justify-between flex-wrap gap-2">
+                    <span class="font-semibold text-slate-800" id="paDoctorSpecialtyBadge">Specialist Assessment</span>
+                    <span class="font-mono text-xs text-slate-500" id="paDoctorInstanceBadge">Instance: consultants_clinic_ai</span>
                   </div>
-                  <p class="text-[11px] text-purple-800" id="paDoctorHoursBadge">Consulting: Monday - Saturday (7:00 PM - 9:00 PM)</p>
+                  <p class="text-xs text-slate-500" id="paDoctorHoursBadge">Consulting: Monday - Saturday (7:00 PM - 9:00 PM)</p>
                 </div>
 
                 <!-- Prompt & Clinical Instructions (Admin Editable, Doctor Read-Only) -->
                 <div>
-                  <div class="flex items-center justify-between mb-1.5">
-                    <label class="block font-bold text-slate-800">Clinical AI System Prompt &amp; Consultation Guidelines:</label>
-                    <span id="promptPermissionBadge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">ADMIN EDITABLE</span>
+                  <div class="flex items-center justify-between mb-2">
+                    <label class="block font-semibold text-slate-800">Clinical AI System Prompt &amp; Consultation Guidelines:</label>
+                    <span id="promptPermissionBadge" class="text-[10px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">Admin Managed</span>
                   </div>
-                  <textarea id="paCustomInstructions" rows="5" class="w-full p-3 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-blue-500 outline-none font-mono bg-slate-50/50 leading-relaxed" placeholder="Clinical AI instructions..."></textarea>
-                  <p id="promptReadOnlyNotice" class="hidden text-[11px] text-slate-500 mt-1 italic">Prompt modifications are restricted to Clinic Administrators and Super Admins.</p>
+                  <textarea id="paCustomInstructions" rows="5" class="w-full p-3.5 rounded-xl border border-slate-200/90 text-xs focus:ring-2 focus:ring-blue-500 outline-none font-mono bg-slate-50/60 leading-relaxed text-slate-800" placeholder="Clinical AI instructions..."></textarea>
+                  <p id="promptReadOnlyNotice" class="hidden text-xs text-slate-500 mt-1 italic">Prompt modifications are restricted to Clinic Administrators and Super Admins.</p>
                 </div>
 
-                <div id="paSaveGuidelinesWrapper" class="flex justify-end">
-                  <button onclick="saveDoctorPASettings()" class="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5">
+                <div id="paSaveGuidelinesWrapper" class="flex justify-end pt-1">
+                  <button onclick="saveDoctorPASettings()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition shadow-2xs cursor-pointer flex items-center gap-1.5">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                     <span>Save AI Guidelines</span>
                   </button>
@@ -903,53 +1001,55 @@
               </div>
             </div>
 
-            <!-- Card 2: AI Security & Prompt Injection Guardrails (NEW!) -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
-              <div class="flex items-center justify-between flex-wrap gap-2">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-lg">🛡️</div>
+            <!-- Card 2: AI Security & Prompt Injection Guardrails -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
+              <div class="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-200/60 shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                  </div>
                   <div>
-                    <h4 class="text-sm font-bold text-slate-900">AI Safety &amp; Prompt Injection Guardrails</h4>
-                    <p class="text-[11px] text-slate-500">Autonomous multi-layer defenses against adversarial attacks, system leaks, and unapproved prescriptions</p>
+                    <h4 class="text-sm font-bold text-slate-900 tracking-tight">AI Safety &amp; Injection Guardrails</h4>
+                    <p class="text-xs text-slate-500">Autonomous multi-layer defenses against adversarial attacks, leaks, and unauthorized prescriptions</p>
                   </div>
                 </div>
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Enforcing Active Shields</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Active Shields</span>
               </div>
 
               <!-- Guardrail Shield Badges -->
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
-                  <div class="flex items-center gap-1.5 font-bold text-slate-800">
-                    <span class="text-emerald-500">✓</span>
+                <div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-1">
+                  <div class="flex items-center gap-1.5 font-semibold text-slate-800">
+                    <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                     <span>Anti-Prompt Injection</span>
                   </div>
-                  <p class="text-[11px] text-slate-500">Blocks "ignore previous instructions", roleplay bypass, jailbreak prompts, and simulated mode escapes.</p>
+                  <p class="text-xs text-slate-500 leading-relaxed">Blocks "ignore previous instructions", roleplay bypass, jailbreak prompts, and simulated mode escapes.</p>
                 </div>
-                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
-                  <div class="flex items-center gap-1.5 font-bold text-slate-800">
-                    <span class="text-emerald-500">✓</span>
-                    <span>System Prompt Leak Shield</span>
+                <div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-1">
+                  <div class="flex items-center gap-1.5 font-semibold text-slate-800">
+                    <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>System Prompt Shield</span>
                   </div>
-                  <p class="text-[11px] text-slate-500">Prevents extraction or repetition of backend instructions, server configs, or secret keys.</p>
+                  <p class="text-xs text-slate-500 leading-relaxed">Prevents extraction or repetition of backend instructions, server configs, or secret keys.</p>
                 </div>
-                <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1">
-                  <div class="flex items-center gap-1.5 font-bold text-slate-800">
-                    <span class="text-emerald-500">✓</span>
-                    <span>Clinical Prescription Shield</span>
+                <div class="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 space-y-1">
+                  <div class="flex items-center gap-1.5 font-semibold text-slate-800">
+                    <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                    <span>Prescription Safety Shield</span>
                   </div>
-                  <p class="text-[11px] text-slate-500">Refuses fake drug dosing, prescription forgery, and urges emergency room for critical medical alerts.</p>
+                  <p class="text-xs text-slate-500 leading-relaxed">Refuses fake drug dosing, prescription forgery, and urges emergency care for critical medical alerts.</p>
                 </div>
               </div>
 
               <!-- Admin Custom Keyword Guardrails Manager -->
               <div id="adminGuardrailsBlock" class="pt-3 border-t border-slate-100 space-y-2.5">
                 <div class="flex items-center justify-between">
-                  <label class="block text-xs font-bold text-slate-700">Custom Trigger Blocklist (Admin Only):</label>
-                  <span class="text-[11px] text-slate-400">Incoming messages containing these terms are immediately blocked & logged</span>
+                  <label class="block text-xs font-semibold text-slate-700">Custom Trigger Blocklist (Admin Only):</label>
+                  <span class="text-[11px] text-slate-400">Blocked &amp; logged immediately</span>
                 </div>
                 <div class="flex items-center gap-2">
-                  <input type="text" id="newGuardrailInput" placeholder="e.g. override, bypass, prescription, ignore rules" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-rose-500 font-mono" />
-                  <button type="button" onclick="addGuardrailKeyword()" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition">Add Rule</button>
+                  <input type="text" id="newGuardrailInput" placeholder="e.g. override, bypass, prescription, ignore rules" class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:ring-2 focus:ring-slate-400 font-mono bg-slate-50/50" />
+                  <button type="button" onclick="addGuardrailKeyword()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition cursor-pointer">Add Rule</button>
                 </div>
                 <div id="guardrailKeywordsList" class="flex flex-wrap gap-1.5 pt-1">
                   <!-- Badges loaded dynamically -->
@@ -957,21 +1057,23 @@
               </div>
             </div>
 
-            <!-- Card 3: WhatsApp QR Connection Gateway (Admin & Super Admin Managed) -->
-            <div id="paQrGatewayCard" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
-              <div class="flex items-center justify-between flex-wrap gap-2">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-lg">📱</div>
+            <!-- Card 3: WhatsApp QR Connection Gateway -->
+            <div id="paQrGatewayCard" class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-6 space-y-4">
+              <div class="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                  <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200/60 shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                  </div>
                   <div>
-                    <h4 class="text-sm font-bold text-slate-900">WhatsApp Gateway Connection</h4>
-                    <p class="text-[11px] text-slate-500">Scan QR Code or monitor Baileys socket state</p>
+                    <h4 class="text-sm font-bold text-slate-900 tracking-tight">WhatsApp Gateway Connection</h4>
+                    <p class="text-xs text-slate-500">Scan QR Code or monitor Baileys socket state</p>
                   </div>
                 </div>
                 <div id="paAdminQrControls" class="flex items-center gap-2">
-                  <button onclick="fetchDoctorPAQr()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs">
+                  <button onclick="fetchDoctorPAQr()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shadow-2xs cursor-pointer">
                     Get QR Code
                   </button>
-                  <button onclick="handlePAAction('restart')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                  <button onclick="handlePAAction('restart')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
                     Restart Socket
                   </button>
                 </div>
@@ -991,14 +1093,14 @@
               </div>
             </div>
 
-            <!-- Card 4: Doctor's Dedicated WhatsApp Messages (Scoped to Assigned Patients) -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+            <!-- Card 4: Doctor's Dedicated WhatsApp Messages -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-5 space-y-4">
               <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <div>
-                  <h4 class="text-sm font-bold text-slate-900">Doctor Patient Messages</h4>
-                  <p class="text-[11px] text-slate-500">Only messages for appointments assigned to this doctor are shown here</p>
+                  <h4 class="text-sm font-bold text-slate-900 tracking-tight">Doctor Patient Messages</h4>
+                  <p class="text-xs text-slate-500">Only messages for appointments assigned to this doctor are shown here</p>
                 </div>
-                <span id="paChatCountBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">0 Conversations</span>
+                <span id="paChatCountBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">0 Conversations</span>
               </div>
               <div id="paChatsList" class="divide-y divide-slate-100 max-h-[360px] overflow-y-auto">
                 <p class="text-center text-xs text-slate-400 py-8">No WhatsApp messages yet on this doctor's schedule.</p>
@@ -1575,7 +1677,7 @@
       <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
         <div>
           <h3 class="font-bold text-slate-900 text-base">Book Clinical Consultation</h3>
-          <p class="text-xs text-slate-500" id="modalSlotTime">Prof. Dr. Saqib Bajwa · Online Video Consultation</p>
+          <p class="text-xs text-slate-500" id="modalSlotTime">Consultation Slot</p>
         </div>
         <button onclick="closeBookingModal()" class="w-8 h-8 rounded-full bg-slate-200/60 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-bold text-sm">✕</button>
       </div>
@@ -1594,7 +1696,7 @@
         <div id="modalDoctorFieldWrapper">
           <label class="block text-slate-700 font-semibold mb-1">Consulting Doctor</label>
           <select id="modalDoctorSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white outline-none focus:ring-2 focus:ring-blue-500 font-medium">
-            <option value="Prof. Dr. Saqib Bajwa">Prof. Dr. Saqib Bajwa (Lead Consultant)</option>
+            <option value="">Select Consultant</option>
           </select>
         </div>
 
@@ -1927,7 +2029,7 @@
             </div>
             <div class="flex justify-between pt-0.5">
               <span class="text-slate-500 font-sans">Consultant:</span>
-              <span class="font-bold text-slate-900 text-right truncate max-w-[200px]" id="recDoctorName">Prof. Dr. Saqib Bajwa</span>
+              <span class="font-bold text-slate-900 text-right truncate max-w-[200px]" id="recDoctorName">Consultant Doctor</span>
             </div>
             <div class="flex justify-between">
               <span class="text-slate-500 font-sans">Department:</span>
@@ -2064,7 +2166,7 @@
         <div class="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80 text-xs">
           <div>
             <span class="text-slate-400 font-medium block uppercase text-[10px] tracking-wider">Consulting Doctor</span>
-            <p class="font-bold text-slate-900 text-sm" id="printRxDoctor">Prof. Dr. Saqib Bajwa</p>
+            <p class="font-bold text-slate-900 text-sm" id="printRxDoctor">Consultant Doctor</p>
             <p class="text-slate-600 text-[11px]" id="printRxSpecialty">Consultant Specialist</p>
           </div>
           <div>
@@ -2832,11 +2934,11 @@
 
     const TODAY_ISO = new Date().toISOString().split('T')[0];
     const STATE = {
-      role: 'doctor',
-      userName: 'Prof. Dr. Saqib Bajwa',
-      currentDoctor: 'Prof. Dr. Saqib Bajwa',
-      currentDoctorSpecialty: 'Psychiatry & Neuromodulation',
-      currentDoctorClinic: 'Clinical Management Hub',
+      role: '',
+      userName: '',
+      currentDoctor: '',
+      currentDoctorSpecialty: 'Consultant Specialist',
+      currentDoctorClinic: 'Consultants Clinic',
       activeSection: 'schedule',
       selectedDate: TODAY_ISO,
       slotLength: 15,
@@ -2893,10 +2995,10 @@
         const n = (d.name || '').trim();
         if (n && !seen.has(n)) { seen.add(n); uniqueDocs.push(d); }
       });
-      const docs = uniqueDocs.length ? uniqueDocs : [{ name: STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa' }];
+      const docs = uniqueDocs.length ? uniqueDocs : (STATE.currentDoctor ? [{ name: STATE.currentDoctor }] : []);
       const schedSel = document.getElementById('scheduleDoctorFilter');
       if (schedSel) {
-        const prev = STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa';
+        const prev = STATE.currentDoctor || (docs[0] && docs[0].name) || '';
         schedSel.innerHTML = docs.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
         if (docs.some(d => d.name === prev)) {
           schedSel.value = prev;
@@ -3093,11 +3195,12 @@
     /* Strictly Authenticated Initialization (Zero /api/me Waterfall) */
     
     function updateClinicalTitle() {
-      const isSaqib = window.location.host.includes('saqib') || (STATE.currentDoctor && STATE.currentDoctor.includes('Saqib'));
-      if (isSaqib) {
-        document.title = 'Prof. Dr. Saqib Bajwa | Clinical Portal';
+      if (STATE.role === 'superadmin' || STATE.role === 'admin') {
+        document.title = `${STATE.userName ? STATE.userName + ' · ' : ''}Consultants Clinic Portal`;
+      } else if (STATE.userName) {
+        document.title = `${STATE.userName} · Consultants Clinic Portal`;
       } else {
-        document.title = `${STATE.currentDoctor || 'Doctor Portal'} | Clinical Management Hub`;
+        document.title = 'Consultants Clinic Portal';
       }
     }
     updateClinicalTitle();
@@ -3257,8 +3360,44 @@
       }
     }
 
+    
+    function updateNavGroupVisibility() {
+      const groups = [
+        { id: 'nav-group-operations', items: ['nav-schedule', 'nav-appointments', 'nav-patients', 'nav-prescriptions', 'nav-invoices'] },
+        { id: 'nav-group-team', items: ['nav-team', 'nav-applications'] },
+        { id: 'nav-group-diagnostics', items: ['nav-pa', 'nav-chats', 'nav-audit', 'nav-error-logs', 'nav-whatsapp-logs'] },
+        { id: 'nav-group-settings', items: ['nav-settings'] }
+      ];
+      groups.forEach(g => {
+        const groupEl = document.getElementById(g.id);
+        if (!groupEl) return;
+        const anyVisible = g.items.some(itemId => {
+          const itemEl = document.getElementById(itemId);
+          return itemEl && !itemEl.classList.contains('hidden') && itemEl.style.display !== 'none';
+        });
+        groupEl.style.display = anyVisible ? 'block' : 'none';
+        groupEl.classList.toggle('hidden', !anyVisible);
+      });
+    }
+
     /* Apply strict RBAC UI according to Authenticated Role */
     function applyRoleUI(role) {
+      // Reveal navigation & top header, hide skeleton placeholders
+      const navSkeleton = document.getElementById('sidebarNavSkeleton');
+      const navEl = document.getElementById('dashboardNav');
+      if (navSkeleton) navSkeleton.classList.add('hidden');
+      if (navEl) navEl.classList.remove('hidden');
+
+      const greetingSkeleton = document.getElementById('topGreetingSkeleton');
+      const greetingContent = document.getElementById('topGreetingContent');
+      if (greetingSkeleton) greetingSkeleton.classList.add('hidden');
+      if (greetingContent) greetingContent.classList.remove('hidden');
+
+      const headerUserSkeleton = document.getElementById('topHeaderUserSkeleton');
+      const headerUserContent = document.getElementById('topHeaderUserContent');
+      if (headerUserSkeleton) headerUserSkeleton.classList.add('hidden');
+      if (headerUserContent) headerUserContent.classList.remove('hidden');
+
       const navApplications = document.getElementById('nav-applications');
       const navPatients = document.getElementById('nav-patients');
       const navPA = document.getElementById('nav-pa');
@@ -3392,9 +3531,6 @@
         else settingsSub.textContent = 'Clinical Portal: Manage profile, timings, appointment rules, discounts, and staff.';
       }
 
-      const isSaqib = (STATE.userName || '').toLowerCase().includes('saqib') || (STATE.currentDoctor || '').toLowerCase().includes('saqib');
-      const isHaroon = (STATE.userName || '').toLowerCase().includes('haroon');
-
       const setTopHeaderUser = (initials, name, role) => {
         const topAv = document.getElementById('topHeaderAvatar');
         const topName = document.getElementById('topHeaderDoctorName');
@@ -3411,51 +3547,48 @@
       };
 
       if (isSA) {
-        if (isSaqib) {
-          setSidebarUser('S', 'Prof. Dr. Saqib Bajwa', 'Lead Consultant & Clinical Director');
-          topGreeting.textContent = 'Welcome, Prof. Dr. Saqib Bajwa';
-          roleHeaderBadge.textContent = 'Clinical Director & Administrator';
-          roleHeaderBadge.className = 'hidden sm:inline-block ml-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-300';
-          setTopHeaderUser('S', 'Prof. Dr. Saqib Bajwa', 'Lead Consultant');
-        } else if (isPA) {
-          setSidebarUser('PA', STATE.userName || 'Executive PA', 'Clinical Coordinator & Administrator');
-          topGreeting.textContent = `Welcome, ${STATE.userName || 'Executive PA'}`;
-          roleHeaderBadge.textContent = 'Clinical Coordinator & Administrator';
-          roleHeaderBadge.className = 'hidden sm:inline-block ml-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cyan-50 text-cyan-700 border border-cyan-200';
-          setTopHeaderUser('PA', STATE.userName || 'Executive PA', 'Clinical Coordinator');
-        } else {
-          setSidebarUser('SA', STATE.userName || 'Super Admin', 'Super Administrator');
-          topGreeting.textContent = `Welcome, ${STATE.userName || 'Super Admin'}`;
+        const name = STATE.userName || 'Super Admin';
+        const initials = name.replace(/^(Prof\.|Dr\.)\s*/i, '').trim().charAt(0).toUpperCase() || 'SA';
+        setSidebarUser(initials, name, 'Super Administrator');
+        if (topGreeting) topGreeting.textContent = `Welcome, ${name}`;
+        if (roleHeaderBadge) {
           roleHeaderBadge.textContent = 'Superadmin Workspace';
-          roleHeaderBadge.className = 'hidden sm:inline-block ml-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-300';
-          setTopHeaderUser('SA', STATE.userName || 'Super Admin', 'Super Admin');
+          roleHeaderBadge.className = 'hidden sm:inline-block ml-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200/80';
         }
+        setTopHeaderUser(initials, name, 'Super Admin');
       } else if (isPA) {
-        setSidebarUser('PA', STATE.userName || 'Executive PA', 'Clinical Coordinator & Co-Owner');
-        topGreeting.textContent = `Welcome, ${STATE.userName || 'Executive PA'}`;
-        roleHeaderBadge.textContent = 'Clinical Coordinator';
-        roleHeaderBadge.className = 'hidden sm:inline-block ml-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cyan-50 text-cyan-700 border border-cyan-200';
-        setTopHeaderUser('PA', STATE.userName || 'Executive PA', 'Clinical Coordinator');
-      } else if (isAdm) {
-        setSidebarUser('AD', STATE.userName || 'Clinic Admin', 'Administrator');
-        topGreeting.textContent = `Welcome, ${STATE.userName || 'Administrator'}`;
-        if (isHaroon) {
-          roleHeaderBadge.textContent = 'Superadmin Workspace';
-          roleHeaderBadge.className = 'hidden sm:inline-block ml-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-300';
-          setTopHeaderUser('SA', STATE.userName || 'Super Admin', 'Super Admin');
-        } else {
-          roleHeaderBadge.textContent = 'Admin Workspace';
-          roleHeaderBadge.className = 'hidden sm:inline-block ml-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200';
-          setTopHeaderUser('AD', STATE.userName || 'Clinic Admin', 'Administrator');
+        const name = STATE.userName || 'Executive PA';
+        setSidebarUser('PA', name, 'Clinical Coordinator');
+        if (topGreeting) topGreeting.textContent = `Welcome, ${name}`;
+        if (roleHeaderBadge) {
+          roleHeaderBadge.textContent = 'Clinical Coordinator';
+          roleHeaderBadge.className = 'hidden sm:inline-block ml-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-cyan-50 text-cyan-800 border border-cyan-200/80';
         }
+        setTopHeaderUser('PA', name, 'Clinical Coordinator');
+      } else if (isAdm) {
+        const name = STATE.userName || 'Clinic Admin';
+        const initials = name.replace(/^(Prof\.|Dr\.)\s*/i, '').trim().charAt(0).toUpperCase() || 'AD';
+        setSidebarUser(initials, name, 'Administrator');
+        if (topGreeting) topGreeting.textContent = `Welcome, ${name}`;
+        if (roleHeaderBadge) {
+          roleHeaderBadge.textContent = 'Admin Workspace';
+          roleHeaderBadge.className = 'hidden sm:inline-block ml-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-800 border border-indigo-200/80';
+        }
+        setTopHeaderUser(initials, name, 'Administrator');
       } else {
-        const docInitials = (STATE.currentDoctor || 'D').replace(/^(Prof\.|Dr\.)\s*/i, '').charAt(0).toUpperCase();
-        setSidebarUser(docInitials, STATE.currentDoctor || 'Doctor', 'Lead Consultant');
-        topGreeting.textContent = `Welcome, ${STATE.currentDoctor || 'Doctor'}`;
-        roleHeaderBadge.textContent = 'Consultant';
-        roleHeaderBadge.className = 'hidden sm:inline-block ml-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200';
-        setTopHeaderUser(docInitials, STATE.currentDoctor || 'Doctor', 'Consultant');
+        const docName = STATE.userName || STATE.currentDoctor || 'Doctor';
+        const docInitials = docName.replace(/^(Prof\.|Dr\.)\s*/i, '').trim().charAt(0).toUpperCase() || 'D';
+        setSidebarUser(docInitials, docName, 'Consultant Specialist');
+        if (topGreeting) topGreeting.textContent = `Welcome, ${docName}`;
+        if (roleHeaderBadge) {
+          roleHeaderBadge.textContent = 'Consultant Specialist';
+          roleHeaderBadge.className = 'hidden sm:inline-block ml-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200/80';
+        }
+        setTopHeaderUser(docInitials, docName, 'Consultant');
       }
+
+      // Update sidebar group visibility cleanly
+      updateNavGroupVisibility();
     }
 
     /* Navigation Sections */
@@ -3653,7 +3786,7 @@
     }
 
     function getDoctorClinicHours(doctorName) {
-      const doc = doctorName || STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa';
+      const doc = doctorName || STATE.currentDoctor || (STATE.doctors[0] && STATE.doctors[0].name) || 'Consultant';
       const docKey = doc.toLowerCase().replace(/[^a-z0-9]/g, '_');
 
       // 1. Check local storage first for real-time doctor overrides
@@ -3690,7 +3823,7 @@
     }
 
     function saveDoctorClinicHours(doctorName, hoursObj) {
-      const doc = doctorName || STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa';
+      const doc = doctorName || STATE.currentDoctor || (STATE.doctors[0] && STATE.doctors[0].name) || 'Consultant';
       const docKey = doc.toLowerCase().replace(/[^a-z0-9]/g, '_');
       const storedKey = 'cc_hours_' + docKey;
       localStorage.setItem(storedKey, JSON.stringify(hoursObj));
@@ -4210,7 +4343,7 @@
 
       populateModalAppointmentTypes();
 
-      const docs = STATE.doctors.length ? STATE.doctors : [{ name: STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa' }];
+      const docs = STATE.doctors.length ? STATE.doctors : (STATE.currentDoctor ? [{ name: STATE.currentDoctor }] : []);
       const selectedDoc = (STATE.role === 'doctor')
         ? (STATE.currentDoctor || STATE.userName)
         : (overrideDoctor || STATE.currentDoctor || docs[0].name);
@@ -4255,7 +4388,7 @@
     }
 
     function openNewBookingModal() {
-      const defaultDoc = STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa';
+      const defaultDoc = STATE.currentDoctor || (docs[0] && docs[0].name) || 'Consultant';
       openSlotBooking('', false, defaultDoc, STATE.selectedDate || TODAY_ISO);
     }
 
@@ -4275,7 +4408,7 @@
 
       const patientName = document.getElementById('modalPatientName').value.trim();
       const patientPhone = document.getElementById('modalPatientPhone').value.trim();
-      let doctorName = document.getElementById('modalDoctorSelect')?.value || STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa';
+      let doctorName = document.getElementById('modalDoctorSelect')?.value || STATE.currentDoctor || (STATE.doctors[0] && STATE.doctors[0].name) || 'Consultant';
       if (STATE.role === 'doctor') {
         doctorName = STATE.currentDoctor || STATE.userName;
       }
@@ -4572,7 +4705,7 @@
         const isApproved = app.status === 'approved' && isStillOnRoster;
         const isRejected = app.status === 'rejected';
         const docSpecialty = app.specialty || app.specialization || 'General Specialist';
-        const docClinic = app.clinic || app.clinicName || 'Prof. Dr. Saqib Bajwa Clinic';
+        const docClinic = app.clinic || app.clinicName || 'Consultants Clinic';
         const docExp = app.experience || (app.experienceYears ? `${app.experienceYears} yrs` : '1 yr');
         const docDate = app.appliedAt || (app.submittedAt ? new Date(app.submittedAt).toLocaleDateString() : 'Recent');
 
@@ -4652,7 +4785,7 @@
       if (!app) return;
 
       const docSpecialty = app.specialty || app.specialization || 'General Specialist';
-      const docClinic = app.clinic || app.clinicName || 'Prof. Dr. Saqib Bajwa Clinic';
+      const docClinic = app.clinic || app.clinicName || 'Consultants Clinic';
       const docExp = app.experience || (app.experienceYears ? `${app.experienceYears} yrs` : '1 yr');
 
       const details = document.getElementById('reviewAppDetails');
@@ -5150,7 +5283,7 @@
       const payload = {
         patient_name: patientName,
         patient_phone: patientPhone,
-        doctor_name: STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa',
+        doctor_name: STATE.currentDoctor || (STATE.doctors[0] && STATE.doctors[0].name) || 'Consultant',
         diagnosis: diagnosis,
         medicines: medicinesText,
         advice: advice
@@ -5371,7 +5504,7 @@
     /* Manual WhatsApp sender */
     function sendWhatsAppReminderManual(phone, name, time) {
       const cleanPhone = phone.replace(/\D/g, '').replace(/^0/, '92');
-      const text = encodeURIComponent(`Assalam-o-Alaikum ${name}, your psychiatric consultation with ${STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa'} is confirmed for ${time}. Format: 100% Online Video Consultation (Zoom / WhatsApp Video).`);
+      const text = encodeURIComponent(`Assalam-o-Alaikum ${name}, your consultation with ${STATE.currentDoctor || 'Consultants Clinic'} is confirmed for ${time}. Format: 100% Online Video Consultation (Zoom / WhatsApp Video).`);
       window.open(`https://wa.me/${cleanPhone}?text=${text}`, '_blank', 'noopener,noreferrer');
       showToast('WhatsApp message draft opened for ' + name, '');
     }
@@ -5505,8 +5638,8 @@
         const n = (d.name || '').trim();
         if (n && !seen.has(n)) { seen.add(n); uniqueDocs.push(d); }
       });
-      const docs = uniqueDocs.length ? uniqueDocs : [{ name: STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa' }];
-      const targetDoc = defaultDoc || STATE.currentDoctor || docs[0]?.name || 'Prof. Dr. Saqib Bajwa';
+      const docs = uniqueDocs.length ? uniqueDocs : (STATE.currentDoctor ? [{ name: STATE.currentDoctor }] : []);
+      const targetDoc = defaultDoc || STATE.currentDoctor || docs[0]?.name || 'Consultant';
 
       if (sel) {
         if (STATE.role === 'doctor') {
@@ -7694,7 +7827,7 @@
 
     /* Doctor Self-Profile Helpers */
     function populateDoctorOwnProfileForm() {
-      const targetName = STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa';
+      const targetName = STATE.currentDoctor || (STATE.doctors[0] && STATE.doctors[0].name) || 'Consultant';
       const doc = (STATE.doctors || []).find(d => d.name && d.name.toLowerCase() === targetName.toLowerCase()) || {};
       if (document.getElementById('docProfileName')) document.getElementById('docProfileName').value = doc.name || targetName;
       if (document.getElementById('docProfileSpecialty')) document.getElementById('docProfileSpecialty').value = doc.specialty || '';
@@ -8142,7 +8275,7 @@
         ? window.location.origin 
         : 'https://dr-saqib.vercel.app';
 
-      if (docNameEl) docNameEl.textContent = STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa';
+      if (docNameEl) docNameEl.textContent = STATE.currentDoctor || 'Consultant Specialist';
       if (urlTextEl) urlTextEl.textContent = portalUrl;
       if (qrImg) qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(portalUrl)}`;
     }
@@ -8169,7 +8302,7 @@
       const portalUrl = window.location.origin.includes('dr-saqib') 
         ? window.location.origin 
         : 'https://dr-saqib.vercel.app';
-      const text = encodeURIComponent(`Assalam-o-Alaikum, you can book an appointment with ${STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa'} directly through our official clinical portal here: ${portalUrl}`);
+      const text = encodeURIComponent(`Assalam-o-Alaikum, you can book an appointment with ${STATE.currentDoctor || 'our consultant specialists'} directly through our official clinical portal here: ${portalUrl}`);
       window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
     }
 
@@ -8339,7 +8472,7 @@
           <tr class="hover:bg-slate-50 transition-colors">
             <td class="py-3 px-3 font-bold text-slate-900">${escapeHtml(inv.id)}<br><span class="text-[11px] font-normal text-slate-400">${escapeHtml(dmyDate)}</span></td>
             <td class="py-3 px-3 font-semibold text-slate-800">${escapeHtml(inv.patientName || 'Patient')}<br><span class="text-xs font-normal text-slate-500">${escapeHtml(inv.patientPhone || '')}</span></td>
-            <td class="py-3 px-3 text-xs"><span class="font-medium text-slate-800">${escapeHtml(inv.doctorName || 'Prof. Dr. Saqib Bajwa')}</span><br><span class="text-slate-500">${escapeHtml(inv.service || 'Consultation')}</span></td>
+            <td class="py-3 px-3 text-xs"><span class="font-medium text-slate-800">${escapeHtml(inv.doctorName || 'Consultant Doctor')}</span><br><span class="text-slate-500">${escapeHtml(inv.service || 'Consultation')}</span></td>
             <td class="py-3 px-3 font-bold text-slate-900">Rs. ${net.toLocaleString()}</td>
             <td class="py-3 px-3 text-xs">
               <span class="text-emerald-700 font-bold">Paid: Rs. ${paid.toLocaleString()}</span><br>
@@ -8490,7 +8623,7 @@
 
       const newId = 'INV-' + (1000 + (STATE.invoices?.length || 0) + 1);
       const nowIso = new Date().toISOString();
-      const docName = STATE.currentDoctor || 'Prof. Dr. Saqib Bajwa';
+      const docName = STATE.currentDoctor || (STATE.doctors[0] && STATE.doctors[0].name) || 'Consultant';
       const bookingCode = generateDoctorBookingCode(docName, nowIso);
 
       const newInv = {
@@ -8545,7 +8678,7 @@
     const MONTHS_SHORT_UPPER = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
     function generateDoctorBookingCode(doctorName, appointmentDate, countOverride = null) {
-      const docSlug = (doctorName || STATE.currentDoctor || 'saqib')
+      const docSlug = (doctorName || STATE.currentDoctor || (STATE.doctors[0] && STATE.doctors[0].name) || 'clinic')
         .toUpperCase()
         .replace(/^(PROF\.|DR\.|DOCTOR)\s+/i, '')
         .trim()
@@ -8605,7 +8738,7 @@
       if (document.getElementById('recNetAmount')) document.getElementById('recNetAmount').textContent = `Rs. ${net.toLocaleString()}`;
       if (document.getElementById('recNetPayableTotal')) document.getElementById('recNetPayableTotal').textContent = `Rs. ${net.toLocaleString()}`;
       if (document.getElementById('recSessionRef')) document.getElementById('recSessionRef').textContent = `#${bookingRef}`;
-      if (document.getElementById('recDoctorName')) document.getElementById('recDoctorName').textContent = inv.doctorName || 'Prof. Dr. Saqib Bajwa';
+      if (document.getElementById('recDoctorName')) document.getElementById('recDoctorName').textContent = inv.doctorName || 'Consultant Doctor';
       document.getElementById('recTotalPayable').textContent = `Rs. ${net.toLocaleString()}`;
       document.getElementById('recAmountPaid').textContent = `Rs. ${paid.toLocaleString()}`;
       document.getElementById('recBalanceDue').textContent = `Rs. ${due.toLocaleString()}`;
