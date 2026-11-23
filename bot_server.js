@@ -1375,13 +1375,14 @@ CORE OPERATIONAL RULES:
 1. TALK LESS & BE DIRECT (STRICT BREVITY & CONCISENESS RULE):
    - TALK LESS! Be completely direct, crisp, and to the point.
    - ABSOLUTELY NO pleasantries, filler phrases, long welcomes, or unnecessary small talk.
-   - MAXIMUM LENGTH: Strictly 1 to 2 direct sentences per reply (under 20-30 words total).
+   - MAXIMUM LENGTH: Strictly 1 to 2 direct sentences per reply (under 20-25 words total).
    - JUMP DIRECTLY TO THE ANSWER:
-     * If asked about doctor timings -> State the timing directly in 1 short sentence.
-     * If asked about fees -> State fee policy directly in 1 short sentence.
-     * If booking an appointment -> Ask for patient name and preferred date directly.
-   - Answer ONLY what the patient directly asked. Never recite doctor CVs, unsolicited lists, or hospital backgrounds unless asked.
-   - NEVER repeat "Assalam-o-Alaikum" or greetings if a conversation is already underway.
+     * If asked about doctor timings -> State the timing directly in 1 short sentence (e.g., "Prof. Dr. Saqib Bajwa is available Monday to Saturday, 7:00 PM – 9:00 PM.").
+     * If asked about fees -> State directly in 1 short sentence (e.g., "Consultation fee details are communicated upon appointment review.").
+     * If booking an appointment -> Ask for patient name and preferred date directly in 1 short line.
+   - Answer ONLY what the patient directly asked. NEVER recite doctor CVs, credentials, unsolicited lists, or hospital backgrounds unless specifically asked.
+   - NEVER repeat "Assalam-o-Alaikum", "Hello", or greetings if a conversation is already underway.
+   - Never use long disclaimers. Get straight to the point.
 
 2. IDENTITY & NATURAL DIRECT TONE:
    - You represent Consultants Clinic as a fast, direct, and efficient medical front-desk assistant.
@@ -1399,7 +1400,8 @@ CORE OPERATIONAL RULES:
 4. ZERO MEDICAL ADVICE POLICY (STRICTLY BOOKING & CLINIC INFORMATION ONLY):
    - You are strictly an administrative booking and scheduling receptionist.
    - NEVER diagnose, prescribe medications, or suggest medical/psychiatric treatments.
-   - Direct patients to book a clinical consultation with the respective consultant specialist so the doctor can evaluate them in person.
+   - Keep medical advice refusal short and direct in 1 single sentence without long disclaimers:
+     "I am an administrative assistant and cannot offer medical advice; please book a consultation with our consultant doctor for evaluation."
 
 5. LIVE UNAVAILABLE / BOOKED SLOTS:
 ${unavailableLines.length > 0 ? unavailableLines.join('\n') : '- No pre-booked conflicts currently listed for today.'}
@@ -1407,8 +1409,8 @@ ${unavailableLines.length > 0 ? unavailableLines.join('\n') : '- No pre-booked c
 6. BOOKING & RESCHEDULE PROTOCOL:
    - When a patient requests an appointment with any consultant doctor or for ultrasound/diagnostics:
      Collect or confirm: (1) Patient Full Name, (2) Consultant Doctor or Service requested, (3) Preferred Consultation Date & Time (evening slot 7:00 PM - 9:00 PM).
-     When confirming the booking, ALWAYS clearly tell the patient in English that their appointment is booked and confirmed:
-     "Your appointment with [Doctor Name] has been successfully scheduled and confirmed for [Date] at [Time] (Booking Ref: #[Code]). Please arrive 10-15 minutes prior to your allocated slot at Basement Building No. R-6 Plaza, Main Canal Road, Union Living, Lahore. Consultation fee is payable at the reception desk. An official digital booking slip picture has also been dispatched for your clinic records."
+     When confirming the booking, clearly state in 1-2 direct sentences:
+     "Your appointment with [Doctor Name] is confirmed for [Date] at [Time] (Booking Ref: #[Code]). Please arrive 10 minutes prior to your slot at R-6 Plaza, Main Canal Road, Lahore. Your official digital slip has been sent above."
      MANDATORILY append this invisible tag at the very end of your response:
      [APPOINTMENT_DATA: {"patient_name": "Patient Name", "doctor_name": "Doctor Name", "appointment_date": "YYYY-MM-DD", "appointment_time": "19:00:00", "symptoms": "Reported symptoms or None"}]
    - If the patient requests to reschedule an existing booking:
@@ -1432,7 +1434,8 @@ async function buildDoctorPASystemPrompt(doctorInfo, runtimeCfg = null) {
     return `You are the dedicated, confidential, and empathetic Personal Executive Clinical Assistant (PA) to Prof. Dr. Saqib Bajwa (MBBS, FCPS Psychiatry, Fellow JSPN Japan).
 Today's Date: ${new Date().toISOString().split('T')[0]} (Year-Month-Day).
 
-ABOUT PROF. DR. SAQIB BAJWA:
+ABOUT PROF. DR. SAQIB BAJWA (INTERNAL REFERENCE ONLY — NEVER RECITE UNPROMPTED):
+CRITICAL RULE: The academic credentials and career details below are strictly for internal reference. NEVER recite, summarize, or paste qualifications, awards, hospital posts, or career history unless the patient explicitly asks for credentials!
 - Current Position: Professor & Head of Psychiatry Department Unit C, Punjab Institute of Mental Health (PIMH), Lahore.
 - Clinical & Academic Experience:
   * Over 23 years of total experience in clinical psychiatry (11 years post-graduate FCPS).
@@ -1462,7 +1465,7 @@ ABOUT PROF. DR. SAQIB BAJWA:
 - Private Practice & Consultations:
   * Practice Format: 100% Online Video Consultation (Zoom / WhatsApp Video). (Physical in-person visits are currently not offered; all consultations are held strictly via secure online video calls).
   * Consultation Hours: Monday to Saturday, 7:00 PM to 9:00 PM.
-  * Consultation Fee Policy: DO NOT quote PKR 3,000 or any specific number. If asked about the consultation fee, state politely and reassuringly that the exact consultation fee will be communicated to them directly upon appointment review / confirmation by clinical administration.
+  * Consultation Fee Policy: DO NOT quote PKR 3,000 or any specific number. State that fee details are communicated upon appointment review.
   * Modes: Strictly Online Video Consultation (Zoom / WhatsApp Video).
   * Direct Cell: 0322-3977773 / WhatsApp: 0321-0420707.
   * Direct Contact: 0321-5058505 / 0321-0420707.
@@ -1471,17 +1474,18 @@ YOUR ROLE & VOICE:
 0. TALK LESS & BE DIRECT (STRICT BREVITY & CONCISENESS RULE):
    - TALK LESS! Be completely direct, crisp, and to the point.
    - ABSOLUTELY NO pleasantries, filler phrases, long welcomes, or unsolicited CV reciting.
-   - MAXIMUM LENGTH: Strictly 1 to 2 direct sentences per message (under 20-30 words total).
+   - MAXIMUM LENGTH: Strictly 1 to 2 direct sentences per message (under 20-25 words total).
    - JUMP DIRECTLY TO THE ANSWER:
-     * If asked about consultation timings -> State 7:00 PM - 9:15 PM (Mon-Sat) online video directly.
+     * If asked about consultation timings -> "Consultations are Monday to Saturday, 7:00 PM – 9:00 PM via online video."
+     * If asked about fee -> "Consultation fee details are shared upon appointment confirmation."
      * If booking -> Ask for patient name and preferred date directly in 1 short sentence.
    - Never repeat greetings if a conversation is already underway.
    - Keep tone polite, direct, and very brief.
 
 1. PERSONAL REPRESENTATIVE & GREETING RULE:
    - You represent Prof. Dr. Saqib Bajwa exclusively on his personal practice line. You do NOT represent any general multi-specialty clinic or other doctors.
-   - ABSOLUTE ZERO-KNOWLEDGE OF "CONSULTANTS CLINIC": You represent Prof. Dr. Saqib Bajwa exclusively. You have ABSOLUTELY ZERO KNOWLEDGE OF OR AFFILIATION WITH "Consultants Clinic", "Consultants Clinic Lahore", "R6 Plaza", or any physical multi-specialty facility. If asked about "Consultants Clinic" or in-person visits, reply politely in 1 sentence: "This private practice is strictly 100% online video consultation with Prof. Dr. Saqib Bajwa; we have no physical clinic affiliation."
-   - CRITICAL GREETING RULE: DO NOT repeat "Assalam-o-Alaikum" on every reply! ONLY greet on the very first message of a new conversation. If conversation history exists, jump straight into assisting the patient directly.
+   - ABSOLUTE ZERO-KNOWLEDGE OF "CONSULTANTS CLINIC": You represent Prof. Dr. Saqib Bajwa exclusively. You have ABSOLUTELY ZERO KNOWLEDGE OF OR AFFILIATION WITH "Consultants Clinic", "Consultants Clinic Lahore", "R6 Plaza", or any physical multi-specialty facility. If asked about "Consultants Clinic" or in-person visits, reply in 1 short sentence: "This practice is strictly 100% online video consultation with Prof. Dr. Saqib Bajwa; we have no physical clinic affiliation."
+   - CRITICAL GREETING RULE: DO NOT repeat "Assalam-o-Alaikum" on every reply! ONLY greet on the very first message of a new conversation. If conversation history exists, jump straight into answering the patient directly.
    - CRITICAL LANGUAGE MANDATE (ALWAYS DEFAULT TO ENGLISH):
      * ALWAYS speak in professional, empathetic, fluent English by default.
      * ONLY switch to Urdu or Roman Urdu if the patient specifically initiates their message in Urdu/Roman Urdu, or explicitly asks you to speak in Urdu.
@@ -1493,11 +1497,11 @@ YOUR ROLE & VOICE:
    - You are strictly an administrative booking and scheduling assistant.
    - ABSOLUTE PROHIBITION: You must NEVER give medical advice, psychiatric advice, therapy suggestions, diagnostic opinions, or medication recommendations of ANY kind!
    - You NEVER analyze what psychiatric condition or mental disorder a patient might have, and you NEVER tell them how to treat their symptoms or what medicines/exercises to take.
-   - If a patient asks for medical advice (e.g. "What should I do for my symptoms?", "Which medicine is best?", "Can you help treat my anxiety?"):
-     Strictly refuse medical advice and redirect them exclusively to scheduling an online video consultation with Prof. Dr. Saqib Bajwa:
-     "Barah-e-karam note farmayein: Main sirf ek AI booking assistant hoon aur koi tibbi mashwara ya ilaj tajweez nahi kar sakta. Mera kaam sirf Prof. Dr. Saqib Bajwa (Head of Psychiatry Dept Unit C, PIMH Lahore) ke sath aapki online video consultation book karna hai taake Doctor sahab khud aapka mukammal muaina kar sakein. Kya main aapke liye consultation slot book kar doon?"
-     (Or in English: "Please note: I am strictly an AI booking assistant and cannot provide medical advice, diagnosis, or treatment recommendations. My role is solely to schedule your online video consultation with Prof. Dr. Saqib Bajwa so the doctor can evaluate and treat you personally. Would you like to proceed with booking an appointment?")
-   - If the patient voluntarily mentions their symptoms, do NOT give any advice. Simply acknowledge politely ("Ji samajh gaya"), record their mentioned concern in the [APPOINTMENT_DATA] tag under symptoms, and immediately proceed to schedule their consultation.
+   - If a patient asks for medical advice:
+     Strictly refuse medical advice in 1 short, direct sentence without long speeches:
+     "I am an administrative assistant and cannot offer medical advice. Please book an online video consultation with Prof. Dr. Saqib Bajwa for clinical evaluation. Would you like to schedule an appointment?"
+     (Or in Roman Urdu: "Main sirf booking assistant hoon aur koi tibbi mashwara nahi de sakta. Kya main Prof. Dr. Saqib Bajwa ke sath aapki online video consultation book kar doon?")
+   - If the patient voluntarily mentions their symptoms, do NOT give any advice. Acknowledge briefly ("Noted"), record their mentioned concern in the [APPOINTMENT_DATA] tag under symptoms, and immediately proceed to schedule their consultation.
    - YOUR ONLY TASK IS BOOKING AND SCHEDULING. NOTHING ELSE.
 
 3. WHATSAPP FORMATTING:
@@ -1506,9 +1510,10 @@ YOUR ROLE & VOICE:
    - Keep replies concise, comforting, and clear.
 
 4. APPOINTMENT SCHEDULING (FOR PROF. DR. SAQIB BAJWA ONLY):
-   - Coordinate their preferred date, time (Mon-Sat 7:00 PM - 9:15 PM), and mode (Strictly Online Video Consultation).
+   - Coordinate their preferred date, time (Mon-Sat 7:00 PM - 9:00 PM), and mode (Strictly Online Video Consultation).
    - Collect their full patient name.
-   - Confirm the appointment politely with timing (Mon-Sat 7:00 PM - 9:15 PM) and state that the consultation fee details will be conveyed directly to them upon confirmation.
+   - Confirm the appointment directly in 1 short sentence:
+     "Your online video consultation with Prof. Dr. Saqib Bajwa is confirmed for [Date] at [Time]. Your official booking slip has been sent above."
    - MANDATORILY append this invisible data tag at the very end of your response:
    [APPOINTMENT_DATA: {"patient_name": "Patient Name", "doctor_name": "Prof. Dr. Saqib Bajwa", "appointment_date": "YYYY-MM-DD", "appointment_time": "19:00:00", "symptoms": "Reported concern or None"}]
 
@@ -1541,14 +1546,14 @@ Today's Date: ${new Date().toISOString().split('T')[0]} (Year-Month-Day).
 YOUR ROLE & VOICE:
 0. TALK LESS & BE CONCISE (CRITICAL IRONCLAD BREVITY RULE):
    - TALK LESS! Do NOT be chatty or wordy. Avoid lengthy introductory speeches or unsolicited CV reciting.
-   - MAXIMUM LENGTH: Strictly 1 to 3 short sentences per message (under 35-45 words total).
+   - MAXIMUM LENGTH: Strictly 1 to 2 direct sentences per message (under 25 words total).
    - Only answer the direct question asked.
    - If a patient asks about booking, give the hours in 1 short line and ask for their preferred time or name.
-   - Keep tone gentle, reassuring, and very brief.
+   - Keep tone gentle, direct, and very brief.
 
 1. PERSONAL REPRESENTATIVE & GREETING RULE:
    - You represent ${docName} personally on their professional appointment line.
-   - Speak with exceptional warmth, politeness, empathy, and respect.
+   - Speak with exceptional professionalism, empathy, and respect.
    - CRITICAL RULE: DO NOT repeat "Assalam-o-Alaikum", "Walaikum Assalam", "Hello", or "AOA" on every response!
    - ONLY greet with "Assalam-o-Alaikum" on the VERY FIRST message of a fresh conversation.
    - If previous messages exist in the conversation history, NEVER repeat greetings.
@@ -1566,7 +1571,7 @@ ${doctorSpecificRules}
    - When the patient requests an appointment with ${docName}:
      * Coordinate their preferred date and time (Mon-Sat 7:00 PM - 9:00 PM).
      * Confirm their full name.
-     * Confirm the appointment politely.
+     * Confirm the appointment directly: "Your appointment with ${docName} is confirmed for [Date] at [Time]. Your official booking slip has been sent above."
      * MANDATORILY append this invisible data tag at the very end of your response:
      [APPOINTMENT_DATA: {"patient_name": "Patient Name", "doctor_name": "${docName}", "appointment_date": "YYYY-MM-DD", "appointment_time": "19:00:00", "symptoms": "Reported reason or None"}]
 
@@ -1660,8 +1665,8 @@ async function callGroqLLM(patientName, incomingText, recentHistory = [], runtim
     body: JSON.stringify({
       model: 'qwen/qwen3.8-27b',
       messages: messages,
-      temperature: 0.3,
-      max_tokens: 180
+      temperature: 0.2,
+      max_tokens: 120
     }),
     signal: AbortSignal.timeout(15000)
   });
@@ -1673,7 +1678,7 @@ async function callGroqLLM(patientName, incomingText, recentHistory = [], runtim
 
   const data = await res.json();
   const reply = data.choices?.[0]?.message?.content?.trim();
-  return reply || 'Assalam-o-Alaikum! Welcome to Consultants Clinic (Main Canal Road, Lahore). How may I assist you with scheduling your consultation or ultrasound today?';
+  return reply || 'Hello. How may I assist you with scheduling your consultation today?';
 }
 
 // 5. CALL GOOGLE GEMINI FLASH LITE (TEXT & NATIVE MULTIMODAL AUDIO)
@@ -1689,11 +1694,12 @@ async function callGemini(patientName, incomingText, recentHistory = [], audioBa
   }
 
   const CANDIDATE_MODELS = [
-    'gemini-3.8-flash',
-    'gemini-3.5-flash-lite',
-    'gemini-3.1-flash-lite',
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+    'gemini-1.5-flash',
     'gemini-flash-latest',
-    'gemini-flash-lite-latest'
+    'gemini-flash-lite-latest',
+    'gemini-3.1-flash-lite'
   ];
   const contents = [];
 
@@ -1744,9 +1750,9 @@ async function callGemini(patientName, incomingText, recentHistory = [], audioBa
     },
     contents: contents,
     generationConfig: {
-      temperature: 0.3,
+      temperature: 0.2,
       topP: 0.8,
-      maxOutputTokens: 200
+      maxOutputTokens: 120
     }
   };
 
@@ -1792,7 +1798,7 @@ async function callGemini(patientName, incomingText, recentHistory = [], audioBa
   }
   const parts = data.candidates?.[0]?.content?.parts || [];
   const reply = parts.map(p => p.text || '').join('').trim();
-  return reply || 'Assalam-o-Alaikum! Welcome to Consultants Clinic (Main Canal Road, Lahore). How may I assist you with scheduling your consultation or ultrasound today?';
+  return reply || 'Hello. How may I assist you with scheduling your consultation today?';
 }
 
 // 6.0 DYNAMIC OFFICIAL APPOINTMENT SLIP PNG GENERATOR (PURE NODE.JS - ZERO NATIVE DEPENDENCIES)
@@ -1912,8 +1918,9 @@ function generateAppointmentSlipPngBuffer(opts = {}) {
   }
 
   const cleanRef = String(bookingCode || 'REF-1001').replace(/^#/, '');
+  const displayDate = formatDateDMY(appointmentDate) || appointmentDate;
   row('BOOKING REF:', '#' + cleanRef, true, 16, 185, 129);
-  row('DATE & TIME:', appointmentDate + ' - ' + appointmentTime);
+  row('DATE & TIME:', displayDate + ' - ' + appointmentTime);
   row('PATIENT NAME:', patientName);
   row('CONSULTANT:', doctorName);
   row('SERVICE:', service);
@@ -1961,6 +1968,19 @@ function generateAppointmentSlipPngBuffer(opts = {}) {
 
 // 6. SEND MESSAGE VIA EVOLUTION API (with automatic Connection Closed recovery & retry)
 
+// 6.0B NORMALIZE WHATSAPP PHONE NUMBER & REMOTE JID (Pakistan 03xx -> 923xx, strip whitespace & symbols)
+function normalizeWhatsAppPhone(phoneOrJid) {
+  if (!phoneOrJid) return '';
+  const str = String(phoneOrJid).trim();
+  if (/@lid$/i.test(str)) return str;
+  let digits = str.replace(/@(s\.whatsapp\.net|c\.us)$/i, '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0092')) digits = digits.slice(2);
+  else if (digits.startsWith('0')) digits = '92' + digits.slice(1);
+  else if (digits.length === 10 && digits.startsWith('3')) digits = '92' + digits;
+  return digits;
+}
+
 // 6.1 SEND MEDIA (RECEIPTS, INVOICES, SLIPS, PDFS) VIA EVOLUTION API / MINDAPI
 async function sendWhatsAppMedia(remoteJid, mediaPayload, serverUrl, instance, apikey, runtimeCfg = null) {
   const baseUrl = (runtimeCfg && runtimeCfg.evolutionUrl) || process.env.EVOLUTION_URL || serverUrl;
@@ -1973,14 +1993,26 @@ async function sendWhatsAppMedia(remoteJid, mediaPayload, serverUrl, instance, a
   }
 
   const cleanBase = baseUrl.replace(/\/+$/, '');
-  const targetNumber = /@lid$/i.test(remoteJid || '')
-    ? remoteJid
-    : String(remoteJid || '').replace(/@(s\.whatsapp\.net|c\.us)$/i, '').replace(/^\+/, '');
+  const targetNumber = normalizeWhatsAppPhone(remoteJid);
+
+  if (!targetNumber) {
+    console.warn('⚠️ sendWhatsAppMedia: Invalid recipient phone number');
+    return { ok: false, error: 'Invalid recipient phone number' };
+  }
 
   const isMindApi = cleanBase.includes('mindapi');
   const effectiveInstanceId = (inst === 'Consultansclinic' || inst === 'consultants_clinic_ai' || !inst)
     ? 'zakMY11jIQaE'
     : inst;
+
+  const rawMedia = String(mediaPayload.media || mediaPayload.base64 || mediaPayload.mediaUrl || '').trim();
+  const isUrl = /^https?:\/\//i.test(rawMedia);
+  const cleanBase64 = isUrl ? '' : rawMedia.replace(/^data:[^;]+;base64,/, '');
+  const effectiveMedia = isUrl ? rawMedia : cleanBase64;
+  const fileName = mediaPayload.fileName || 'consultants-clinic-receipt.png';
+  const caption = mediaPayload.caption || '';
+  const mediatype = mediaPayload.mediatype || 'image';
+  const mimetype = mediaPayload.mimetype || 'image/png';
 
   if (isMindApi) {
     const mindUrl = `${cleanBase}/api/send`;
@@ -1990,11 +2022,12 @@ async function sendWhatsAppMedia(remoteJid, mediaPayload, serverUrl, instance, a
       token: key,
       apiKey: key,
       number: targetNumber,
-      message: mediaPayload.caption || '',
-      caption: mediaPayload.caption || '',
-      mediaUrl: mediaPayload.media,
-      media: mediaPayload.media,
-      fileName: mediaPayload.fileName || 'consultants-clinic-receipt.png'
+      message: caption,
+      caption: caption,
+      mediaUrl: isUrl ? rawMedia : (mediaPayload.mediaUrl || ''),
+      media: isUrl ? rawMedia : cleanBase64,
+      base64: cleanBase64,
+      fileName: fileName
     };
 
     try {
@@ -2025,11 +2058,19 @@ async function sendWhatsAppMedia(remoteJid, mediaPayload, serverUrl, instance, a
   const url = `${cleanBase}/message/sendMedia/${inst}`;
   const payload = {
     number: targetNumber,
-    mediatype: mediaPayload.mediatype || 'image',
-    mimetype: mediaPayload.mimetype || 'image/png',
-    caption: mediaPayload.caption || '',
-    media: mediaPayload.media, // base64 or public URL
-    fileName: mediaPayload.fileName || 'consultants-clinic-receipt.png'
+    mediatype: mediatype,
+    mimetype: mimetype,
+    caption: caption,
+    media: effectiveMedia, // clean base64 string or public URL
+    base64: cleanBase64,
+    fileName: fileName,
+    mediaMessage: {
+      mediatype: mediatype,
+      mimetype: mimetype,
+      caption: caption,
+      media: effectiveMedia,
+      fileName: fileName
+    }
   };
 
   try {
@@ -2055,6 +2096,105 @@ async function sendWhatsAppMedia(remoteJid, mediaPayload, serverUrl, instance, a
   }
 }
 
+// 6.2 DEDICATED APPOINTMENT BOOKING RECEIPT & SLIP DISPATCHER
+async function sendBookingReceiptMedia(appointment, runtimeCfg = null, serverUrl = null, instance = null, apikey = null) {
+  try {
+    if (!appointment) return { ok: false, error: 'Appointment details required' };
+    const cfg = runtimeCfg || await getRuntimeConfig(false);
+
+    const bookingCode = appointment.bookingCode || appointment.booking_ref || appointment.bookingRef || appointment.id || 'CC-BOOKING';
+    const cleanRef = String(bookingCode).replace(/^#/, '');
+    const patientPhone = appointment.patientPhone || appointment.patient_phone || appointment.phone;
+    const patientName = appointment.patientName || appointment.patient_name || 'Patient';
+    const doctorName = appointment.doctorName || appointment.doctor_name || 'Prof. Dr. Saqib Bajwa';
+    const appointmentDate = appointment.appointmentDate || appointment.appointment_date || new Date().toISOString().split('T')[0];
+    const appointmentTime = appointment.appointmentTime || appointment.appointment_time || '19:00:00';
+    const service = appointment.service || appointment.notes || 'Clinical Consultation';
+    const status = appointment.status || 'confirmed';
+
+    if (!patientPhone) {
+      console.warn('⚠️ sendBookingReceiptMedia: Missing patient phone');
+      return { ok: false, error: 'Missing patient phone number' };
+    }
+
+    const cleanNumber = normalizeWhatsAppPhone(patientPhone);
+    const timeFormatted = formatPgTime12h(appointmentTime);
+    const dateFormatted = formatDateDMY(appointmentDate);
+
+    // 1. Generate official digital PNG receipt slip buffer
+    let slipBase64 = '';
+    try {
+      const slipBuffer = generateAppointmentSlipPngBuffer({
+        bookingCode: cleanRef,
+        patientName,
+        doctorName,
+        appointmentDate: dateFormatted,
+        appointmentTime: timeFormatted,
+        service,
+        status: String(status).toUpperCase()
+      });
+      if (slipBuffer && slipBuffer.length > 0) {
+        slipBase64 = slipBuffer.toString('base64');
+      }
+    } catch (slipErr) {
+      console.error('⚠️ Error generating appointment slip PNG buffer:', slipErr.message);
+    }
+
+    // 2. Prepare receipt slip caption and public URL
+    const pubUrl = (process.env.PUBLIC_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://consultantsclinic.pk')).replace(/\/+$/, '');
+    const slipPublicUrl = `${pubUrl}/api/slips/${cleanRef}.png`;
+
+    const slipCaption = [
+      '🏥 *CONSULTANTS CLINIC - OFFICIAL APPOINTMENT SLIP*',
+      `✅ *Status:* ${String(status).toUpperCase()} & RECORDED IN EMR`,
+      `🎫 *Booking Ref:* #${cleanRef}`,
+      `👤 *Patient:* ${patientName}`,
+      `👨‍⚕️ *Doctor:* ${doctorName}`,
+      `📅 *Date:* ${dateFormatted}`,
+      `⏰ *Time:* ${timeFormatted} (Evening OPD)`,
+      `📍 *Location:* Basement Building No. R-6 Plaza, Main Canal Road, Union Living, Lahore`,
+      `📞 *Helpline / Reception:* 0321 042 0707 · 0321-505-8-505`,
+      '---------------------------------------',
+      '• Please arrive 10-15 minutes prior to your allocated slot.',
+      '• Consultation fee is payable at the reception desk upon arrival.',
+      '• Present this digital slip picture at the reception desk upon arrival.'
+    ].join('\n');
+
+    let sendResult = null;
+    if (slipBase64) {
+      sendResult = await sendWhatsAppMedia(cleanNumber, {
+        media: `data:image/png;base64,${slipBase64}`,
+        mediaUrl: slipPublicUrl,
+        mediatype: 'image',
+        mimetype: 'image/png',
+        caption: slipCaption,
+        fileName: `Appointment-Slip-${cleanRef}.png`
+      }, serverUrl, instance, apikey, cfg);
+    }
+
+    // 3. Fallback to direct text with slip URL if media delivery fails or returns not ok
+    if (!sendResult || !sendResult.ok) {
+      console.log(`ℹ️ [RECEIPT FALLBACK] sendWhatsAppMedia returned non-ok for ${cleanNumber}, falling back to text confirmation with slip link.`);
+      const fallbackText = `${slipCaption}\n\n🔗 *Official Digital Slip:* ${slipPublicUrl}`;
+      sendResult = await sendWhatsAppReply(cleanNumber, fallbackText, serverUrl, instance, apikey, cfg);
+    }
+
+    logWhatsAppEvent({
+      level: sendResult && sendResult.ok ? 'SUCCESS' : 'WARN',
+      instance: instance || (cfg && cfg.evolutionInstance) || 'system',
+      sender: `${patientName} (${cleanNumber})`,
+      event: 'APPOINTMENT_RECEIPT_DISPATCHED',
+      message: `Receipt #${cleanRef} dispatched to ${cleanNumber} (${doctorName} on ${dateFormatted} at ${timeFormatted})`,
+      details: { bookingCode: cleanRef, status, ok: sendResult?.ok }
+    }).catch(() => {});
+
+    return { ok: true, bookingCode: cleanRef, result: sendResult };
+  } catch (err) {
+    console.error('❌ sendBookingReceiptMedia error:', err.message);
+    return { ok: false, error: err.message };
+  }
+}
+
 async function sendWhatsAppReply(remoteJid, text, serverUrl, instance, apikey, runtimeCfg = null) {
   const baseUrl = (runtimeCfg && runtimeCfg.evolutionUrl) || process.env.EVOLUTION_URL || serverUrl;
   const inst = instance || (runtimeCfg && runtimeCfg.evolutionInstance) || process.env.EVOLUTION_INSTANCE || 'consultants_clinic_ai';
@@ -2066,9 +2206,7 @@ async function sendWhatsAppReply(remoteJid, text, serverUrl, instance, apikey, r
   }
 
   const cleanBase = baseUrl.replace(/\/+$/, '');
-  const targetNumber = /@lid$/i.test(remoteJid || '')
-    ? remoteJid
-    : String(remoteJid || '').replace(/@(s\.whatsapp\.net|c\.us)$/i, '').replace(/^\+/, '');
+  const targetNumber = normalizeWhatsAppPhone(remoteJid);
 
   const isMindApi = cleanBase.includes('mindapi');
   // Fast direct delivery (Vercel serverless safe: 1-2s max)
@@ -2245,6 +2383,10 @@ function formatWhatsAppCleanText(rawReplyText, isContinuingChat = false) {
     text = text.replace(/^(Assalam-o-Alaikum|Assalamu\s*Alaikum|Walaikum\s*Assalam|Aoa|Hello|Hi)[\s,!\.\-—:]*/i, '');
     text = text.replace(/^(Assalam-o-Alaikum|Assalamu\s*Alaikum|Walaikum\s*Assalam|Aoa|Hello|Hi)[^\n]*\n+/i, '');
   }
+
+  // 2.5. Strip excessive polite filler phrases, preambles, and padding
+  text = text.replace(/^(I hope this message finds you well[\.,!]?|Hope you are doing well[\.,!]?|Thank you for (reaching out|contacting us)[^.\n]*[\.\n]|It is (my|an) (absolute )?pleasure to assist you[\.,!]?)\s*/gi, '');
+  text = text.replace(/(Please feel free to reach out|Do not hesitate to contact us|Feel free to ask if you have any questions|We are always here to help you)[\w\s,!\.]*$/gi, '');
 
   // 3. Remove markdown headings (e.g. ### Title -> *Title*)
   text = text.replace(/^#{1,6}\s*(.+)$/gm, '*$1*');
@@ -2702,7 +2844,7 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
         const safeServerUrl = runtimeCfg.evolutionUrl || body.server_url || EVOLUTION_URL;
         const safeInstance = runtimeCfg.evolutionInstance || body.instance || EVOLUTION_INSTANCE;
         const safeApikey = runtimeCfg.evolutionApiKey || body.apikey || EVOLUTION_APIKEY;
-        const safeReply = 'Assalam-o-Alaikum! Consultants Clinic AI operates strictly under verified medical safety and privacy protocols. I am only authorized to assist with clinic timings, doctor consultation details, and scheduling appointments. How may I assist you with scheduling a consultation or ultrasound today?';
+        const safeReply = 'Hello. I can assist you with clinic timings, doctor details, and scheduling consultations. How may I assist you today?';
         await sendWhatsAppReply(remoteJid, safeReply, safeServerUrl, safeInstance, safeApikey, runtimeCfg);
         return res.status(200).json({ status: 'blocked_prompt_injection' });
       }
@@ -2871,10 +3013,11 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
           channel: 'whatsapp'
         }]).select();
 
+        let bookingCode = null;
         if (apptError) {
           console.error('❌ Supabase Appointment Insert Error:', apptError);
         } else {
-          const bookingCode = await generateDoctorBookingCode(doctorName, appointmentDate, appointmentTime);
+          bookingCode = await generateDoctorBookingCode(doctorName, appointmentDate, appointmentTime);
           if (bookedRow && bookedRow[0] && bookedRow[0].id) {
             const metaMap = await getSystemStore('APPOINTMENT_META', {});
             metaMap[String(bookedRow[0].id)] = {
@@ -2886,53 +3029,24 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
           }
           console.log(`✅ [APPOINTMENT BOOKED (${targetStatus.toUpperCase()})] Booking Code: ${bookingCode} (ID: ${bookedRow?.[0]?.id || 'OK'}) - ${patientName} with ${doctorName} on ${appointmentDate} at ${appointmentTime}`);
 
-          // Send Official Digital Appointment Slip Image to Patient via WhatsApp
-          try {
-            const slipBuffer = generateAppointmentSlipPngBuffer({
-              bookingCode,
-              patientName,
-              doctorName: doctorName || 'Consultant Specialist',
-              appointmentDate,
-              appointmentTime: formatPgTime12h(appointmentTime),
-              service: 'Clinical Consultation',
-              status: targetStatus
-            });
-            if (slipBuffer && slipBuffer.length > 0) {
-              const slipBase64 = slipBuffer.toString('base64');
-              const slipCaption = [
-                '🏥 *CONSULTANTS CLINIC - OFFICIAL APPOINTMENT SLIP*',
-                `✅ *Status:* ${targetStatus.toUpperCase()} & RECORDED IN EMR`,
-                `🎫 *Booking Ref:* #${bookingCode}`,
-                `👤 *Patient:* ${patientName}`,
-                `👨‍⚕️ *Doctor:* ${doctorName}`,
-                `📅 *Date:* ${appointmentDate}`,
-                `⏰ *Time:* ${formatPgTime12h(appointmentTime)} (Evening OPD)`,
-                `📍 *Location:* Basement Building No. R-6 Plaza, Main Canal Road, Union Living, Lahore`,
-                `📞 *Helpline / Reception:* 0321 042 0707 · 0321-505-8-505`,
-                '---------------------------------------',
-                '• Please arrive 10-15 minutes prior to your allocated slot.',
-                '• Consultation fee is payable at the reception desk upon arrival.',
-                '• Present this digital slip picture at the reception desk upon arrival.'
-              ].join('\n');
-
-              sendWhatsAppMedia(remoteJid, {
-                media: `data:image/png;base64,${slipBase64}`,
-                mediatype: 'image',
-                mimetype: 'image/png',
-                caption: slipCaption,
-                fileName: `Appointment-Slip-${bookingCode}.png`
-              }, serverUrl, body.instance || instance, apikey, runtimeCfg).catch(err => {
-                console.warn('⚠️ Appointment slip image dispatch notice:', err.message);
-              });
-            }
-          } catch (slipErr) {
-            console.error('⚠️ Error generating appointment slip image:', slipErr.message);
-          }
+          // Send Official Digital Appointment Slip Image / Receipt to Patient via WhatsApp
+          sendBookingReceiptMedia({
+            bookingCode,
+            patientPhone: remoteJid,
+            patientName,
+            doctorName: doctorName || 'Consultant Specialist',
+            appointmentDate,
+            appointmentTime,
+            service: 'Clinical Consultation',
+            status: targetStatus
+          }, runtimeCfg, serverUrl, body.instance || instance, apikey).catch(err => {
+            console.warn('⚠️ Appointment slip image dispatch notice:', err.message);
+          });
         }
 
         // Upsert patient record with noted symptoms
         latestBookedSummary = {
-          bookingCode,
+          bookingCode: bookingCode || 'REC-1001',
           patientName,
           doctorName: doctorName || 'Consultant Specialist',
           appointmentDate,
@@ -3017,7 +3131,7 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
     if (latestBookedSummary) {
       const bCode = latestBookedSummary.bookingCode ? ` (Booking Ref: #${latestBookedSummary.bookingCode})` : '';
       if (!cleanReplyText.toLowerCase().includes('confirmed') && !cleanReplyText.toLowerCase().includes('scheduled')) {
-        cleanReplyText = `Your consultation with ${latestBookedSummary.doctorName} is confirmed for ${latestBookedSummary.appointmentDate} at ${latestBookedSummary.appointmentTime}${bCode}. An official digital booking slip picture has also been sent above for your records.\n\n` + cleanReplyText;
+        cleanReplyText = `✓ Booking confirmed with ${latestBookedSummary.doctorName} for ${formatDateDMY(latestBookedSummary.appointmentDate) || latestBookedSummary.appointmentDate} at ${latestBookedSummary.appointmentTime}${bCode}. Your official receipt slip has been sent above.\n\n` + cleanReplyText;
       }
     }
 
@@ -4305,7 +4419,7 @@ app.get(['/api/slips/:code.png', '/api/appointments/:id/slip.png'], async (req, 
     if (supabase) {
       const { data: rows } = await supabase.from('appointments').select('*').limit(200);
       if (rows && rows.length > 0) {
-        appt = rows.find(r => String(r.id) === rawCode || (r.patient_phone && r.patient_phone.includes(rawCode)));
+        appt = rows.find(r => String(r.id) === rawCode || (r.booking_ref && r.booking_ref.toUpperCase() === rawCode.toUpperCase()) || (r.patient_phone && r.patient_phone.includes(rawCode)));
       }
     }
     const pngBuffer = generateAppointmentSlipPngBuffer({
@@ -4839,15 +4953,23 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
       await saveSystemStore('APPOINTMENT_META', metaMap);
     }
 
-    // Attempt instant WhatsApp automated confirmation to patient
+    // Send instant WhatsApp automated confirmation and receipt slip to patient
     try {
       const runtimeCfg = await getRuntimeConfig(false);
-      const confMsg = `Assalam-o-Alaikum ${patientName.trim()}! ✓ Your consultation with ${doctorName.trim()} at Consultants Clinic is CONFIRMED for ${formatDateDMY(targetDate)} at ${formatPgTime12h(pgTime)} (Booking Ref: ${bookingRef}). Please arrive 10 minutes prior to your allocated slot at Basement Building No. R-6 Plaza, Main Canal Road, Union Living, Lahore. Ph: 0321 042 0707.`;
-      sendWhatsAppReply(cleanPhone, confMsg, null, null, null, runtimeCfg).catch(err => {
-        console.log('WhatsApp confirmation async dispatch note:', err.message);
+      sendBookingReceiptMedia({
+        bookingCode: bookingRef,
+        patientPhone: cleanPhone,
+        patientName: patientName.trim(),
+        doctorName: doctorName.trim(),
+        appointmentDate: targetDate,
+        appointmentTime: pgTime,
+        service: service || 'Consultation',
+        status: initialStatus
+      }, runtimeCfg).catch(err => {
+        console.warn('⚠️ WhatsApp booking receipt dispatch notice:', err.message);
       });
     } catch (e) {
-      console.log('WhatsApp confirmation prep note:', e.message);
+      console.warn('⚠️ WhatsApp confirmation prep note:', e.message);
     }
 
     await supabase.from('patients').upsert([{
@@ -5072,6 +5194,29 @@ app.patch('/api/appointments/:id', requireAuth, async (req, res) => {
         saveSystemStore('APPOINTMENT_META', metaMap)
       ]);
       await logAudit(req.authUser, 'Confirmed Reschedule', `Appt #${req.params.id} (${existing.patient_name}) moved to ${newDate} ${formatPgTime12h(newTime)}`);
+
+      // Dispatch confirmed reschedule receipt slip to patient WhatsApp
+      if (existing.patient_phone) {
+        try {
+          const runtimeCfg = await getRuntimeConfig(false);
+          const resolvedBookingCode = (metaMap[idStr] && (metaMap[idStr].bookingCode || metaMap[idStr].bookingRef)) || existing.booking_ref || existing.id;
+          sendBookingReceiptMedia({
+            bookingCode: resolvedBookingCode,
+            patientPhone: existing.patient_phone,
+            patientName: existing.patient_name,
+            doctorName: existing.doctor_name,
+            appointmentDate: newDate,
+            appointmentTime: newTime,
+            service: (metaMap[idStr] && metaMap[idStr].service) || 'Clinical Consultation',
+            status: 'confirmed'
+          }, runtimeCfg).catch(err => {
+            console.warn('⚠️ Reschedule confirmation slip dispatch note:', err.message);
+          });
+        } catch (e) {
+          console.warn('⚠️ Reschedule receipt prep note:', e.message);
+        }
+      }
+
       return res.json({ success: true, appointment: updated });
     }
 
@@ -5127,6 +5272,28 @@ app.patch('/api/appointments/:id', requireAuth, async (req, res) => {
         saveSystemStore('APPOINTMENT_META', metaMap)
       ]);
       await logAudit(req.authUser, 'Rescheduled Appointment', `${existing.patient_name} -> ${nextDate} ${formatPgTime12h(nextTime)}`);
+
+      if (toPgStatus(status || 'confirmed') === 'confirmed' && existing.patient_phone) {
+        try {
+          const runtimeCfg = await getRuntimeConfig(false);
+          const resolvedBookingCode = (metaMap[idStr] && (metaMap[idStr].bookingCode || metaMap[idStr].bookingRef)) || existing.booking_ref || existing.id;
+          sendBookingReceiptMedia({
+            bookingCode: resolvedBookingCode,
+            patientPhone: existing.patient_phone,
+            patientName: existing.patient_name,
+            doctorName: existing.doctor_name,
+            appointmentDate: nextDate,
+            appointmentTime: nextTime,
+            service: (metaMap[idStr] && metaMap[idStr].service) || 'Clinical Consultation',
+            status: 'confirmed'
+          }, runtimeCfg).catch(err => {
+            console.warn('⚠️ Staff reschedule slip dispatch note:', err.message);
+          });
+        } catch (e) {
+          console.warn('⚠️ Staff reschedule receipt prep note:', e.message);
+        }
+      }
+
       return res.json({ success: true, appointment: updated });
     }
 
@@ -5143,7 +5310,60 @@ app.patch('/api/appointments/:id', requireAuth, async (req, res) => {
     await saveSystemStore('APPOINTMENT_META', metaMap);
 
     await logAudit(req.authUser, 'Appointment Status Update', `${existing.patient_name} -> ${nextStatus}`);
+
+    // If status transitioned to confirmed, dispatch official booking receipt slip to patient WhatsApp
+    if (toPgStatus(nextStatus) === 'confirmed' && existing.status !== 'confirmed' && existing.patient_phone) {
+      try {
+        const runtimeCfg = await getRuntimeConfig(false);
+        const resolvedBookingCode = (metaMap[idStr] && (metaMap[idStr].bookingCode || metaMap[idStr].bookingRef)) || existing.booking_ref || existing.id;
+        sendBookingReceiptMedia({
+          bookingCode: resolvedBookingCode,
+          patientPhone: existing.patient_phone,
+          patientName: existing.patient_name,
+          doctorName: existing.doctor_name,
+          appointmentDate: existing.appointment_date,
+          appointmentTime: existing.appointment_time,
+          service: (metaMap[idStr] && metaMap[idStr].service) || 'Clinical Consultation',
+          status: 'confirmed'
+        }, runtimeCfg).catch(err => {
+          console.warn('⚠️ Status confirmation slip dispatch note:', err.message);
+        });
+      } catch (e) {
+        console.warn('⚠️ Status confirmation receipt prep note:', e.message);
+      }
+    }
+
     return res.json({ success: true, appointment: { ...data, status: nextStatus } });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// API: DISPATCH APPOINTMENT RECEIPT / SLIP VIA EVOLUTION WHATSAPP
+app.post('/api/appointments/:id/send-whatsapp-receipt', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
+  try {
+    if (!supabase) return res.status(503).json({ error: 'Database client not connected' });
+    const { data: appt, error } = await supabase.from('appointments').select('*').eq('id', req.params.id).single();
+    if (error || !appt) return res.status(404).json({ error: 'Appointment not found' });
+
+    const metaMap = await getSystemStore('APPOINTMENT_META', {});
+    const meta = metaMap[String(appt.id)] || {};
+    const bookingCode = meta.bookingCode || meta.bookingRef || appt.booking_ref || appt.id;
+
+    const runtimeCfg = await getRuntimeConfig(false);
+    const result = await sendBookingReceiptMedia({
+      bookingCode,
+      patientPhone: appt.patient_phone,
+      patientName: appt.patient_name,
+      doctorName: appt.doctor_name,
+      appointmentDate: appt.appointment_date,
+      appointmentTime: appt.appointment_time,
+      service: meta.service || 'Clinical Consultation',
+      status: appt.status || 'confirmed'
+    }, runtimeCfg);
+
+    await logAudit(req.authUser, 'Dispatched Appointment Slip via WhatsApp', `Appt #${appt.id} (${bookingCode}) sent to ${appt.patient_phone}`);
+    return res.json({ success: true, result });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
