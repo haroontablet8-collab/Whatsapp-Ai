@@ -158,7 +158,8 @@ async function saveRuntimeConfig(updates) {
 // Generic Supabase System Store (strictly scoped to dedicated system_stores table with RLS)
 const MEMORY_STORE_FALLBACK = {};
 
-async function getSystemStore(key, fallbackValue) {
+async function getSystemStore(key, fallbackValue, required = false) {
+  if (required && !supabase) throw new Error('Clinic database is unavailable');
   if (supabase) {
     try {
       const { data: ssData, error: ssErr } = await supabase
@@ -172,9 +173,11 @@ async function getSystemStore(key, fallbackValue) {
       }
       if (ssErr) {
         console.warn(`[SYSTEM STORE] Read notice (${key}):`, ssErr.message);
+        if (required) throw ssErr;
       }
     } catch (e) {
       console.warn(`[SYSTEM STORE] Read exception (${key}):`, e.message);
+      if (required) throw e;
     }
   }
   if (MEMORY_STORE_FALLBACK[key] !== undefined) {
@@ -629,8 +632,8 @@ const DOCTOR_ACCOUNTS = {
 };
 
 async function getUnifiedUserCredentials() {
-  const dynamicCreds = await getSystemStore('DOCTOR_CREDENTIALS', {});
-  const adminsStore = await getSystemStore('ADMINS', DEFAULT_ADMINS_LIST);
+  const dynamicCreds = await getSystemStore('DOCTOR_CREDENTIALS', {}, true);
+  const adminsStore = await getSystemStore('ADMINS', DEFAULT_ADMINS_LIST, true);
 
   const map = {};
 
@@ -1106,8 +1109,9 @@ function attachQueueTokensAndReschedules(appointments, rescheduleMap = {}, apptM
 
 // 3. SUPABASE CLIENT INITIALIZATION (Modern Supabase Architecture: Secret Key & Publishable Key)
 let supabase = null;
+const databaseFetch = (input, init = {}) => fetch(input, { ...init, signal: AbortSignal.timeout(8000) });
 if (SUPABASE_URL && PRIMARY_SUPABASE_KEY) {
-  supabase = createClient(SUPABASE_URL, PRIMARY_SUPABASE_KEY);
+  supabase = createClient(SUPABASE_URL, PRIMARY_SUPABASE_KEY, { global: { fetch: databaseFetch } });
   if (SUPABASE_SECRET_KEY) {
     console.log('🔒 Primary Supabase connected with Secret Key (sb_secret_... privileged backend access)');
   } else {
@@ -1130,7 +1134,7 @@ function getDoctorSupabase(doctorKey) {
   if (['dr_saqib', 'pa_saqib'].includes(dKey) && drUrl && drActiveKey) {
     if (!DOCTOR_SUPABASE_CLIENTS['dr_saqib']) {
       try {
-        DOCTOR_SUPABASE_CLIENTS['dr_saqib'] = createClient(drUrl, drActiveKey);
+        DOCTOR_SUPABASE_CLIENTS['dr_saqib'] = createClient(drUrl, drActiveKey, { global: { fetch: databaseFetch } });
         console.log(`✅ Dedicated Supabase database connected for Prof. Dr. Saqib Bajwa (${drSecretKey ? 'Secret Key (Privileged)' : 'Publishable Key'})`);
       } catch (err) {
         console.error('❌ Failed initializing Dr. Saqib dedicated Supabase client:', err.message);
@@ -3607,6 +3611,7 @@ app.get('/auth', (req, res) => {
 });
 
 app.post('/auth', authLimiter, async (req, res) => {
+  try {
   const { username, password } = req.body || {};
   const found = await findAccountByLogin(username, password);
 
@@ -3624,9 +3629,13 @@ app.post('/auth', authLimiter, async (req, res) => {
 
   console.warn(`⚠️ [AUTH FAILED]: Invalid login attempt with username "${username}"`);
   return res.redirect('/login?error=invalid');
+  } catch (error) {
+    return res.status(503).send('Clinical database temporarily unavailable. Please try again shortly.');
+  }
 });
 
 app.post('/api/login', authLimiter, async (req, res) => {
+  try {
   const { username, password } = req.body || {};
   const found = await findAccountByLogin(username, password);
 
@@ -3649,6 +3658,9 @@ app.post('/api/login', authLimiter, async (req, res) => {
       role: found.account.role
     }
   });
+  } catch (error) {
+    return res.status(503).json({ error: 'Clinical database temporarily unavailable. Please try again shortly.' });
+  }
 });
 
 app.get('/api/me', async (req, res) => {
@@ -4052,6 +4064,8 @@ app.get('/api/doctor-applications', requireRole('superadmin', 'admin'), async (r
 });
 
 app.post('/api/doctor-applications', bookingLimiter, async (req, res) => {
+  try {
+  if (!supabase) return res.status(503).json({ error: 'Clinic database is unavailable' });
   const data = req.body || {};
   const directPhone = data.directPhone || data.phone || '';
   const whatsappPhone = data.whatsappPhone || directPhone;
@@ -4076,12 +4090,15 @@ app.post('/api/doctor-applications', bookingLimiter, async (req, res) => {
     submittedAt: new Date().toISOString()
   };
 
-  const apps = await getSystemStore('DOCTOR_APPLICATIONS', DEFAULT_APPLICATIONS_SEED);
+  const apps = await getSystemStore('DOCTOR_APPLICATIONS', DEFAULT_APPLICATIONS_SEED, true);
   apps.unshift(newApp);
   await saveSystemStore('DOCTOR_APPLICATIONS', apps);
 
   console.log(`📝 [NEW DOCTOR APPLICATION]: ${newApp.name} (${newApp.specialization}) saved to Supabase!`);
   return res.status(201).json({ success: true, application: redactDoctorApplication(newApp) });
+  } catch (error) {
+    return res.status(503).json({ error: 'Clinic database could not save this application. Please try again shortly.' });
+  }
 });
 
 app.put('/api/doctor-applications/:id', requireRole('superadmin', 'admin'), async (req, res) => {
