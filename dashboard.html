@@ -786,15 +786,15 @@
         </div>
       </section>
 
-      <!-- VIEW: TEAM DIRECTORY (3-COLUMN LAYOUT) -->
+      <!-- VIEW: TEAM DIRECTORY (3-COLUMN LAYOUT) / DOCTOR PA MANAGEMENT -->
       <section id="section-team" class="p-6 sm:p-8 space-y-6 hidden">
         <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
           <div>
             <h3 class="text-xl font-bold text-slate-900 flex items-center gap-2">
-              <span>Team Directory</span>
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">Clinic Staff</span>
+              <span id="teamSectionHeaderTitle">Team Directory</span>
+              <span id="teamSectionHeaderBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">Clinic Staff</span>
             </h3>
-            <p class="text-xs text-slate-500 mt-1">Manage Clinic Administrators, Consultant Specialists, and Personal Assistants (PAs).</p>
+            <p id="teamSectionHeaderDesc" class="text-xs text-slate-500 mt-1">Manage Clinic Administrators, Consultant Specialists, and Personal Assistants (PAs).</p>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="renderTeamSection()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
@@ -804,8 +804,29 @@
           </div>
         </div>
 
-        <!-- 3-Column Layout: Column 1 (Admins), Column 2 (Doctors), Column 3 (PAs) -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <!-- DOCTOR VIEW: MY PERSONAL ASSISTANT (PA) (Shown when role is Doctor) -->
+        <div id="doctorTeamPaView" class="hidden bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-7 shadow-xs space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div>
+              <h4 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <span>My Personal Assistant (PA)</span>
+                <span id="docPaCountBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">0 Active</span>
+              </h4>
+              <p class="text-xs text-slate-500 mt-0.5">Manage your Personal Assistant accounts and control their access to Today's Schedule, Appointments, and Patients.</p>
+            </div>
+            <button type="button" onclick="openAddPAModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer">
+              <svg style="width: 14px; height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+              <span>Add New PA</span>
+            </button>
+          </div>
+
+          <div id="doctorPaListContainer" class="space-y-3">
+            <!-- Dynamically populated with doctor's PAs -->
+          </div>
+        </div>
+
+        <!-- 3-Column Layout: Column 1 (Admins), Column 2 (Doctors), Column 3 (PAs) for Admin/Superadmin -->
+        <div id="adminTeamGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
           
           <!-- COLUMN 1: CLINIC ADMINISTRATORS -->
           <div class="bg-slate-50/70 p-5 rounded-2xl border border-slate-200/80 space-y-4">
@@ -1409,27 +1430,6 @@
                 Save My Profile
               </button>
             </form>
-          </div>
-
-          <!-- MAJOR 1B: DOCTOR PERSONAL ASSISTANT (PA) MANAGEMENT (Doctor Role Only) -->
-          <div id="doctorPaSettingsCard" class="hidden bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 shadow-xs space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <div>
-                <h4 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <span>My Personal Assistant (PA)</span>
-                  <span id="docPaCountBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">0 Active</span>
-                </h4>
-                <p class="text-xs text-slate-500 mt-0.5">Manage your Personal Assistant accounts and control their access to Today's Schedule, Appointments, and Patients.</p>
-              </div>
-              <button type="button" onclick="openAddPAModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer">
-                <svg style="width: 14px; height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                <span>Add New PA</span>
-              </button>
-            </div>
-
-            <div id="doctorPaListContainer" class="space-y-3">
-              <!-- Dynamically populated with doctor's PAs -->
-            </div>
           </div>
 
           <!-- MAJOR 2: SUPER ADMIN AI BOT POWER, WHATSAPP QR & API KEYS (Apple HIG Inset Grouped) -->
@@ -3634,8 +3634,9 @@
       const isSA = role === 'superadmin' || (STATE.userName || '').toLowerCase().includes('haroon');
       const isAdm = role === 'admin';
       const isSuperOrAdmin = isSA || isAdm;
-      const isDoc = role === 'doctor' || role === 'pa';
+      const isDoctorRole = role === 'doctor';
       const isPA = role === 'pa';
+      const isDoc = isDoctorRole || isPA;
       const hasFullClinicalOwnership = isSA || isAdm || isDoc;
 
       if (navPatients) navPatients.style.display = 'flex';
@@ -3669,11 +3670,18 @@
         navWhatsAppLogs.classList.toggle('hidden', !isSuperOrAdmin);
       }
       if (navTeam) {
-        navTeam.style.display = isSuperOrAdmin ? 'flex' : 'none';
-        navTeam.classList.toggle('hidden', !isSuperOrAdmin);
+        const canAccessTeam = isSuperOrAdmin || isDoctorRole;
+        navTeam.style.display = canAccessTeam ? 'flex' : 'none';
+        navTeam.classList.toggle('hidden', !canAccessTeam);
       }
       if (navTeamLabel) {
-        navTeamLabel.textContent = isSA ? 'Doctors & Admins' : 'Clinical Staff & Admins';
+        if (isDoctorRole) {
+          navTeamLabel.textContent = 'Personal Assistant (PA)';
+        } else if (isSA) {
+          navTeamLabel.textContent = 'Doctors & Admins';
+        } else {
+          navTeamLabel.textContent = 'Clinical Staff & Admins';
+        }
       }
 
       const schedFilter = document.getElementById('scheduleDoctorFilter');
@@ -3729,10 +3737,6 @@
 
       // Settings cards by role: Doctor and PA have clinical profile cards
       toggleEl('doctorOwnProfileCard', isDoc && !isPA);
-      toggleEl('doctorPaSettingsCard', isDoc && !isPA);
-      if (isDoc && !isPA) {
-        renderDoctorPaSettings();
-      }
       toggleEl('superadminSettingsBlock', isSuperOrAdmin);
       toggleEl('superadminHandoverBlock', isSA);
       toggleEl('settingsHoursCard', true);
@@ -3859,8 +3863,9 @@
         showToast('Restricted to Clinic Administrators', '');
         sectionId = 'schedule';
       }
-      if (sectionId === 'team' && !isSuperOrAdmin) {
-        showToast('Restricted to Administrators', '');
+      const isDoctorRole = STATE.role === 'doctor';
+      if (sectionId === 'team' && !isSuperOrAdmin && !isDoctorRole) {
+        showToast('Restricted to Administrators & Doctors', '');
         sectionId = 'schedule';
       }
 
@@ -7191,10 +7196,11 @@
       const docSel = document.getElementById('paModalDoctor');
       if (docSel) {
         const docs = getClinicDoctors();
-        const curDoc = STATE.role === 'doctor' ? STATE.currentUser.name : (docs[0]?.name || '');
+        const curDoc = STATE.role === 'doctor' ? (STATE.currentUser?.name || STATE.userName || 'Prof. Dr. Saqib Bajwa') : (docs[0]?.name || '');
         docSel.innerHTML = docs.map(d => `<option value="${escapeHtml(d.name)}" ${d.name === curDoc ? 'selected' : ''}>${escapeHtml(d.name)}</option>`).join('');
         if (STATE.role === 'doctor') {
           docSel.disabled = true;
+          docSel.value = curDoc;
         } else {
           docSel.disabled = false;
         }
@@ -7250,7 +7256,9 @@
       const username = document.getElementById('paModalUsername').value.trim();
       const phone = document.getElementById('paModalPhone').value.trim();
       const password = document.getElementById('paModalPassword').value.trim();
-      const doctorName = document.getElementById('paModalDoctor').value || (STATE.role === 'doctor' ? STATE.currentUser.name : '');
+      const doctorName = STATE.role === 'doctor'
+        ? (STATE.currentUser?.name || STATE.userName || 'Prof. Dr. Saqib Bajwa')
+        : (document.getElementById('paModalDoctor')?.value || STATE.currentUser?.name || '');
 
       const permissions = {
         overview: document.getElementById('paPermOverview')?.checked ?? true,
@@ -7308,13 +7316,20 @@
       if (!container) return;
 
       const isDoctor = STATE.role === 'doctor';
-      const targetDoctor = isDoctor ? STATE.currentUser.name : null;
+      const targetDoctor = isDoctor ? (STATE.currentUser?.name || STATE.userName) : null;
 
+      if (!STATE.pas) {
+        loadClinicPAs().then(() => renderDoctorPaSettings());
+      }
       const pas = (STATE.pas || []).filter(p => !targetDoctor || doctorMatches(p.doctorName || p.assignedDoctor, targetDoctor));
 
+      const activeCount = pas.filter(p => p.active !== false && p.status !== 'inactive').length;
       if (badge) {
-        const activeCount = pas.filter(p => p.active !== false && p.status !== 'inactive').length;
         badge.textContent = `${activeCount} Active`;
+      }
+      const teamSectionHeaderBadge = document.getElementById('teamSectionHeaderBadge');
+      if (isDoctor && teamSectionHeaderBadge) {
+        teamSectionHeaderBadge.textContent = `${activeCount} Active`;
       }
 
       if (!pas.length) {
@@ -7485,14 +7500,42 @@
     window.deletePA = deletePAMember;
 
     function renderTeamSection() {
+      const isSuperAdmin = ['superadmin', 'admin'].includes(STATE.role);
+      const isDoctorRole = STATE.role === 'doctor';
+
+      if (!isSuperAdmin && !isDoctorRole) return;
+
+      const doctorTeamPaView = document.getElementById('doctorTeamPaView');
+      const adminTeamGrid = document.getElementById('adminTeamGrid');
+      const teamSectionHeaderTitle = document.getElementById('teamSectionHeaderTitle');
+      const teamSectionHeaderBadge = document.getElementById('teamSectionHeaderBadge');
+      const teamSectionHeaderDesc = document.getElementById('teamSectionHeaderDesc');
+
+      if (isDoctorRole) {
+        if (doctorTeamPaView) doctorTeamPaView.classList.remove('hidden');
+        if (adminTeamGrid) adminTeamGrid.classList.add('hidden');
+        if (teamSectionHeaderTitle) teamSectionHeaderTitle.textContent = 'My Personal Assistant (PA)';
+        if (teamSectionHeaderBadge) {
+          teamSectionHeaderBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200';
+          teamSectionHeaderBadge.textContent = 'Team & Assistant';
+        }
+        if (teamSectionHeaderDesc) teamSectionHeaderDesc.textContent = "Manage your Personal Assistant accounts and control their access to Today's Schedule, Appointments, and Patients.";
+        renderDoctorPaSettings();
+        return;
+      }
+
+      if (doctorTeamPaView) doctorTeamPaView.classList.add('hidden');
+      if (adminTeamGrid) adminTeamGrid.classList.remove('hidden');
+      if (teamSectionHeaderTitle) teamSectionHeaderTitle.textContent = 'Team Directory';
+      if (teamSectionHeaderBadge) {
+        teamSectionHeaderBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800';
+        teamSectionHeaderBadge.textContent = 'Clinic Staff';
+      }
+      if (teamSectionHeaderDesc) teamSectionHeaderDesc.textContent = 'Manage Clinic Administrators, Consultant Specialists, and Personal Assistants (PAs).';
+
       const adminsContainer = document.getElementById('adminsListContainer');
       const doctorsContainer = document.getElementById('doctorsTeamContainer');
       const pasContainer = document.getElementById('pasListContainer');
-
-      const isSuperAdmin = ['superadmin', 'admin'].includes(STATE.role);
-      const isAdmin = isSuperAdmin;
-
-      if (!isSuperAdmin && !isAdmin) return;
 
       const docs = getClinicDoctors();
       const admins = getClinicAdmins();

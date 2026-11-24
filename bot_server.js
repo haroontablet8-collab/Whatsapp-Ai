@@ -6015,8 +6015,8 @@ app.post('/api/doctor/pas', requireRole('doctor', 'superadmin', 'admin'), async 
     }
 
     const targetDoc = req.authUser.role === 'doctor'
-      ? req.authUser.name
-      : (doctorName || req.authUser.name);
+      ? (req.authUser.name || 'Prof. Dr. Saqib Bajwa')
+      : (doctorName || req.authUser.name || 'Prof. Dr. Saqib Bajwa');
 
     const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
     const unified = await getUnifiedUserCredentials();
@@ -6040,6 +6040,10 @@ app.post('/api/doctor/pas', requireRole('doctor', 'superadmin', 'admin'), async 
       canBlock: false
     };
 
+    const docKey = req.authUser.role === 'doctor'
+      ? (req.authUser.accountKey || req.authUser.id || 'dr_saqib')
+      : (targetDoc.toLowerCase().includes('ayub') ? 'dr_ayub' : (targetDoc.toLowerCase().includes('safia') ? 'dr_safia' : (targetDoc.toLowerCase().includes('rashid') ? 'dr_rashid' : 'dr_saqib')));
+
     const paKey = 'pa_' + cleanUser.replace(/^pa_/, '');
     const paObj = {
       id: 'pa_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -6051,6 +6055,7 @@ app.post('/api/doctor/pas', requireRole('doctor', 'superadmin', 'admin'), async 
       role: 'pa',
       doctorName: targetDoc,
       assignedDoctor: targetDoc,
+      assignedDoctorKey: docKey,
       permissions: (permissions && typeof permissions === 'object') ? { ...defaultPerms, ...permissions } : defaultPerms,
       status: 'active',
       active: true,
@@ -6059,6 +6064,18 @@ app.post('/api/doctor/pas', requireRole('doctor', 'superadmin', 'admin'), async 
 
     credsStore[paKey] = paObj;
     await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
+    if (docKey === 'dr_saqib') {
+      const drClient = getDoctorSupabase('dr_saqib');
+      if (drClient) {
+        try {
+          await drClient.from('system_stores').upsert([{
+            key: 'DOCTOR_CREDENTIALS',
+            data: credsStore,
+            updated_at: new Date().toISOString()
+          }], { onConflict: 'key' });
+        } catch (e) {}
+      }
+    }
     await logAudit(req.authUser, 'Created Personal Assistant', `${paObj.name} (@${cleanUser}) for ${targetDoc}`);
 
     return res.status(201).json({

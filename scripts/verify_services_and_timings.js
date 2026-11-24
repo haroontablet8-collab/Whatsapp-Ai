@@ -56,4 +56,16 @@ if (!indexHtml.includes("href='services.html'>Departments</a>")) {
 }
 console.log('   Homepage navbar replaced Services with Departments successfully');
 
+console.log('8. Checking Surgery & Psychiatry doctor assignments and names:');
+if (!indexHtml.includes('Dr. Rashid Mehmood') || !indexHtml.includes('Consultant General &amp; Laparoscopic Surgeon')) {
+  throw new Error('General Surgery department showcase is missing Dr. Rashid Mehmood');
+}
+if (!indexHtml.includes('Prof. Dr. Saqib Saeed Bajwa') || !indexHtml.includes('Professor of Psychiatry &amp; Head Unit C PIMH')) {
+  throw new Error('Psychiatry department showcase is missing Prof. Dr. Saqib Saeed Bajwa');
+}
+if (!indexHtml.includes('Professor Dr. Saqib Saeed Bajwa')) {
+  throw new Error('Consultant card is missing Professor Dr. Saqib Saeed Bajwa heading');
+}
+console.log('   Surgery (Dr. Rashid Mehmood) and Psychiatry (Prof. Dr. Saqib Saeed Bajwa) accurately aligned');
+
 console.log('\n🎉 ALL VERIFICATIONS PASSED 100%!');
