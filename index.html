@@ -81,7 +81,7 @@
         <div class="hidden md:flex space-x-8 items-center">
           <a class='text-sm font-bold text-accent border-b-2 border-accent pb-1' href='#'>Home</a>
           <a class='text-sm font-semibold transition-colors hover:text-accent text-primary/90' href='#about'>About</a>
-          <a class='text-sm font-semibold transition-colors hover:text-accent text-primary/90' href='services.html'>Services</a>
+          <a class='text-sm font-semibold transition-colors hover:text-accent text-primary/90' href='services.html'>Departments</a>
           <a class='text-sm font-semibold transition-colors hover:text-accent text-primary/90' href='#doctors'>Consultants</a>
           <a class='text-sm font-semibold transition-colors hover:text-accent text-primary/90' href='#contact'>Contact &amp; Map</a>
           
@@ -110,7 +110,7 @@
       <div class="px-4 pt-3 pb-6 space-y-2">
         <a class='block px-4 py-3 rounded-xl text-base font-bold bg-secondary/30 text-accent' href='#'>Home</a>
         <a class='block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20' href='#about'>About</a>
-        <a class='block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20' href='services.html'>Services &amp; Departments</a>
+        <a class='block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20' href='services.html'>Departments</a>
         <a class='block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20' href='#doctors'>Consultant Directory</a>
         <a class='block px-4 py-3 rounded-xl text-base font-semibold text-primary hover:bg-secondary/20' href='#contact'>Contact &amp; Location</a>
         <div class="pt-3">
@@ -223,12 +223,12 @@
         </div>
 
         <div class="flex flex-wrap gap-2 text-xs font-semibold">
-          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='#doctors'>General Surgery</a>
-          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='#doctors'>Gastroenterology</a>
-          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='#services'>Radiology &amp; Ultrasounds</a>
-          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='#doctors'>Gynaecology &amp; Oncology</a>
-          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='#doctors'>Psychiatry &amp; Mental Health</a>
-          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='#doctors'>Cardiology &amp; Diabetology</a>
+          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='services.html?dept=surgery'>General Surgery</a>
+          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='services.html?dept=gastroenterology'>Gastroenterology</a>
+          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='services.html?dept=radiology'>Radiology &amp; Ultrasounds</a>
+          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='services.html?dept=gynaecology'>Gynaecology &amp; Oncology</a>
+          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='services.html?dept=psychiatry'>Psychiatry &amp; Mental Health</a>
+          <a class='px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all' href='services.html?dept=cardiology'>Cardiology &amp; Diabetology</a>
         </div>
       </div>
     </div>
@@ -1045,7 +1045,7 @@
               </p>
             </div>
             <a href="services.html" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-primary text-white text-xs font-bold hover:bg-primary-light transition shadow-sm">
-              <span>View Full Services Directory</span>
+              <span>View Full Departments Directory</span>
               <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
             </a>
           </div>
@@ -1316,7 +1316,7 @@
           <h3 class="font-serif text-lg font-semibold mb-4 text-secondary">Navigation</h3>
           <ul class="space-y-2.5 text-sm text-secondary/80">
             <li><a class='hover:text-accent transition-colors block py-1' href='#about'>About Our Clinic</a></li>
-            <li><a class='hover:text-accent transition-colors block py-1' href='#services'>Clinical Specialties</a></li>
+            <li><a class='hover:text-accent transition-colors block py-1' href='services.html'>Clinical Departments</a></li>
             <li><a class='hover:text-accent transition-colors block py-1' href='#doctors'>Medical Faculty</a></li>
             <li><a class='hover:text-accent transition-colors block py-1' href='appointment.html'>Book Appointment</a></li>
             <li><a class='hover:text-accent transition-colors block py-1' href='#contact'>Location &amp; Hours</a></li>
@@ -1325,13 +1325,13 @@
 
         <!-- Col 3: Departments -->
         <div>
-          <h3 class="font-serif text-lg font-semibold mb-4 text-secondary">Specialties</h3>
+          <h3 class="font-serif text-lg font-semibold mb-4 text-secondary">Departments</h3>
           <ul class="space-y-2.5 text-sm text-secondary/80">
-            <li><a class='hover:text-accent transition-colors block py-1' href='#doctors'>General Surgery (Dr. Rashid)</a></li>
-            <li><a class='hover:text-accent transition-colors block py-1' href='#doctors'>Gastroenterology (Dr. Ayub)</a></li>
-            <li><a class='hover:text-accent transition-colors block py-1' href='#services'>Diagnostic Radiology (Dr. Safia)</a></li>
-            <li><a class='hover:text-accent transition-colors block py-1' href='#doctors'>Psychiatry (Prof. Dr. Saqib / Dr. Iqra)</a></li>
-            <li><a class='hover:text-accent transition-colors block py-1' href='#doctors'>Cardiology (Dr. Suleman)</a></li>
+            <li><a class='hover:text-accent transition-colors block py-1' href='services.html?dept=surgery'>General Surgery (Prof. Dr. Saqib)</a></li>
+            <li><a class='hover:text-accent transition-colors block py-1' href='services.html?dept=gastroenterology'>Gastroenterology (Dr. Ayub)</a></li>
+            <li><a class='hover:text-accent transition-colors block py-1' href='services.html?dept=radiology'>Diagnostic Radiology (Dr. Safia)</a></li>
+            <li><a class='hover:text-accent transition-colors block py-1' href='services.html?dept=psychiatry'>Psychiatry &amp; Mental Health</a></li>
+            <li><a class='hover:text-accent transition-colors block py-1' href='services.html?dept=cardiology'>Cardiology &amp; Diabetology</a></li>
           </ul>
         </div>
 

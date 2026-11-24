@@ -33,7 +33,7 @@
       "headers": { "Location": "/#about" }
     },
     {
-      "src": "^/(?:services(?:\\.html)?)$",
+      "src": "^/(?:(?:services|departments)(?:\\.html)?)$",
       "dest": "/services.html"
     },
     {

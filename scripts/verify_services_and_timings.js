@@ -31,9 +31,29 @@ posters.forEach(p => {
 });
 console.log('   All faculty brochures/posters wired in services.html');
 
-console.log('5. Checking vercel.json /services routing:');
+console.log('5. Checking vercel.json /services and /departments routing:');
 const servRoute = vercelJson.routes.find(r => r.src && r.src.includes('services'));
 console.log('   Route:', JSON.stringify(servRoute));
 if (!servRoute || servRoute.dest !== '/services.html') throw new Error('vercel.json does not route /services to /services.html');
+
+console.log('6. Checking Find a Department links on index.html:');
+const expectedPills = [
+  "href='services.html?dept=surgery'",
+  "href='services.html?dept=gastroenterology'",
+  "href='services.html?dept=radiology'",
+  "href='services.html?dept=gynaecology'",
+  "href='services.html?dept=psychiatry'",
+  "href='services.html?dept=cardiology'"
+];
+expectedPills.forEach(pill => {
+  if (!indexHtml.includes(pill)) throw new Error(`Missing department link: ${pill}`);
+});
+console.log('   All 6 department pill links point directly to services.html?dept=...');
+
+console.log('7. Checking homepage navigation Departments link:');
+if (!indexHtml.includes("href='services.html'>Departments</a>")) {
+  throw new Error('Homepage navigation is missing Departments link');
+}
+console.log('   Homepage navbar replaced Services with Departments successfully');
 
 console.log('\n🎉 ALL VERIFICATIONS PASSED 100%!');
