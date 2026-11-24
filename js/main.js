@@ -688,10 +688,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const waUrl = `https://wa.me/923210420707?text=${encodeURIComponent(waMessage)}`;
 
+      const safeName = String(name || '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
       const successMsg = document.getElementById('contact-success-msg');
       if (successMsg) {
-        successMsg.innerHTML = `✓ Thank you, <strong>${name}</strong>! Opening WhatsApp to send your inquiry... <br class="my-1" />` +
-          `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="underline font-bold text-emerald-900 hover:text-emerald-700 inline-flex items-center gap-1 mt-1">` +
+        successMsg.innerHTML = `✓ Thank you, <strong>${safeName}</strong>! Opening WhatsApp to send your inquiry... <br class="my-1" />` +
+          `<a href="${encodeURI(waUrl)}" target="_blank" rel="noopener noreferrer" class="underline font-bold text-emerald-900 hover:text-emerald-700 inline-flex items-center gap-1 mt-1">` +
           `Click here if WhatsApp didn't open automatically &rarr;</a>`;
         successMsg.classList.remove('hidden');
       }
@@ -939,10 +942,20 @@ async function syncPublicDoctorsDirectory() {
     if (!res.ok) return;
     const data = await res.json();
     if (!data || !Array.isArray(data.doctors)) return;
+    const doctorSelect = document.querySelector('select[name="selected_doctor"]');
 
     data.doctors.forEach(doc => {
       if (!doc || !doc.name) return;
       window.__DOCTOR_SCHEDULES[doc.name] = doc;
+
+      if (doctorSelect && !Array.from(doctorSelect.options).some(option =>
+        doctorMatchesPublic(option.value, doc.name) || doctorMatchesPublic(option.textContent, doc.name)
+      )) {
+        const option = document.createElement('option');
+        option.value = doc.name;
+        option.textContent = `${doc.name} – ${doc.specialty || 'Consultant'}`;
+        doctorSelect.appendChild(option);
+      }
 
       // Find cards on public website matching doctor
       const articles = document.querySelectorAll('#doctors-grid article');
@@ -1058,6 +1071,61 @@ async function syncPublicDoctorsDirectory() {
         }
       });
     });
+
+    const publicGrid = document.getElementById('doctors-grid');
+    if (publicGrid) {
+      data.doctors.forEach(doc => {
+        if (!doc || !doc.name) return;
+        const alreadyRendered = Array.from(publicGrid.querySelectorAll('article h3'))
+          .some(heading => doctorMatchesPublic(heading.textContent, doc.name));
+        if (alreadyRendered) return;
+
+        const article = document.createElement('article');
+        article.className = 'dynamic-doctor-card flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg';
+        const body = document.createElement('div');
+        body.className = 'flex flex-1 flex-col p-5 sm:p-6';
+
+        const avatar = document.createElement('div');
+        avatar.className = 'mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-xl font-bold text-emerald-900';
+        avatar.setAttribute('aria-hidden', 'true');
+        avatar.textContent = String(doc.name).split(/[\s.]+/).filter(Boolean).slice(-2).map(part => part[0]).join('').toUpperCase();
+
+        const heading = document.createElement('h3');
+        heading.className = 'text-lg font-bold text-slate-900';
+        heading.textContent = doc.name;
+        const specialty = document.createElement('p');
+        specialty.className = 'mt-1 text-xs font-bold uppercase tracking-wide text-emerald-800';
+        specialty.textContent = doc.specialty || 'Consultant';
+        const hospital = document.createElement('p');
+        hospital.className = 'mt-2 text-xs text-slate-600';
+        hospital.textContent = doc.hospital || 'Consultants Clinic';
+        const about = document.createElement('p');
+        about.className = 'mt-3 text-sm leading-relaxed text-slate-600';
+        about.textContent = doc.about || doc.qualifications || 'Consultant profile and appointment information.';
+
+        const status = document.createElement('p');
+        status.className = 'mt-4 text-xs font-semibold text-slate-600';
+        status.textContent = doc.isOnLeaveToday ? 'On leave today' : (doc.isClosedToday ? 'Closed today' : `Today: ${doc.todayTiming || doc.timings || 'By appointment'}`);
+
+        const actions = document.createElement('div');
+        actions.className = 'mt-auto flex flex-col gap-2 pt-5 sm:flex-row';
+        const schedule = document.createElement('button');
+        schedule.type = 'button';
+        schedule.className = 'btn btn-secondary w-full sm:flex-1';
+        schedule.textContent = 'Weekly schedule';
+        schedule.addEventListener('click', () => window.openDoctorWeeklySchedule(doc.name));
+        const book = document.createElement('a');
+        book.className = 'btn btn-primary w-full sm:flex-1';
+        book.href = `appointment.html?doctor=${encodeURIComponent(doc.name)}`;
+        book.textContent = 'Book appointment';
+
+        body.append(avatar, heading, specialty, hospital, about, status);
+        actions.append(schedule, book);
+        body.appendChild(actions);
+        article.appendChild(body);
+        publicGrid.appendChild(article);
+      });
+    }
   } catch (e) {
     console.warn('Could not sync public doctors directory:', e);
   }

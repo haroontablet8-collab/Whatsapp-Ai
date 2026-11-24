@@ -1,9 +1,9 @@
 /* ================================================= */
-/* PROF. DR. SAQIB BAJWA - CLINICAL SERVICE WORKER   */
-/* Version: 3.0.0 (dr-saqib-pwa-v3)                  */
+/* CONSULTANTS CLINIC - SECURE SERVICE WORKER        */
+/* Version: 4.0.0 (consultants-clinic-pwa-v4)        */
 /* ================================================= */
 
-const CACHE_NAME = 'dr-saqib-pwa-v3';
+const CACHE_NAME = 'consultants-clinic-pwa-v4';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE_ASSETS = [
@@ -53,7 +53,10 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/dashboard') ||
     url.pathname.startsWith('/simple-dashboard') ||
     url.pathname.startsWith('/portal') ||
-    url.pathname.startsWith('/login')
+    url.pathname.startsWith('/login') ||
+    url.pathname.startsWith('/prescription') ||
+    url.pathname.startsWith('/slips') ||
+    url.pathname.startsWith('/doctor-signup')
   ) {
     event.respondWith(fetch(request));
     return;

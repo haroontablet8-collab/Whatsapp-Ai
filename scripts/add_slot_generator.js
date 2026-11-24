@@ -1,13 +1,20 @@
 const { Client } = require('pg');
 
 async function addSlotGenerator() {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString && !process.env.PGPASSWORD) {
+    console.error('DATABASE_URL or PGPASSWORD environment variable required.');
+    process.exit(1);
+  }
+
   const client = new Client({
-    host: 'aws-1-eu-central-1.pooler.supabase.com',
-    port: 5432,
-    user: 'postgres.xnmxengybpwgyqyxhumt',
-    password: '8AVQqDXm0lmROKAv',
-    database: 'postgres',
-    ssl: { rejectUnauthorized: false }
+    connectionString: connectionString || undefined,
+    host: process.env.PGHOST || 'aws-1-eu-central-1.pooler.supabase.com',
+    port: parseInt(process.env.PGPORT || '5432', 10),
+    user: process.env.PGUSER || 'postgres.xnmxengybpwgyqyxhumt',
+    password: process.env.PGPASSWORD,
+    database: process.env.PGDATABASE || 'postgres',
+    ssl: { rejectUnauthorized: process.env.NODE_ENV === 'production' }
   });
 
   await client.connect();
@@ -29,95 +36,80 @@ async function addSlotGenerator() {
         v_curr_time TIME;
         v_end_time TIME;
         v_interval_mins INTEGER;
-        v_slot_str TEXT;
-        v_all_slots JSONB := '[]'::jsonb;
-        v_booked_slots TEXT[] := ARRAY[]::TEXT[];
-        v_held_slots TEXT[] := ARRAY[]::TEXT[];
-        v_available_slots JSONB := '[]'::jsonb;
+        v_available_slots JSONB := '[]'::JSONB;
+        v_slot_exists BOOLEAN;
+        v_slot_blocked BOOLEAN;
         v_total_slots INTEGER := 0;
         v_booked_count INTEGER := 0;
     BEGIN
-        -- Day of week: 0=Sun, 1=Mon, ..., 6=Sat
         v_day_of_week := EXTRACT(DOW FROM p_date)::INTEGER;
 
-        -- Check if doctor has an exception on this date
         SELECT * INTO v_exception 
-        FROM public.schedule_exceptions 
-        WHERE doctor_id = p_doctor_id AND date = p_date
-        LIMIT 1;
-
-        IF v_exception.id IS NOT NULL AND v_exception.is_available = FALSE THEN
-            RETURN jsonb_build_object(
-                'doctor_id', p_doctor_id,
-                'date', p_date,
-                'is_available', false,
-                'reason', COALESCE(v_exception.reason, 'Doctor is on leave'),
-                'total_slots', 0,
-                'booked_count', 0,
-                'available_count', 0,
-                'slots', '[]'::jsonb
-            );
-        END IF;
-
-        -- Find schedule
-        SELECT * INTO v_schedule 
-        FROM public.doctor_schedules 
+        FROM public.schedule_exceptions
         WHERE doctor_id = p_doctor_id 
-          AND day_of_week = v_day_of_week 
-          AND is_active = TRUE
-        LIMIT 1;
+          AND exception_date = p_date;
 
-        IF v_schedule.id IS NULL AND (v_exception.id IS NULL OR v_exception.is_available = FALSE) THEN
+        IF FOUND AND v_exception.is_off THEN
             RETURN jsonb_build_object(
                 'doctor_id', p_doctor_id,
                 'date', p_date,
                 'is_available', false,
-                'reason', 'Doctor does not practice on this day',
-                'total_slots', 0,
-                'booked_count', 0,
-                'available_count', 0,
-                'slots', '[]'::jsonb
+                'reason', COALESCE(v_exception.reason, 'Doctor is on leave')
             );
         END IF;
 
-        v_curr_time := COALESCE(v_exception.start_time, v_schedule.start_time);
-        v_end_time := COALESCE(v_exception.end_time, v_schedule.end_time);
-        v_interval_mins := COALESCE(v_schedule.slot_duration_minutes, 20);
-
-        -- Fetch existing booked appointments
-        SELECT COALESCE(ARRAY_AGG(TO_CHAR(appointment_time, 'HH24:MI:SS')), ARRAY[]::TEXT[])
-        INTO v_booked_slots
-        FROM public.appointments
+        SELECT * INTO v_schedule
+        FROM public.doctor_schedules
         WHERE doctor_id = p_doctor_id
-          AND appointment_date = p_date
-          AND status != 'cancelled';
+          AND day_of_week = v_day_of_week
+          AND is_active = true;
 
-        -- Fetch unexpired holds
-        SELECT COALESCE(ARRAY_AGG(TO_CHAR(time_slot, 'HH24:MI:SS')), ARRAY[]::TEXT[])
-        INTO v_held_slots
-        FROM public.slot_holds
-        WHERE doctor_id = p_doctor_id
-          AND date = p_date
-          AND held_until > NOW();
+        IF NOT FOUND THEN
+            RETURN jsonb_build_object(
+                'doctor_id', p_doctor_id,
+                'date', p_date,
+                'is_available', false,
+                'reason', 'No clinic hours scheduled for this day'
+            );
+        END IF;
 
-        -- Generate slots
-        WHILE (v_curr_time + (v_interval_mins || ' minutes')::INTERVAL) <= v_end_time LOOP
-            v_slot_str := TO_CHAR(v_curr_time, 'HH24:MI:SS');
+        IF FOUND AND v_exception.start_time IS NOT NULL THEN
+            v_curr_time := v_exception.start_time;
+            v_end_time := v_exception.end_time;
+        ELSE
+            v_curr_time := v_schedule.start_time;
+            v_end_time := v_schedule.end_time;
+        END IF;
+
+        v_interval_mins := COALESCE(v_schedule.slot_duration_mins, 15);
+
+        WHILE v_curr_time + (v_interval_mins || ' minutes')::INTERVAL <= v_end_time LOOP
             v_total_slots := v_total_slots + 1;
 
-            IF v_slot_str = ANY(v_booked_slots) THEN
-                v_booked_count := v_booked_count + 1;
-            ELSIF v_slot_str = ANY(v_held_slots) THEN
-                -- slot is held
+            SELECT EXISTS (
+                SELECT 1 FROM public.appointments
+                WHERE doctor_id = p_doctor_id
+                  AND appointment_date = p_date
+                  AND appointment_time = v_curr_time
+                  AND status IN ('confirmed', 'pending', 'checked-in')
+            ) INTO v_slot_exists;
+
+            IF v_slot_exists THEN
                 v_booked_count := v_booked_count + 1;
             ELSE
-                -- slot is free! Check if today and past time
-                IF p_date > CURRENT_DATE OR (p_date = CURRENT_DATE AND v_curr_time > CURRENT_TIME) THEN
-                    v_available_slots := v_available_slots || jsonb_build_array(
-                        jsonb_build_object(
-                            'time', v_slot_str,
-                            'time_display', TO_CHAR(v_curr_time, 'HH12:MI AM')
-                        )
+                SELECT EXISTS (
+                    SELECT 1 FROM public.slot_holds
+                    WHERE doctor_id = p_doctor_id
+                      AND appointment_date = p_date
+                      AND appointment_time = v_curr_time
+                      AND (is_blocked = true OR expires_at > now())
+                ) INTO v_slot_blocked;
+
+                IF NOT v_slot_blocked THEN
+                    v_available_slots := v_available_slots || jsonb_build_object(
+                        'time', to_char(v_curr_time, 'HH12:MI AM'),
+                        'time_24', to_char(v_curr_time, 'HH24:MI'),
+                        'end_time', to_char(v_curr_time + (v_interval_mins || ' minutes')::INTERVAL, 'HH12:MI AM')
                     );
                 END IF;
             END IF;
@@ -137,11 +129,16 @@ async function addSlotGenerator() {
     END;
     $$;
 
-    GRANT EXECUTE ON FUNCTION public.fn_get_doctor_available_slots TO anon, authenticated, service_role;
+    REVOKE EXECUTE ON FUNCTION public.fn_get_doctor_available_slots FROM PUBLIC, anon, authenticated;
+    GRANT EXECUTE ON FUNCTION public.fn_get_doctor_available_slots TO service_role, postgres;
   `);
 
-  console.log('fn_get_doctor_available_slots created successfully!');
+  console.log('fn_get_doctor_available_slots created and secured successfully!');
   await client.end();
 }
 
-addSlotGenerator().catch(console.error);
+if (require.main === module) {
+  addSlotGenerator().catch(console.error);
+}
+
+module.exports = { addSlotGenerator };

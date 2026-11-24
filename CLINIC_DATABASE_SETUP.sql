@@ -193,17 +193,6 @@ CREATE POLICY "service_role_all_audit_logs" ON public.audit_logs FOR ALL TO serv
 CREATE POLICY "service_role_all_paused_chats" ON public.paused_chats FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 -- 2. Authenticated Staff full practice management access
-CREATE POLICY "authenticated_all_doctors" ON public.doctors FOR ALL TO authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "authenticated_all_patients" ON public.patients FOR ALL TO authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "authenticated_all_appointments" ON public.appointments FOR ALL TO authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "authenticated_all_chat_history" ON public.chat_history FOR ALL TO authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "authenticated_all_emergency_alerts" ON public.emergency_alerts FOR ALL TO authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "authenticated_all_doctor_applications" ON public.doctor_applications FOR ALL TO authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "authenticated_all_invoices" ON public.invoices FOR ALL TO authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "authenticated_all_blocked_slots" ON public.blocked_slots FOR ALL TO authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "authenticated_select_audit_logs" ON public.audit_logs FOR SELECT TO authenticated USING (true);
-CREATE POLICY "authenticated_insert_audit_logs" ON public.audit_logs FOR INSERT TO authenticated WITH CHECK (true);
-CREATE POLICY "authenticated_all_paused_chats" ON public.paused_chats FOR ALL TO authenticated USING (true) WITH CHECK (true);
 
 -- 3. Anonymous Public Access (Strict Least Privilege - Read-Only for Public Doctor Profiles & Blocked Times)
 CREATE POLICY "anon_select_active_doctors" ON public.doctors FOR SELECT TO anon USING (is_active = true);
@@ -235,3 +224,8 @@ CREATE TABLE IF NOT EXISTS public.system_stores (
 ALTER TABLE public.system_stores ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "service_role_all_system_stores" ON public.system_stores FOR ALL TO service_role USING (true) WITH CHECK (true);
 
+
+
+-- Clinical data is accessed through the authenticated server API.
+REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC, anon, authenticated;

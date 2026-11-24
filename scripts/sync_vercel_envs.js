@@ -1,29 +1,36 @@
 const { execSync } = require('child_process');
 
-const envs = [
-  { name: 'SUPABASE_URL', val: 'https://xnmxengybpwgyqyxhumt.supabase.co' },
-  { name: 'SUPABASE_ANON_KEY', val: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhubXhlbmd5YnB3Z3lxeXhodW10Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3MzQ5ODEsImV4cCI6MjExMDMxMDk4MX0.t3kMs_g3zFcFZcpnRZ7AJVFjLH5rrl8O67HicfO-pZI' },
-  { name: 'SUPABASE_SERVICE_ROLE_KEY', val: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhubXhlbmd5YnB3Z3lxeXhodW10Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5NDczNDk4MSwiZXhwIjoyMTEwMzEwOTgxfQ.xT62Pj5q0XBFZLDtzFDXmeeeih9ig5xGGAzbo2YeQWc' },
-  { name: 'NEXT_PUBLIC_SUPABASE_URL', val: 'https://xnmxengybpwgyqyxhumt.supabase.co' },
-  { name: 'NEXT_PUBLIC_SUPABASE_ANON_KEY', val: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhubXhlbmd5YnB3Z3lxeXhodW10Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3MzQ5ODEsImV4cCI6MjExMDMxMDk4MX0.t3kMs_g3zFcFZcpnRZ7AJVFjLH5rrl8O67HicfO-pZI' },
-  { name: 'PUBLIC_URL', val: 'https://clinicweb.vercel.app' },
-  { name: 'SESSION_SECRET', val: '3eb96646f84e1454d08c98983e630ae51bc87aba68ff03efddd27814fc642a93' },
-  { name: 'GEMINI_API_KEY', val: 'AQ.Ab8RN6IjZnGW7HH4rhFAe9bfnJKQmqXSt7hRUFUPLW_lwRDM9Q' },
-  { name: 'EVOLUTION_URL', val: 'http://169.58.70.197:8090' },
-  { name: 'EVOLUTION_APIKEY', val: 'Ece097c2aa6d5a996d3e840056251f6187bed80c82d205098879bcecfc70b19c' },
-  { name: 'EVOLUTION_INSTANCE', val: 'consultants_clinic_ai' }
+// Synchronize environment variables to Vercel without hardcoding secrets in source control.
+// Values are read from the execution environment or local .env
+const requiredEnvs = [
+  'SUPABASE_URL',
+  'SUPABASE_PUBLISHABLE_KEY',
+  'SUPABASE_SECRET_KEY',
+  'PUBLIC_URL',
+  'SESSION_SECRET',
+  'GEMINI_API_KEY',
+  'EVOLUTION_URL',
+  'EVOLUTION_APIKEY',
+  'EVOLUTION_INSTANCE'
 ];
 
-for (const env of envs) {
+console.log('Synchronizing environment variables to Vercel...');
+
+for (const name of requiredEnvs) {
+  const val = process.env[name];
+  if (!val) {
+    console.warn(`⚠️  Skipping ${name}: not set in process.env`);
+    continue;
+  }
   try {
-    console.log(`Setting ${env.name}...`);
-    execSync(`cmd /c npx vercel env add ${env.name} --environment production,preview,development --value "${env.val}" --yes --force`, {
+    console.log(`Setting ${name}...`);
+    execSync(`cmd /c npx vercel env add ${name} --environment production,preview,development --value "${val}" --yes --force`, {
       stdio: 'pipe'
     });
-    console.log(`✓ Set ${env.name}`);
+    console.log(`✓ Set ${name}`);
   } catch (err) {
-    console.warn(`! Issue setting ${env.name}:`, err.message);
+    console.warn(`! Issue setting ${name}:`, err.message);
   }
 }
 
-console.log('All environment variables synchronized to Vercel clinicweb!');
+console.log('Environment variable synchronization complete.');

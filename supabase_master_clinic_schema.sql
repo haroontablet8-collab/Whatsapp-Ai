@@ -625,6 +625,7 @@ ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.emergency_alerts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.doctor_applications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.invoices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.system_stores ENABLE ROW LEVEL SECURITY;
 
 -- Anonymous public read policies for website visitors
 CREATE POLICY "Public read active clinics" ON public.clinics FOR SELECT TO anon, authenticated USING (true);
@@ -665,16 +666,11 @@ CREATE POLICY "Service role full access doctor_applications" ON public.doctor_ap
 CREATE POLICY "Service role full access invoices" ON public.invoices FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 -- Allow authenticated and anon to insert appointments via RPC or constrained insert
-CREATE POLICY "Anon insert appointments" ON public.appointments FOR INSERT TO anon, authenticated WITH CHECK (true);
-CREATE POLICY "Anon read own appointment by ref" ON public.appointments FOR SELECT TO anon, authenticated USING (true);
-CREATE POLICY "Anon slot holds access" ON public.slot_holds FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "Anon chat history access" ON public.chat_history FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "Anon patient insert" ON public.patients FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
-CREATE POLICY "Anon emergency alert insert" ON public.emergency_alerts FOR INSERT TO anon, authenticated WITH CHECK (true);
-CREATE POLICY "Anon doctor application insert" ON public.doctor_applications FOR INSERT TO anon, authenticated WITH CHECK (true);
 
 -- Explicit Grants for API exposure
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO anon;
-GRANT SELECT, INSERT, UPDATE ON public.appointments, public.patients, public.slot_holds, public.chat_history, public.emergency_alerts, public.doctor_applications TO anon;
-GRANT ALL ON ALL TABLES IN SCHEMA public TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.fn_book_appointment TO anon, authenticated, service_role;
+
+
+-- Clinical data is accessed through the authenticated server API.
+REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC, anon, authenticated;

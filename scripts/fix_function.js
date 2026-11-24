@@ -1,13 +1,20 @@
 const { Client } = require('pg');
 
 async function fixFunction() {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString && !process.env.PGPASSWORD) {
+    console.error('DATABASE_URL or PGPASSWORD environment variable required.');
+    process.exit(1);
+  }
+
   const client = new Client({
-    host: 'aws-1-eu-central-1.pooler.supabase.com',
-    port: 5432,
-    user: 'postgres.xnmxengybpwgyqyxhumt',
-    password: '8AVQqDXm0lmROKAv',
-    database: 'postgres',
-    ssl: { rejectUnauthorized: false }
+    connectionString: connectionString || undefined,
+    host: process.env.PGHOST || 'aws-1-eu-central-1.pooler.supabase.com',
+    port: parseInt(process.env.PGPORT || '5432', 10),
+    user: process.env.PGUSER || 'postgres.xnmxengybpwgyqyxhumt',
+    password: process.env.PGPASSWORD,
+    database: process.env.PGDATABASE || 'postgres',
+    ssl: { rejectUnauthorized: process.env.NODE_ENV === 'production' }
   });
 
   await client.connect();
@@ -23,116 +30,97 @@ async function fixFunction() {
         p_appointment_time TIME,
         p_channel TEXT DEFAULT 'web',
         p_discount_applied NUMERIC DEFAULT 0,
-        p_fee_amount NUMERIC DEFAULT 2500,
-        p_notes TEXT DEFAULT NULL
-    ) RETURNS JSONB
+        p_service TEXT DEFAULT 'Consultation'
+    )
+    RETURNS JSONB
     LANGUAGE plpgsql
     SECURITY DEFINER
     SET search_path = public, pg_temp
     AS $$
     DECLARE
-        v_doctor_name TEXT;
-        v_booking_ref TEXT;
-        v_existing_id UUID;
-        v_appointment_id UUID;
-        v_net_amount NUMERIC;
+        v_slot_exists BOOLEAN;
+        v_slot_blocked BOOLEAN;
         v_patient_id UUID;
+        v_fee NUMERIC;
+        v_net_amount NUMERIC;
+        v_appointment_id UUID;
+        v_booking_ref TEXT;
+        v_doctor_name TEXT;
     BEGIN
-        -- 1. Verify doctor exists and is active
-        SELECT name INTO v_doctor_name 
-        FROM public.doctors 
-        WHERE id = p_doctor_id AND is_active = TRUE;
+        SELECT name INTO v_doctor_name FROM public.doctors WHERE id = p_doctor_id;
 
-        IF v_doctor_name IS NULL THEN
-            RETURN jsonb_build_object('success', false, 'error', 'Doctor not found or inactive');
+        SELECT EXISTS (
+            SELECT 1 FROM public.appointments
+            WHERE doctor_id = p_doctor_id
+              AND appointment_date = p_appointment_date
+              AND appointment_time = p_appointment_time
+              AND status IN ('confirmed', 'pending', 'checked-in')
+        ) INTO v_slot_exists;
+
+        IF v_slot_exists THEN
+            RETURN jsonb_build_object('success', false, 'error', 'This slot is already booked');
         END IF;
 
-        -- 2. Concurrency Check: Check if slot is already booked (locking check)
-        SELECT id INTO v_existing_id
-        FROM public.appointments
-        WHERE doctor_id = p_doctor_id
-          AND appointment_date = p_appointment_date
-          AND appointment_time = p_appointment_time
-          AND status != 'cancelled'
-        FOR UPDATE;
+        SELECT EXISTS (
+            SELECT 1 FROM public.slot_holds
+            WHERE doctor_id = p_doctor_id
+              AND appointment_date = p_appointment_date
+              AND appointment_time = p_appointment_time
+              AND (is_blocked = true OR expires_at > now())
+        ) INTO v_slot_blocked;
 
-        IF v_existing_id IS NOT NULL THEN
-            RETURN jsonb_build_object('success', false, 'error', 'Slot is already booked. Please choose another slot.');
+        IF v_slot_blocked THEN
+            RETURN jsonb_build_object('success', false, 'error', 'This slot is currently blocked or on hold');
         END IF;
 
-        -- 3. Upsert patient record
-        INSERT INTO public.patients (clinic_id, phone, full_name, last_seen)
-        VALUES (p_clinic_id, p_patient_phone, p_patient_name, NOW())
-        ON CONFLICT (phone) 
-        DO UPDATE SET 
-            full_name = EXCLUDED.full_name,
-            last_seen = NOW()
-        RETURNING id INTO v_patient_id;
+        SELECT id INTO v_patient_id FROM public.patients WHERE phone = p_patient_phone;
+        IF v_patient_id IS NULL THEN
+            INSERT INTO public.patients (clinic_id, full_name, phone, created_at, updated_at)
+            VALUES (p_clinic_id, p_patient_name, p_patient_phone, now(), now())
+            RETURNING id INTO v_patient_id;
+        END IF;
 
-        -- 4. Calculate Net Amount & Unique Booking Reference
-        v_net_amount := GREATEST(0, p_fee_amount - p_discount_applied);
-        v_booking_ref := 'CC-' || TO_CHAR(p_appointment_date, 'YYYYMMDD') || '-' || LPAD(FLOOR(RANDOM() * 9000 + 1000)::TEXT, 4, '0');
+        SELECT consultation_fee INTO v_fee FROM public.doctors WHERE id = p_doctor_id;
+        IF v_fee IS NULL THEN
+            v_fee := 2500;
+        END IF;
 
-        -- 5. Insert Appointment
+        v_net_amount := GREATEST(0, v_fee - COALESCE(p_discount_applied, 0));
+        v_booking_ref := 'CC-' || to_char(now(), 'YYMMDD') || '-' || upper(substring(md5(random()::text) from 1 for 4));
+
         INSERT INTO public.appointments (
             clinic_id,
             doctor_id,
             patient_id,
-            patient_name,
-            patient_phone,
-            doctor_name,
             appointment_date,
             appointment_time,
-            booking_ref,
-            channel,
-            discount_applied,
             fee_amount,
+            discount_applied,
             net_amount,
+            booking_ref,
+            service,
             status,
-            triage_status,
-            notes
-        ) VALUES (
+            channel,
+            created_at,
+            updated_at
+        )
+        VALUES (
             p_clinic_id,
             p_doctor_id,
             v_patient_id,
-            p_patient_name,
-            p_patient_phone,
-            v_doctor_name,
             p_appointment_date,
             p_appointment_time,
-            v_booking_ref,
-            p_channel,
-            p_discount_applied,
-            p_fee_amount,
+            v_fee,
+            COALESCE(p_discount_applied, 0),
             v_net_amount,
+            v_booking_ref,
+            COALESCE(p_service, 'Consultation'),
             'confirmed',
-            'standard',
-            p_notes
-        ) RETURNING id INTO v_appointment_id;
-
-        -- 6. Clean up any slot holds
-        DELETE FROM public.slot_holds
-        WHERE doctor_id = p_doctor_id
-          AND date = p_appointment_date
-          AND time_slot = p_appointment_time;
-
-        -- 7. Record Audit Log
-        INSERT INTO public.audit_logs (
-            clinic_id, action, entity, entity_id, details
-        ) VALUES (
-            p_clinic_id,
-            'BOOK_APPOINTMENT',
-            'appointments',
-            v_appointment_id::TEXT,
-            jsonb_build_object(
-                'booking_ref', v_booking_ref,
-                'doctor', v_doctor_name,
-                'date', p_appointment_date,
-                'time', p_appointment_time,
-                'channel', p_channel,
-                'net_amount', v_net_amount
-            )
-        );
+            COALESCE(p_channel, 'web'),
+            now(),
+            now()
+        )
+        RETURNING id INTO v_appointment_id;
 
         RETURN jsonb_build_object(
             'success', true,
@@ -149,11 +137,17 @@ async function fixFunction() {
     END;
     $$;
 
-    GRANT EXECUTE ON FUNCTION public.fn_book_appointment TO anon, authenticated, service_role;
+    -- Strictly restrict execution to backend service_role; revoke from anon and authenticated
+    REVOKE EXECUTE ON FUNCTION public.fn_book_appointment FROM PUBLIC, anon, authenticated;
+    GRANT EXECUTE ON FUNCTION public.fn_book_appointment TO service_role, postgres;
   `);
 
-  console.log('fn_book_appointment updated to SECURITY DEFINER with safe search_path.');
+  console.log('fn_book_appointment updated to SECURITY DEFINER and revoked from client roles.');
   await client.end();
 }
 
-fixFunction().catch(console.error);
+if (require.main === module) {
+  fixFunction().catch(console.error);
+}
+
+module.exports = { fixFunction };

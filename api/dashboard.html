@@ -235,6 +235,27 @@
     button:not(.w-full) {
       max-width: fit-content;
     }
+    /* Shared action-button treatment: predictable size, alignment, and clinic brand color. */
+    button[class~="bg-blue-600"], a[class~="bg-blue-600"] {
+      background-color: #0a2f25 !important;
+      color: #fff !important;
+      min-height: 40px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      text-align: center;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    button[class~="bg-blue-600"]:hover, a[class~="bg-blue-600"]:hover {
+      background-color: #134e3f !important;
+    }
+    button[class~="bg-blue-600"]:focus-visible, a[class~="bg-blue-600"]:focus-visible,
+    button[class~="bg-emerald-600"]:focus-visible, button[class~="bg-rose-600"]:focus-visible {
+      outline: 3px solid rgba(10, 47, 37, 0.28);
+      outline-offset: 2px;
+    }
     button svg, a.btn svg, .btn svg {
       max-width: 16px;
       max-height: 16px;
@@ -695,7 +716,7 @@
             <p class="text-xs text-slate-500">All scheduled consultations, daily queue tokens, and live appointments</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <input type="text" id="appointmentSearchInput" onkeyup="renderAppointmentsTable()" placeholder="Search patient, phone, doctor..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs w-56 sm:w-64 focus:ring-2 focus:ring-blue-500 outline-none bg-white" />
+            <input type="text" id="appointmentSearchInput" aria-label="Search appointments" oninput="renderAppointmentsTable()" placeholder="Search patient, phone, doctor..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs w-56 sm:w-64 focus:ring-2 focus:ring-blue-500 outline-none bg-white" />
             <button onclick="openNewBookingModal()" class="max-w-fit shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 transition shadow-xs cursor-pointer">
               <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
               <span>Book New Appointment</span>
@@ -733,7 +754,7 @@
             <p class="text-xs text-slate-500">Comprehensive patient records, medical history, and WhatsApp follow-up</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <input type="text" id="patientSearchInput" onkeyup="filterPatients()" placeholder="Search patient name, phone, MR#..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs w-56 sm:w-64 focus:ring-2 focus:ring-blue-500 outline-none" />
+            <input type="text" id="patientSearchInput" aria-label="Search patients" oninput="filterPatients()" placeholder="Search patient name, phone, MR#..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs w-56 sm:w-64 focus:ring-2 focus:ring-blue-500 outline-none" />
             <button type="button" onclick="openAddPatientModal()" class="max-w-fit shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition cursor-pointer">
               <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
               <span>Add Patient</span>
@@ -1155,23 +1176,31 @@
         <div class="max-w-5xl bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
-              <h3 class="text-xl font-bold text-slate-900">Super Admin Activity &amp; Audit Log</h3>
-              <p class="text-xs text-slate-500">Timestamped record of logins, settings changes, API/bot toggles, approvals, credential changes, and deletions.</p>
+            <h3 class="text-xl font-bold text-slate-900">Change History &amp; Sign-ins</h3>
+              <p class="text-xs text-slate-500">Review recorded changes and account sign-ins permitted for your role.</p>
             </div>
             <button onclick="refreshAuditLogs()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition cursor-pointer">
               Refresh Log
             </button>
           </div>
 
-          <!-- Two-Tab Log Selector -->
-          <div class="flex items-center gap-2 border-b border-slate-200 pb-3">
+          <!-- Role-scoped audit and login history views -->
+          <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
             <button id="auditTabBtn-critical" onclick="switchAuditTab('critical')" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 bg-rose-50 text-rose-700 border border-rose-300 shadow-xs cursor-pointer">
-              <span>🚨 Big / Critical Logs</span>
+              <span>Critical Changes</span>
               <span id="auditCriticalCountBadge" class="px-2 py-0.5 rounded-full text-[10px] bg-rose-200 text-rose-900 font-extrabold">0</span>
             </button>
-            <button id="auditTabBtn-all" onclick="switchAuditTab('all')" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
-              <span>📋 Small / All Activity Logs</span>
-              <span id="auditAllCountBadge" class="px-2 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-800 font-bold">0</span>
+            <button id="auditTabBtn-admin" onclick="switchAuditTab('admin')" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+              <span>Admin Changes</span>
+              <span id="auditAdminCountBadge" class="px-2 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-800 font-bold">0</span>
+            </button>
+            <button id="auditTabBtn-doctor" onclick="switchAuditTab('doctor')" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer hidden">
+              <span>Doctor Changes</span>
+              <span id="auditDoctorCountBadge" class="px-2 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-800 font-bold">0</span>
+            </button>
+            <button id="auditTabBtn-logins" onclick="switchAuditTab('logins')" class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer hidden">
+              <span>Superadmin Login History</span>
+              <span id="auditLoginCountBadge" class="px-2 py-0.5 rounded-full text-[10px] bg-slate-200 text-slate-800 font-bold">0</span>
             </button>
           </div>
 
@@ -1436,7 +1465,7 @@
                 </div>
                 <div>
                   <h4 class="text-lg font-bold text-slate-900 tracking-tight">Super Admin System Controls</h4>
-                  <p class="text-xs text-slate-500 mt-0.5">Manage live WhatsApp Gateway sockets, AI Receptionist power, and secure API credentials.</p>
+                  <p class="text-xs text-slate-500 mt-0.5">Manage the AI Receptionist and WhatsApp Gateway.</p>
                 </div>
               </div>
               <span id="saBotStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">
@@ -1451,7 +1480,7 @@
                 <div>
                   <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">System Automation</span>
                   <h5 class="text-sm font-bold text-slate-900 mt-0.5">AI Receptionist Master Power</h5>
-                  <p class="text-xs text-slate-600 mt-0.5">Instantly pause or resume autonomous appointment booking replies across all connected WhatsApp numbers.</p>
+                  <p class="text-xs text-slate-600 mt-0.5">Pause or resume the WhatsApp appointment assistant.</p>
                 </div>
                 <div class="inline-flex p-1 bg-slate-200/80 rounded-xl shadow-inner gap-1 min-h-[44px] items-center">
                   <button type="button" onclick="setBotPower(false)" id="btnTurnBotOn" class="min-h-[38px] px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold transition shadow-xs cursor-pointer flex items-center gap-1.5">
@@ -1478,7 +1507,7 @@
                       <span>WhatsApp Socket Gateway</span>
                       <span id="saWaStateBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Connected &bull; consultants_clinic_ai</span>
                     </h5>
-                    <p class="text-xs text-slate-500 mt-0.5">Evolution API v2.0 Baileys socket for automatic appointment dispatching and doctor notifications.</p>
+                    <p class="text-xs text-slate-500 mt-0.5">WhatsApp connection for appointment requests and clinic notifications.</p>
                   </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -1501,26 +1530,6 @@
                 </div>
               </div>
 
-              <!-- Evolution API Credentials & Routing Inset Grid -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span class="text-slate-500 block text-[11px] font-medium uppercase tracking-wider">Gateway Engine</span>
-                  <span class="font-bold text-slate-800 text-xs mt-0.5 block truncate">Evolution API v2.0 (Baileys)</span>
-                </div>
-                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span class="text-slate-500 block text-[11px] font-medium uppercase tracking-wider">Instance Name</span>
-                  <span class="font-bold text-slate-800 text-xs mt-0.5 block font-mono">consultants_clinic_ai</span>
-                </div>
-                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span class="text-slate-500 block text-[11px] font-medium uppercase tracking-wider">Server Host</span>
-                  <span class="font-mono font-bold text-emerald-700 text-xs mt-0.5 block truncate">169.58.70.197:8090</span>
-                </div>
-                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                  <span class="text-slate-500 block text-[11px] font-medium uppercase tracking-wider">API Authentication</span>
-                  <span class="font-mono font-bold text-indigo-700 text-xs mt-0.5 block">Ece0...b19c &bull; Active</span>
-                </div>
-              </div>
-
               <!-- Synchronized Webhook Inset Row -->
               <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div class="space-y-0.5">
@@ -1530,41 +1539,13 @@
                   </div>
                   <span class="font-mono text-slate-600 text-[11px]">https://consultantsclinic.vercel.app/webhook</span>
                 </div>
-                <button type="button" onclick="navigator.clipboard.writeText('https://consultantsclinic.vercel.app/webhook'); showToast('Webhook URL copied to clipboard!', '');" class="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs border border-slate-300 flex items-center gap-1.5 cursor-pointer shadow-2xs">
+                <button type="button" onclick="navigator.clipboard.writeText('https://consultantsclinic.vercel.app/webhook'); showToast('Webhook URL copied to clipboard!', '');" class="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs border border-slate-300 flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap shrink-0">
                   <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
                   <span>Copy Webhook URL</span>
                 </button>
               </div>
             </div>
 
-            <!-- Apple HIG Inset Grouped Card 3: API Keys with Anti-Theft Auto-Masking -->
-            <div class="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-5 space-y-4">
-              <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/60">
-                <div>
-                  <h5 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                    <span>API Keys &amp; Gateway Security</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Auto-Masking Active</span>
-                  </h5>
-                  <p class="text-xs text-slate-600 mt-0.5">Sensitive keys are masked automatically after 6 seconds to prevent leakage over screen share or recording.</p>
-                </div>
-                <div id="apiKeyAutoMaskBadge" class="hidden text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
-                  🔒 Masking in <span id="maskCountdown">6</span>s
-                </div>
-              </div>
-              <div class="max-w-md space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <label class="text-xs font-semibold text-slate-700">Google Gemini AI API Key</label>
-                  <button type="button" onclick="toggleKeyVisibility('saGeminiKey')" class="text-[11px] text-blue-600 hover:text-blue-800 font-semibold cursor-pointer">Peek (3s)</button>
-                </div>
-                <input type="password" id="saGeminiKey" oninput="onKeyInputStarted('saGeminiKey')" placeholder="Loading..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none tnum" autocomplete="off" spellcheck="false" />
-              </div>
-              <div class="flex items-center justify-between pt-1">
-                <span class="text-[11px] text-slate-500">Key is masked automatically. Never stored in browser plain text.</span>
-                <button type="button" onclick="saveSuperAdminConfig()" class="min-h-[44px] px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition shadow-xs cursor-pointer">
-                  Save API Key
-                </button>
-              </div>
-            </div>
           </div>
 
 
@@ -2974,7 +2955,7 @@
 
     /* Superadmin Data Deletion Operations */
     async function deleteAppointmentSuperadmin(id) {
-      if (!['superadmin', 'admin'].includes(STATE.role)) return;
+      if (STATE.role !== 'superadmin') return;
       const ok = await showConfirmActionModal({
         title: 'Delete Appointment Record',
         subtitle: 'Permanent Admin Deletion',
@@ -3009,7 +2990,7 @@
     }
 
     async function deletePatientSuperadmin(phone) {
-      if (!['superadmin', 'admin'].includes(STATE.role)) return;
+      if (STATE.role !== 'superadmin') return;
       const ok = await showConfirmActionModal({
         title: 'Delete Patient Record',
         subtitle: 'Permanent Admin Deletion',
@@ -3042,7 +3023,7 @@
     }
 
     async function deleteInvoiceSuperadmin(id) {
-      if (!['superadmin', 'admin'].includes(STATE.role)) return;
+      if (STATE.role !== 'superadmin') return;
       const ok = await showConfirmActionModal({
         title: 'Delete Invoice Record',
         subtitle: 'Permanent Admin Deletion',
@@ -3075,7 +3056,7 @@
     }
 
     async function deletePrescriptionSuperadmin(id) {
-      if (!['superadmin', 'admin'].includes(STATE.role)) return;
+      if (STATE.role !== 'superadmin') return;
       const ok = await showConfirmActionModal({
         title: 'Delete Prescription Record',
         subtitle: 'Permanent Super Admin Deletion',
@@ -3160,6 +3141,7 @@
       blockedSlots: [],
       pausedChats: {},
       auditLogs: [],
+      loginHistory: [],
       chats: [],
       activeChatJid: null
     };
@@ -3579,11 +3561,17 @@
       groups.forEach(g => {
         const groupEl = document.getElementById(g.id);
         if (!groupEl) return;
-        // Group 3 Diagnostics is strictly restricted to Super Admin & Admin
-        if (g.id === 'nav-group-diagnostics' && !isSuperOrAdmin) {
+        // Doctors may open their own activity history; other diagnostics remain admin-only.
+        if (g.id === 'nav-group-diagnostics' && !isSuperOrAdmin && !isDoctorRole) {
           groupEl.style.display = 'none';
           groupEl.classList.add('hidden');
           return;
+        }
+        if (g.id === 'nav-group-diagnostics' && isDoctorRole) {
+          ['nav-pa', 'nav-error-logs', 'nav-whatsapp-logs'].forEach(itemId => {
+            const item = document.getElementById(itemId);
+            if (item) { item.style.display = 'none'; item.classList.add('hidden'); }
+          });
         }
         const anyVisible = g.items.some(itemId => {
           const itemEl = document.getElementById(itemId);
@@ -3674,8 +3662,10 @@
         navChats.classList.add('hidden');
       }
       if (navAudit) {
-        navAudit.style.display = isSuperOrAdmin ? 'flex' : 'none';
-        navAudit.classList.toggle('hidden', !isSuperOrAdmin);
+        navAudit.style.display = (isSuperOrAdmin || isDoctorRole) ? 'flex' : 'none';
+        navAudit.classList.toggle('hidden', !(isSuperOrAdmin || isDoctorRole));
+        const auditLabel = navAudit.querySelector('span');
+        if (auditLabel) auditLabel.textContent = isDoctorRole ? 'My Changes' : 'Activity & Sign-ins';
       }
       const navErrorLogs = document.getElementById('nav-error-logs');
       if (navErrorLogs) {
@@ -3689,9 +3679,12 @@
       }
       const navGroupDiagnostics = document.getElementById('nav-group-diagnostics');
       if (navGroupDiagnostics) {
-        navGroupDiagnostics.style.display = isSuperOrAdmin ? 'block' : 'none';
-        navGroupDiagnostics.classList.toggle('hidden', !isSuperOrAdmin);
+        navGroupDiagnostics.style.display = (isSuperOrAdmin || isDoctorRole) ? 'block' : 'none';
+        navGroupDiagnostics.classList.toggle('hidden', !(isSuperOrAdmin || isDoctorRole));
       }
+      const diagnosticsHeading = navGroupDiagnostics && navGroupDiagnostics.querySelector('div');
+      if (diagnosticsHeading && isDoctorRole) diagnosticsHeading.textContent = 'MY ACTIVITY';
+      else if (diagnosticsHeading) diagnosticsHeading.textContent = 'AUTOMATION & DIAGNOSTICS';
       if (navTeam) {
         const canAccessTeam = isSuperOrAdmin || isDoctorRole;
         navTeam.style.display = canAccessTeam ? 'flex' : 'none';
@@ -3856,6 +3849,10 @@
       updateNavGroupVisibility();
     }
 
+    // Inline controls use global handlers; explicitly expose this function so
+    // the mobile drawer works in both classic and module-wrapped deployments.
+    window.toggleMobileSidebar = toggleMobileSidebar;
+
     /* Navigation Sections */
     function showSection(sectionId) {
       if (_hasUnsavedSettings && STATE.activeSection === 'settings' && sectionId !== 'settings') {
@@ -3872,6 +3869,9 @@
       }
     }
 
+    // The dashboard navigation is also used by inline onclick attributes.
+    window.showSection = showSection;
+
     function _showSectionInner(sectionId) {
       if (sectionId === 'chats') {
         _showSectionInner('pa');
@@ -3882,11 +3882,15 @@
         sectionId = 'appointments';
       }
       const isSuperOrAdmin = STATE.role === 'superadmin' || STATE.role === 'admin';
-      if (['applications', 'audit', 'whatsapp-logs', 'error-logs'].includes(sectionId) && !isSuperOrAdmin) {
+      const isDoctorRole = STATE.role === 'doctor';
+      if (['applications', 'whatsapp-logs', 'error-logs'].includes(sectionId) && !isSuperOrAdmin) {
         showToast('Restricted to Clinic Administrators', '');
         sectionId = 'schedule';
       }
-      const isDoctorRole = STATE.role === 'doctor';
+      if (sectionId === 'audit' && !isSuperOrAdmin && !isDoctorRole) {
+        showToast('Restricted to Clinic Administrators and Doctors', '');
+        sectionId = 'schedule';
+      }
       if (sectionId === 'team' && !isSuperOrAdmin && !isDoctorRole) {
         showToast('Restricted to Administrators & Doctors', '');
         sectionId = 'schedule';
@@ -4227,15 +4231,10 @@
 
       // 1. Primary Consultation Hours (e.g. 7:00 PM – 9:15 PM, filling all 10 slots)
       const startMins = parseTimeToMinutes(dayConfig.start || '07:00 PM');
-      let endMins = parseTimeToMinutes(dayConfig.end || '09:15 PM');
-
-      // Guarantee the evening schedule window generates all 10 slots through 9:15 PM
-      if (startMins === 19 * 60 && endMins <= 21 * 60) {
-        endMins = 21 * 60 + 15;
-      }
+      const endMins = parseTimeToMinutes(dayConfig.end || '09:15 PM');
 
       if (startMins !== null && endMins !== null && endMins > startMins) {
-        for (let cur = startMins; cur <= endMins; cur += step) {
+        for (let cur = startMins; cur + step <= endMins; cur += step) {
           const tStr = formatMinutesToTime(cur);
           if (!seenTimes.has(tStr)) {
             seenTimes.add(tStr);
@@ -4249,7 +4248,7 @@
         const eveStartMins = parseTimeToMinutes(dayConfig.eveStart || '07:00 PM');
         const eveEndMins = parseTimeToMinutes(dayConfig.eveEnd || '09:00 PM');
         if (eveStartMins !== null && eveEndMins !== null && eveEndMins > eveStartMins) {
-          for (let cur = eveStartMins; cur < eveEndMins; cur += step) {
+          for (let cur = eveStartMins; cur + step <= eveEndMins; cur += step) {
             const tStr = formatMinutesToTime(cur);
             if (!seenTimes.has(tStr)) {
               seenTimes.add(tStr);
@@ -5059,7 +5058,7 @@
               </div>
               <div>
                 <span>${escapeHtml(app.name)}</span>
-                <span class="block text-[11px] font-normal text-slate-500">${docExp} exp</span>
+                <span class="block text-[11px] font-normal text-slate-500">${escapeHtml(docExp)} exp</span>
               </div>
             </td>
             <td class="py-3 px-4">
@@ -5074,7 +5073,7 @@
               ${escapeHtml(app.hours || 'Mon-Sun: 9:00 AM - 5:00 PM')}
             </td>
             <td class="py-3 px-4 text-xs text-slate-500">
-              ${docDate}
+              ${escapeHtml(docDate)}
             </td>
             <td class="py-3 px-4">
               ${statusBadge}
@@ -5121,14 +5120,14 @@
       const details = document.getElementById('reviewAppDetails');
       details.innerHTML = `
         <div class="p-3 bg-slate-50 rounded-xl space-y-1.5 border border-slate-200">
-          <p><strong class="text-slate-900">Applicant:</strong> ${app.name}</p>
-          <p><strong class="text-slate-900">Specialization:</strong> ${docSpecialty}</p>
-          <p><strong class="text-slate-900">Clinic Name:</strong> ${docClinic}</p>
-          <p><strong class="text-slate-900">Experience:</strong> ${docExp}</p>
-          <p><strong class="text-slate-900">Email:</strong> ${app.email}</p>
-          <p><strong class="text-slate-900">Phone:</strong> ${app.phone}</p>
-          <p><strong class="text-slate-900">Clinic Hours:</strong> ${app.hours || 'Mon-Sun: 9:00 AM - 5:00 PM'}</p>
-          ${app.about ? `<p><strong class="text-slate-900">Professional Profile / Bio:</strong> ${app.about}</p>` : ''}
+          <p><strong class="text-slate-900">Applicant:</strong> ${escapeHtml(app.name)}</p>
+          <p><strong class="text-slate-900">Specialization:</strong> ${escapeHtml(docSpecialty)}</p>
+          <p><strong class="text-slate-900">Clinic Name:</strong> ${escapeHtml(docClinic)}</p>
+          <p><strong class="text-slate-900">Experience:</strong> ${escapeHtml(docExp)}</p>
+          <p><strong class="text-slate-900">Email:</strong> ${escapeHtml(app.email)}</p>
+          <p><strong class="text-slate-900">Phone:</strong> ${escapeHtml(app.phone)}</p>
+          <p><strong class="text-slate-900">Clinic Hours:</strong> ${escapeHtml(app.hours || 'Mon-Sun: 9:00 AM - 5:00 PM')}</p>
+          ${app.about ? `<p><strong class="text-slate-900">Professional Profile / Bio:</strong> ${escapeHtml(app.about)}</p>` : ''}
         </div>
       `;
 
@@ -5260,11 +5259,11 @@
               <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
               <span>Manage</span>
             </button>
-            <button onclick="sendWhatsAppReminderManual('${apt.patientPhone}', '${apt.patientName}', '${apt.time}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold border border-emerald-200 transition cursor-pointer" title="Send WhatsApp Reminder">
+            <button onclick="sendWhatsAppReminderManualById('${escapeHtml(String(apt.id))}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold border border-emerald-200 transition cursor-pointer" title="Send WhatsApp Reminder">
               <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.664-.698c.969.584 1.961.949 3.018.949 3.203 0 5.768-2.587 5.768-5.767 0-3.18-2.565-5.767-5.768-5.767zm7.534 5.766c0 4.159-3.384 7.542-7.534 7.542-1.288 0-2.496-.327-3.568-.9l-4.463 1.171 1.191-4.354c-.66-1.127-1.042-2.439-1.042-3.834 0-4.159 3.384-7.542 7.534-7.542 4.15 0 7.534 3.383 7.534 7.542z"/></svg>
               <span>WhatsApp</span>
             </button>
-            ${['superadmin', 'admin'].includes(STATE.role) ? `
+            ${STATE.role === 'superadmin' ? `
             <button onclick="deleteAppointmentSuperadmin('${escapeHtml(apt.id)}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition cursor-pointer" title="Delete Appointment">
               <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
               <span>Delete</span>
@@ -5843,7 +5842,7 @@
                     <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                     <span>Print</span>
                   </button>
-                  ${['superadmin', 'admin'].includes(STATE.role) ? `
+                  ${STATE.role === 'superadmin' ? `
                   <button type="button" onclick="deletePrescriptionSuperadmin('${r.id}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition cursor-pointer border border-rose-200" title="Delete Prescription">
                     <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                     <span>Delete</span>
@@ -5925,7 +5924,7 @@
                   <span>Invoice</span>
                 </button>
               </div>
-              ${['superadmin', 'admin'].includes(STATE.role) ? `
+              ${STATE.role === 'superadmin' ? `
               <button type="button" onclick="deletePatientSuperadmin('${escapeHtml(p.phone)}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold border border-rose-200 transition cursor-pointer" title="Delete Patient Record">
                 <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                 <span>Delete</span>
@@ -6852,7 +6851,7 @@
       }
     }
 
-    STATE.activeAuditTab = STATE.activeAuditTab || 'critical';
+    STATE.activeAuditTab = STATE.activeAuditTab || (STATE.role === 'doctor' ? 'doctor' : 'admin');
 
     function isCriticalAuditLog(l) {
       if (l.critical === true || l.is_critical === true || l.isCritical === true || l.isBig === true || l.logType === 'big') return true;
@@ -6877,18 +6876,40 @@
       renderAuditLogSection();
     }
 
+    async function loadLoginHistory() {
+      if (STATE.role !== 'superadmin') return;
+      const body = document.getElementById('auditLogTableBody');
+      if (body) body.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Loading sign-in history…</td></tr>';
+      try {
+        const res = await fetch('/api/admin/login-history', { credentials: 'same-origin', cache: 'no-store' });
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data.logins)) throw new Error(data.error || 'Could not load login history');
+        STATE.loginHistory = data.logins;
+        renderAuditLogSection();
+      } catch (e) {
+        if (body) body.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-rose-600">Could not load sign-in history.</td></tr>';
+      }
+    }
+
     function switchAuditTab(tab) {
+      const isAdmin = ['superadmin', 'admin'].includes(STATE.role);
+      const isDoctor = STATE.role === 'doctor';
+      if ((tab === 'admin' && !isAdmin) || (tab === 'doctor' && !isAdmin && !isDoctor) || (tab === 'logins' && STATE.role !== 'superadmin')) {
+        showToast('You do not have access to this activity view', '');
+        return;
+      }
       STATE.activeAuditTab = tab;
-      const btnCrit = document.getElementById('auditTabBtn-critical');
-      const btnAll = document.getElementById('auditTabBtn-all');
-      if (btnCrit && btnAll) {
-        if (tab === 'critical') {
-          btnCrit.className = 'px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 bg-rose-50 text-rose-700 border border-rose-300 shadow-xs cursor-pointer';
-          btnAll.className = 'px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer';
-        } else {
-          btnCrit.className = 'px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer';
-          btnAll.className = 'px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 bg-blue-50 text-blue-700 border border-blue-300 shadow-xs cursor-pointer';
-        }
+      const base = 'px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer';
+      ['critical', 'admin', 'doctor', 'logins'].forEach(key => {
+        const button = document.getElementById(`auditTabBtn-${key}`);
+        if (!button) return;
+        const active = tab === key;
+        const color = key === 'critical' ? 'rose' : 'blue';
+        button.className = `${base} ${active ? `bg-${color}-50 text-${color}-700 border border-${color}-300 shadow-xs` : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}`;
+      });
+      if (tab === 'logins') {
+        loadLoginHistory();
+        return;
       }
       renderAuditLogSection();
     }
@@ -6898,26 +6919,43 @@
       const tbody = document.getElementById('auditLogTableBody');
       if (!tbody) return;
       const isSuperOrAdmin = STATE.role === 'superadmin' || STATE.role === 'admin';
-      if (!isSuperOrAdmin) {
-        tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-rose-500 font-bold">⛔ Access Denied. System audit logs are strictly restricted to Administrators.</td></tr>';
+      const isDoctor = STATE.role === 'doctor';
+      if (!isSuperOrAdmin && !isDoctor) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-rose-500 font-bold">Access denied.</td></tr>';
         return;
       }
-      const allLogs = isSuperOrAdmin ? (STATE.auditLogs || []) : [];
-      const criticalLogs = allLogs.filter(isCriticalAuditLog);
+      const allLogs = STATE.auditLogs || [];
+      const adminLogs = isSuperOrAdmin ? allLogs.filter(l => ['admin', 'superadmin'].includes(String(l.role || '').toLowerCase()) && String(l.action || '').toLowerCase() !== 'user login') : [];
+      const doctorLogs = isSuperOrAdmin ? allLogs.filter(l => String(l.role || '').toLowerCase() === 'doctor') : allLogs;
+      const criticalLogs = (isSuperOrAdmin || isDoctor) ? allLogs.filter(isCriticalAuditLog) : [];
+      const loginLogs = STATE.loginHistory || [];
+      const counts = { critical: criticalLogs.length, admin: adminLogs.length, doctor: doctorLogs.length, logins: loginLogs.length };
+      Object.entries({ critical: 'auditCriticalCountBadge', admin: 'auditAdminCountBadge', doctor: 'auditDoctorCountBadge', logins: 'auditLoginCountBadge' }).forEach(([key, id]) => {
+        const badge = document.getElementById(id);
+        if (badge) badge.textContent = String(counts[key]);
+      });
 
-      const critBadge = document.getElementById('auditCriticalCountBadge');
-      const allBadge = document.getElementById('auditAllCountBadge');
-      if (critBadge) critBadge.textContent = criticalLogs.length;
-      if (allBadge) allBadge.textContent = allLogs.length;
+      const visibleTabs = {
+        critical: isSuperOrAdmin || isDoctor,
+        admin: isSuperOrAdmin,
+        doctor: isSuperOrAdmin || isDoctor,
+        logins: STATE.role === 'superadmin'
+      };
+      Object.entries(visibleTabs).forEach(([key, visible]) => {
+        const button = document.getElementById(`auditTabBtn-${key}`);
+        if (button) button.classList.toggle('hidden', !visible);
+      });
 
-      const activeTab = STATE.activeAuditTab || 'critical';
-      const displayLogs = activeTab === 'critical' ? criticalLogs : allLogs;
+      const activeTab = STATE.activeAuditTab || (isDoctor ? 'doctor' : 'admin');
+      const displayLogs = activeTab === 'critical' ? criticalLogs : activeTab === 'admin' ? adminLogs : activeTab === 'doctor' ? doctorLogs : loginLogs;
 
       if (!displayLogs.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">No ${activeTab === 'critical' ? 'critical ' : ''}audit entries recorded yet.</td></tr>`;
+        const emptyMessage = activeTab === 'logins' ? 'No sign-ins recorded.' : `No ${activeTab === 'critical' ? 'critical ' : activeTab === 'doctor' ? 'doctor ' : 'admin '}changes recorded.`;
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">${emptyMessage}</td></tr>`;
         return;
       }
-      tbody.innerHTML = displayLogs.map(l => {
+      const rows = activeTab === 'logins' ? loginLogs.map(l => ({ ...l, action: 'Successful sign-in', details: l.username ? `Username: ${l.username}` : 'Successful sign-in' })) : displayLogs;
+      tbody.innerHTML = rows.map(l => {
         const isCrit = isCriticalAuditLog(l);
         const timeStr = l.timestamp ? (formatDateDMY(l.timestamp) + ' ' + new Date(l.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : '-';
         return `
@@ -6978,7 +7016,14 @@
           }
 
           if (ownerEl) {
-            ownerEl.textContent = inst.owner ? `Phone: +${inst.owner}` : 'Phone: Not Connected';
+            if (inst.owner) {
+              const clean = String(inst.owner).replace(/\D/g, '');
+              ownerEl.textContent = clean ? `Phone: +${clean}` : `Phone: ${inst.owner}`;
+            } else if (inst.state === 'open') {
+              ownerEl.textContent = 'Phone: Connected (Active)';
+            } else {
+              ownerEl.textContent = 'Phone: Not Connected';
+            }
           }
 
           if (whUrlEl) {
@@ -8274,8 +8319,6 @@
 
         updateBotPowerBadge(Boolean(data.isAiPaused));
 
-        const gemInput = document.getElementById('saGeminiKey');
-        if (gemInput) gemInput.placeholder = data.hasGeminiKey ? `Saved: ${data.geminiApiKeyMasked} (enter new to change)` : 'Paste Gemini API Key';
       } catch (e) {
         console.warn('Could not load config:', e);
       }
@@ -8448,37 +8491,6 @@
         if (title) title.textContent = 'QR Request Failed';
         if (note) note.textContent = err.message || 'Network error fetching QR code.';
         showToast('Network error fetching QR code', '');
-      }
-    }
-
-    async function saveSuperAdminConfig() {
-      if (!['superadmin', 'doctor'].includes(STATE.role)) return;
-      const geminiVal = document.getElementById('saGeminiKey')?.value.trim() || '';
-      if (!geminiVal) {
-        showToast('Please enter a Gemini API Key to update', '');
-        return;
-      }
-      const payload = {
-        geminiApiKey: geminiVal
-      };
-
-      try {
-        const res = await fetch('/api/admin/config', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (res.ok && data.success) {
-          if (document.getElementById('saGeminiKey')) document.getElementById('saGeminiKey').value = '';
-          loadSuperAdminConfig();
-          markSettingsClean();
-          showToast('Google Gemini AI API Key saved and live!', 'success');
-        } else {
-          showToast('Save failed: ' + (data.error || 'Unknown error'), '');
-        }
-      } catch (err) {
-        showToast('Network error saving API configuration', '');
       }
     }
 
@@ -8993,52 +9005,6 @@
     }
 
 
-    /* Anti-Theft API Key Auto-Masking Controller */
-    let __keyMaskTimer = null;
-    let __countdownInterval = null;
-
-    function onKeyInputStarted(inputId) {
-      const badge = document.getElementById('apiKeyAutoMaskBadge');
-      const counterEl = document.getElementById('maskCountdown');
-      if (badge) badge.classList.remove('hidden');
-
-      if (__keyMaskTimer) clearTimeout(__keyMaskTimer);
-      if (__countdownInterval) clearInterval(__countdownInterval);
-
-      let timeLeft = 6;
-      if (counterEl) counterEl.textContent = timeLeft;
-
-      __countdownInterval = setInterval(() => {
-        timeLeft--;
-        if (counterEl) counterEl.textContent = timeLeft;
-        if (timeLeft <= 0) {
-          clearInterval(__countdownInterval);
-        }
-      }, 1000);
-
-      __keyMaskTimer = setTimeout(() => {
-        const inp = document.getElementById(inputId);
-        if (inp) {
-          inp.type = 'password';
-        }
-        if (badge) badge.classList.add('hidden');
-        if (__countdownInterval) clearInterval(__countdownInterval);
-      }, 6000);
-    }
-
-    function toggleKeyVisibility(inputId) {
-      const inp = document.getElementById(inputId);
-      if (!inp || !inp.value) {
-        showToast('No new key entered in this field yet', '');
-        return;
-      }
-      inp.type = 'text';
-      showToast('Key preview visible for 3 seconds...', '');
-      setTimeout(() => {
-        inp.type = 'password';
-      }, 3000);
-    }
-
     // Sync floating widget with logged in user
     function updateFloatingWidgetUser() {
       // Clean clinical layout
@@ -9145,7 +9111,7 @@
                 <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                 <span>Receipt</span>
               </button>
-              ${['superadmin', 'admin'].includes(STATE.role) ? `
+              ${STATE.role === 'superadmin' ? `
               <button onclick="deleteInvoiceSuperadmin('${escapeHtml(inv.id)}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition cursor-pointer" title="Delete Invoice">
                 <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                 <span>Delete</span>

@@ -28,13 +28,13 @@
 
 [[redirects]]
   from = "/dashboard"
-  to = "/dashboard.html"
-  status = 200
+  to = "/login.html"
+  status = 302
 
 [[redirects]]
   from = "/portal"
-  to = "/dashboard.html"
-  status = 200
+  to = "/login.html"
+  status = 302
 
 [[redirects]]
   from = "/doctor-signup"

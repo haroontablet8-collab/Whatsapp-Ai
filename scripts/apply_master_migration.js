@@ -3,15 +3,35 @@ const path = require('path');
 const { Client } = require('pg');
 
 async function runMigration() {
-  console.log('Connecting to Supabase PostgreSQL at aws-1-eu-central-1.pooler.supabase.com...');
-  const client = new Client({
-    host: 'aws-1-eu-central-1.pooler.supabase.com',
-    port: 5432,
-    user: 'postgres.xnmxengybpwgyqyxhumt',
-    password: '8AVQqDXm0lmROKAv',
-    database: 'postgres',
-    ssl: { rejectUnauthorized: false }
-  });
+  const connectionString = process.env.DATABASE_URL;
+  const pgHost = process.env.PGHOST || 'aws-1-eu-central-1.pooler.supabase.com';
+  const pgUser = process.env.PGUSER || 'postgres.xnmxengybpwgyqyxhumt';
+  const pgPassword = process.env.PGPASSWORD;
+  const pgDatabase = process.env.PGDATABASE || 'postgres';
+  const pgPort = parseInt(process.env.PGPORT || '5432', 10);
+
+  if (!connectionString && !pgPassword) {
+    console.error('❌ Error: DATABASE_URL or PGPASSWORD environment variable must be set.');
+    process.exit(1);
+  }
+
+  const sslConfig = process.env.PG_CA_CERT
+    ? { rejectUnauthorized: true, ca: process.env.PG_CA_CERT }
+    : { rejectUnauthorized: process.env.NODE_ENV === 'production' };
+
+  const clientConfig = connectionString
+    ? { connectionString, ssl: sslConfig }
+    : {
+        host: pgHost,
+        port: pgPort,
+        user: pgUser,
+        password: pgPassword,
+        database: pgDatabase,
+        ssl: sslConfig
+      };
+
+  console.log(`Connecting to PostgreSQL database (${pgHost})...`);
+  const client = new Client(clientConfig);
 
   await client.connect();
   console.log('Connected successfully!');
@@ -26,7 +46,6 @@ async function runMigration() {
   await client.query(seedSql);
   console.log('Seed data inserted successfully!');
 
-  // Verify created tables
   const tablesRes = await client.query(`
     SELECT table_name 
     FROM information_schema.tables 
@@ -36,23 +55,15 @@ async function runMigration() {
   console.log('All public tables created (' + tablesRes.rows.length + ' tables):');
   console.log(tablesRes.rows.map(r => r.table_name).join(', '));
 
-  // Verify sample count
-  const docCount = await client.query('SELECT count(*) FROM public.doctors');
-  const specCount = await client.query('SELECT count(*) FROM public.specialties');
-  const schedCount = await client.query('SELECT count(*) FROM public.doctor_schedules');
-  const discCount = await client.query('SELECT count(*) FROM public.discounts');
-  console.log({
-    doctors: docCount.rows[0].count,
-    specialties: specCount.rows[0].count,
-    schedules: schedCount.rows[0].count,
-    discounts: discCount.rows[0].count
-  });
-
   await client.end();
-  console.log('Migration finished cleanly!');
+  console.log('Migration execution finished.');
 }
 
-runMigration().catch(err => {
-  console.error('Migration failed:', err);
-  process.exit(1);
-});
+if (require.main === module) {
+  runMigration().catch(err => {
+    console.error('Migration error:', err);
+    process.exit(1);
+  });
+}
+
+module.exports = { runMigration };

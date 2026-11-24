@@ -42,6 +42,52 @@ svg {
   --color-border: #e2e8f0;
 }
 
+/* Consistent public action buttons: centered labels, a shared height, and clear states. */
+button:not(.hidden), .btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.btn {
+  display: inline-flex;
+  gap: 0.5rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.btn-primary {
+  color: #fff;
+  background: var(--color-primary);
+}
+
+.btn-primary:hover { background: var(--color-primary-light); }
+
+.btn-secondary {
+  color: var(--color-primary);
+  background: #fff;
+  border-color: var(--color-border);
+}
+
+.btn-secondary:hover { background: #f1f5f2; }
+
+.btn:focus-visible, button:focus-visible, a:focus-visible {
+  outline: 3px solid rgba(10, 47, 37, 0.28);
+  outline-offset: 2px;
+}
+
 html {
   scroll-behavior: smooth;
   font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
