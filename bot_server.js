@@ -467,8 +467,8 @@ const DOCTOR_ACCOUNTS = {
   },
   'lamees': {
     username: 'Lamees',
-    rawPassword: '',
-    passwordHash: hashPassword(''),
+    rawPassword: process.env.ADMIN_LAMEES_PASSWORD || '',
+    passwordHash: hashPassword(process.env.ADMIN_LAMEES_PASSWORD || ''),
     role: 'admin',
     name: 'Admin Lamees',
     doctorId: null,
