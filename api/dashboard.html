@@ -147,6 +147,11 @@
       background-color: #2563eb !important;
       color: #ffffff !important;
     }
+    #topHeaderUserSkeleton.hidden,
+    #sidebarNavSkeleton.hidden,
+    #topGreetingSkeleton.hidden {
+      display: none !important;
+    }
     #dashboardSidebar {
       background-color: #0f172a !important;
       color: #cbd5e1 !important;
@@ -476,7 +481,7 @@
           </button>
 
           <!-- SKELETON USER PILL (Initial Load) -->
-          <div id="topHeaderUserSkeleton" class="hidden sm:inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-slate-100/70 border border-slate-200/60 animate-pulse min-h-[40px] shrink-0 max-w-fit">
+          <div id="topHeaderUserSkeleton" class="hidden items-center gap-2.5 px-3 py-1 rounded-full bg-slate-100/70 border border-slate-200/60 animate-pulse min-h-[40px] shrink-0 max-w-fit">
             <div class="w-8 h-8 rounded-full bg-slate-200 shrink-0"></div>
             <div class="space-y-1 pr-1">
               <div class="h-2.5 w-20 rounded bg-slate-200"></div>
@@ -797,6 +802,10 @@
             <p id="teamSectionHeaderDesc" class="text-xs text-slate-500 mt-1">Manage Clinic Administrators, Consultant Specialists, and Personal Assistants (PAs).</p>
           </div>
           <div class="flex items-center gap-2">
+            <button id="doctorAddPaBtnTop" onclick="openAddPAModal()" class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer">
+              <svg style="width: 14px; height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+              <span>Add New PA</span>
+            </button>
             <button onclick="renderTeamSection()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
               <span>Refresh Team</span>
@@ -805,21 +814,7 @@
         </div>
 
         <!-- DOCTOR VIEW: MY PERSONAL ASSISTANT (PA) (Shown when role is Doctor) -->
-        <div id="doctorTeamPaView" class="hidden bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-7 shadow-xs space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-            <div>
-              <h4 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                <span>My Personal Assistant (PA)</span>
-                <span id="docPaCountBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">0 Active</span>
-              </h4>
-              <p class="text-xs text-slate-500 mt-0.5">Manage your Personal Assistant accounts and control their access to Today's Schedule, Appointments, and Patients.</p>
-            </div>
-            <button type="button" onclick="openAddPAModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer">
-              <svg style="width: 14px; height: 14px;" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-              <span>Add New PA</span>
-            </button>
-          </div>
-
+        <div id="doctorTeamPaView" class="hidden space-y-4">
           <div id="doctorPaListContainer" class="space-y-3">
             <!-- Dynamically populated with doctor's PAs -->
           </div>
@@ -3573,15 +3568,23 @@
 
     
     function updateNavGroupVisibility() {
+      const isSuperOrAdmin = ['superadmin', 'admin'].includes(STATE.role);
+      const isDoctorRole = STATE.role === 'doctor';
       const groups = [
         { id: 'nav-group-operations', items: ['nav-schedule', 'nav-appointments', 'nav-patients', 'nav-prescriptions', 'nav-invoices'] },
         { id: 'nav-group-team', items: ['nav-team', 'nav-applications'] },
-        { id: 'nav-group-diagnostics', items: ['nav-pa', 'nav-chats', 'nav-audit', 'nav-error-logs', 'nav-whatsapp-logs'] },
+        { id: 'nav-group-diagnostics', items: ['nav-pa', 'nav-audit', 'nav-error-logs', 'nav-whatsapp-logs'] },
         { id: 'nav-group-settings', items: ['nav-settings'] }
       ];
       groups.forEach(g => {
         const groupEl = document.getElementById(g.id);
         if (!groupEl) return;
+        // Group 3 Diagnostics is strictly restricted to Super Admin & Admin
+        if (g.id === 'nav-group-diagnostics' && !isSuperOrAdmin) {
+          groupEl.style.display = 'none';
+          groupEl.classList.add('hidden');
+          return;
+        }
         const anyVisible = g.items.some(itemId => {
           const itemEl = document.getElementById(itemId);
           return itemEl && !itemEl.classList.contains('hidden') && itemEl.style.display !== 'none';
@@ -3597,16 +3600,28 @@
       const navSkeleton = document.getElementById('sidebarNavSkeleton');
       const navEl = document.getElementById('dashboardNav');
       if (navSkeleton) navSkeleton.classList.add('hidden');
+      if (navSkeleton) {
+        navSkeleton.style.display = 'none';
+        navSkeleton.classList.remove('animate-pulse');
+      }
       if (navEl) navEl.classList.remove('hidden');
 
       const greetingSkeleton = document.getElementById('topGreetingSkeleton');
       const greetingContent = document.getElementById('topGreetingContent');
       if (greetingSkeleton) greetingSkeleton.classList.add('hidden');
+      if (greetingSkeleton) {
+        greetingSkeleton.style.display = 'none';
+        greetingSkeleton.classList.remove('animate-pulse');
+      }
       if (greetingContent) greetingContent.classList.remove('hidden');
 
       const headerUserSkeleton = document.getElementById('topHeaderUserSkeleton');
       const headerUserContent = document.getElementById('topHeaderUserContent');
       if (headerUserSkeleton) headerUserSkeleton.classList.add('hidden');
+      if (headerUserSkeleton) {
+        headerUserSkeleton.style.display = 'none';
+        headerUserSkeleton.classList.remove('animate-pulse', 'sm:inline-flex');
+      }
       if (headerUserContent) headerUserContent.classList.remove('hidden');
 
       const navApplications = document.getElementById('nav-applications');
@@ -3654,7 +3669,10 @@
           navPALabel.textContent = 'Clinic AI Control';
         }
       }
-      if (navChats) navChats.style.display = 'flex';
+      if (navChats) {
+        navChats.style.display = 'none';
+        navChats.classList.add('hidden');
+      }
       if (navAudit) {
         navAudit.style.display = isSuperOrAdmin ? 'flex' : 'none';
         navAudit.classList.toggle('hidden', !isSuperOrAdmin);
@@ -3668,6 +3686,11 @@
       if (navWhatsAppLogs) {
         navWhatsAppLogs.style.display = isSuperOrAdmin ? 'flex' : 'none';
         navWhatsAppLogs.classList.toggle('hidden', !isSuperOrAdmin);
+      }
+      const navGroupDiagnostics = document.getElementById('nav-group-diagnostics');
+      if (navGroupDiagnostics) {
+        navGroupDiagnostics.style.display = isSuperOrAdmin ? 'block' : 'none';
+        navGroupDiagnostics.classList.toggle('hidden', !isSuperOrAdmin);
       }
       if (navTeam) {
         const canAccessTeam = isSuperOrAdmin || isDoctorRole;
@@ -3875,6 +3898,7 @@
           history.replaceState(null, '', '#' + sectionId);
         }
       } catch (e) {}
+      const isPA = STATE.role === 'pa';
       const sections = ['schedule', 'prescriptions', 'applications', 'appointments', 'patients', 'invoices', 'pa', 'chats', 'team', 'audit', 'error-logs', 'whatsapp-logs', 'settings'];
       sections.forEach(s => {
         const secElem = document.getElementById('section-' + s);
@@ -3883,11 +3907,25 @@
           secElem.classList.toggle('hidden', s !== sectionId);
         }
         if (navElem) {
-          navElem.className = s === sectionId
-            ? "w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors active-nav"
-            : "w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-300";
+          const shouldHide = (
+            (['pa', 'chats', 'audit', 'error-logs', 'whatsapp-logs'].includes(s) && !isSuperOrAdmin) ||
+            (s === 'applications' && !isSuperOrAdmin) ||
+            (s === 'team' && !isSuperOrAdmin && !isDoctorRole) ||
+            (isPA && ['prescriptions', 'invoices', 'settings', 'team'].includes(s))
+          );
+          if (shouldHide) {
+            navElem.style.display = 'none';
+            navElem.classList.add('hidden');
+          } else {
+            navElem.style.display = 'flex';
+            navElem.classList.remove('hidden');
+            navElem.className = s === sectionId
+              ? "w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-colors active-nav"
+              : "w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left hover:bg-slate-800 hover:text-white transition-colors text-slate-300";
+          }
         }
       });
+      updateNavGroupVisibility();
 
       // Strict Floating Save Banner scoping: ONLY show on Settings tab
       const banner = document.getElementById('unsavedChangesFloatingBanner');
@@ -7514,6 +7552,8 @@
       if (isDoctorRole) {
         if (doctorTeamPaView) doctorTeamPaView.classList.remove('hidden');
         if (adminTeamGrid) adminTeamGrid.classList.add('hidden');
+        const docPaBtnTop = document.getElementById('doctorAddPaBtnTop');
+        if (docPaBtnTop) docPaBtnTop.classList.remove('hidden');
         if (teamSectionHeaderTitle) teamSectionHeaderTitle.textContent = 'My Personal Assistant (PA)';
         if (teamSectionHeaderBadge) {
           teamSectionHeaderBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200';
@@ -7523,6 +7563,9 @@
         renderDoctorPaSettings();
         return;
       }
+
+      const docPaBtnTop = document.getElementById('doctorAddPaBtnTop');
+      if (docPaBtnTop) docPaBtnTop.classList.add('hidden');
 
       if (doctorTeamPaView) doctorTeamPaView.classList.add('hidden');
       if (adminTeamGrid) adminTeamGrid.classList.remove('hidden');
