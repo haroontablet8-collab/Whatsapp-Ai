@@ -700,8 +700,9 @@ async function getAuthUser(req) {
 
   const ip = getClientIp(req);
   const unified = await getUnifiedUserCredentials();
-  if (unified[verifiedKey]) {
-    const user = { ...unified[verifiedKey], accountKey: verifiedKey, ip };
+  const allAccounts = { ...DOCTOR_ACCOUNTS, ...unified };
+  if (allAccounts[verifiedKey]) {
+    const user = { ...allAccounts[verifiedKey], accountKey: verifiedKey, ip };
     if (user.status === 'inactive' || user.active === false) return null;
     return user;
   }
