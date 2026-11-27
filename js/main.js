@@ -334,8 +334,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (appointmentForm) {
     const dateInput = document.getElementById('appointment_date_input') || appointmentForm.querySelector('input[name="appointment_date"]');
     const doctorSelect = appointmentForm.querySelector('select[name="selected_doctor"]');
-    const timeSelect = document.getElementById('appointment_time_select') || appointmentForm.querySelector('select[name="appointment_time"]');
-    const slotCountBadge = document.getElementById('slot-count-badge');
     const submitBtn = document.getElementById('appointment-submit-btn') || appointmentForm.querySelector('button[type="submit"]');
     const btnTextSpan = document.getElementById('submit-btn-text') || (submitBtn ? submitBtn.querySelector('span') : null);
     const btnSpinner = document.getElementById('submit-btn-spinner');
@@ -407,13 +405,6 @@ document.addEventListener('DOMContentLoaded', () => {
             submitBtn.classList.add('opacity-50', 'pointer-events-none');
             if (btnTextSpan) btnTextSpan.textContent = 'Doctor Not Available Today – Choose Another Date';
           }
-          if (timeSelect) {
-            timeSelect.innerHTML = '<option value="">Doctor is not available today</option>';
-            timeSelect.disabled = true;
-          }
-          if (slotCountBadge) {
-            slotCountBadge.classList.add('hidden');
-          }
           return;
         }
       }
@@ -447,13 +438,6 @@ document.addEventListener('DOMContentLoaded', () => {
             submitBtn.classList.add('opacity-50', 'pointer-events-none');
             if (btnTextSpan) btnTextSpan.textContent = 'Doctor Not Available Today – Choose Another Date';
           }
-          if (timeSelect) {
-            timeSelect.innerHTML = '<option value="">Doctor is not available today</option>';
-            timeSelect.disabled = true;
-          }
-          if (slotCountBadge) {
-            slotCountBadge.classList.add('hidden');
-          }
         } else {
           isFullyBookedDay = false;
           latestAvailableSlots = availableSlots;
@@ -472,23 +456,6 @@ document.addEventListener('DOMContentLoaded', () => {
             submitBtn.disabled = false;
             submitBtn.classList.remove('opacity-50', 'pointer-events-none');
             if (btnTextSpan) btnTextSpan.textContent = 'Confirm & Book Appointment Directly';
-          }
-          if (timeSelect) {
-            timeSelect.disabled = false;
-            const currentSelected = timeSelect.value;
-            let optionsHtml = `<option value="">⚡ Auto-assign earliest available slot (${earliest12h})</option>`;
-            availableSlots.forEach(slot => {
-              const slot12h = formatTime12h(slot);
-              optionsHtml += `<option value="${slot12h}">${slot12h}</option>`;
-            });
-            timeSelect.innerHTML = optionsHtml;
-            if (currentSelected && availableSlots.some(s => formatTime12h(s) === currentSelected || s === currentSelected)) {
-              timeSelect.value = currentSelected;
-            }
-          }
-          if (slotCountBadge) {
-            slotCountBadge.textContent = `${count} Slots Open`;
-            slotCountBadge.classList.remove('hidden');
           }
         }
       } catch (e) {
@@ -534,17 +501,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const service = 'Consultation';
       const date = (formData.get('appointment_date') || '').toString().trim();
       const notes = (formData.get('notes') || '').toString().trim() || 'None';
-      const rawTimeInput = (formData.get('appointment_time') || '').toString().trim();
-
-      // Resolve selected consultation time slot or auto-assign earliest
-      let chosenSlot = rawTimeInput;
-      if (!chosenSlot && latestAvailableSlots.length > 0) {
-        chosenSlot = formatTime12h(latestAvailableSlots[0]);
-      } else if (chosenSlot) {
-        chosenSlot = formatTime12h(chosenSlot);
-      } else {
-        chosenSlot = '07:00 PM';
-      }
+      const chosenSlot = latestAvailableSlots.length > 0 ? formatTime12h(latestAvailableSlots[0]) : '07:00 PM';
 
       function resetButtonState() {
         isSubmitting = false;
