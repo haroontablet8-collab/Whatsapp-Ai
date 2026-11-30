@@ -6537,9 +6537,7 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
     }
 
     function calculateInvoiceModalMath() {
-      const grossFee = parseFloat(document.getElementById('invModalTotalFee')?.value) || 0;
-      const discountVal = Math.max(0, parseFloat(document.getElementById('invModalDiscount')?.value) || 0);
-      const totalFee = Math.max(0, grossFee - discountVal);
+      const totalFee = parseFloat(document.getElementById('invModalTotalFee')?.value) || 0;
       const discountVal = Math.max(0, parseFloat(document.getElementById('invModalDiscount')?.value) || 0);
       const netPayable = Math.max(0, totalFee - discountVal);
       const paidVal = parseFloat(document.getElementById('invModalPaidNow')?.value) || 0;
