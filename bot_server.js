@@ -424,7 +424,7 @@ async function saveSystemStore(key, value) {
 }
 
 const DEFAULT_ADMINS_LIST = [
-  { id: 'adm_lamees', name: 'Admin Lamees', roleTitle: 'Clinic Operations Admin', phone: '03210420707', username: 'Lamees', rawPassword: process.env.LAMEES_PASSWORD || 'Clinic@123', customRoleId: 'role_operations_admin' }
+  { id: 'adm_lamees', name: 'Admin Lamees', roleTitle: 'Clinic Operations Admin', phone: '03210420707', username: 'Lamees', rawPassword: '', customRoleId: 'role_operations_admin' }
 ];
 
 const CLINIC_SERVICES_CATALOG = [
@@ -732,7 +732,7 @@ const DOCTOR_ACCOUNTS = {
   },
   'lamees': {
     username: 'Lamees',
-    passwordHash: hashPassword(process.env.LAMEES_PASSWORD || process.env.ADMIN_LAMEES_PASSWORD || 'Clinic@123'),
+    passwordHash: hashPassword(process.env.LAMEES_PASSWORD || process.env.ADMIN_LAMEES_PASSWORD || ''),
     role: 'admin',
     name: 'Admin Lamees',
     doctorId: null,
@@ -741,7 +741,7 @@ const DOCTOR_ACCOUNTS = {
   'dr_saqib': {
     username: 'dr.saqib',
     doctorId: 'doc_saqib_saeed_bajwa',
-    passwordHash: hashPassword(process.env.DR_SAQIB_PASSWORD || 'Clinic@123'),
+    passwordHash: hashPassword(process.env.DR_SAQIB_PASSWORD || ''),
     role: 'doctor',
     name: 'Prof. Dr. Saqib Bajwa',
     phone: '03215058505',
@@ -753,7 +753,7 @@ const DOCTOR_ACCOUNTS = {
   },
   'pa_saqib': {
     username: 'pa.saqib',
-    passwordHash: hashPassword(process.env.PA_SAQIB_PASSWORD || 'Clinic@123'),
+    passwordHash: hashPassword(process.env.PA_SAQIB_PASSWORD || ''),
     role: 'pa',
     assignedDoctorKey: 'dr_saqib',
     assignedDoctorId: 'doc_saqib_saeed_bajwa',
@@ -769,7 +769,7 @@ const DOCTOR_ACCOUNTS = {
   'dr_ayub': {
     username: 'dr.ayub',
     doctorId: 'doc_ayub_naich',
-    passwordHash: hashPassword(process.env.DR_AYUB_PASSWORD || 'Clinic@123'),
+    passwordHash: hashPassword(process.env.DR_AYUB_PASSWORD || ''),
     role: 'doctor',
     name: 'Dr. Malik Muhammad Ayub Naich',
     phone: '03338688824',
@@ -782,7 +782,7 @@ const DOCTOR_ACCOUNTS = {
   'dr_safia': {
     username: 'dr.safia',
     doctorId: 'doc_safia_ashraf',
-    passwordHash: hashPassword(process.env.DR_SAFIA_PASSWORD || 'Clinic@123'),
+    passwordHash: hashPassword(process.env.DR_SAFIA_PASSWORD || ''),
     role: 'doctor',
     name: 'Dr. Safia Ashraf',
     phone: '03078757137',
@@ -795,7 +795,7 @@ const DOCTOR_ACCOUNTS = {
   'dr_rashid': {
     username: 'dr.rashid',
     doctorId: 'doc_rashid_mehmood',
-    passwordHash: hashPassword(process.env.DR_RASHID_PASSWORD || 'Clinic@123'),
+    passwordHash: hashPassword(process.env.DR_RASHID_PASSWORD || ''),
     role: 'doctor',
     name: 'Dr. Rashid Mehmood',
     phone: '03210420707',
@@ -808,7 +808,7 @@ const DOCTOR_ACCOUNTS = {
   'dr_amina': {
     username: 'dr.amina',
     doctorId: 'doc_amina_inayat',
-    passwordHash: hashPassword(process.env.DR_AMINA_PASSWORD || 'Clinic@123'),
+    passwordHash: hashPassword(process.env.DR_AMINA_PASSWORD || ''),
     role: 'doctor',
     name: 'Dr. Amina Inayat',
     phone: '03210420707',
@@ -821,7 +821,7 @@ const DOCTOR_ACCOUNTS = {
   'dr_arooj': {
     username: 'dr.arooj',
     doctorId: 'doc_arooj_anam',
-    passwordHash: hashPassword(process.env.DR_AROOJ_PASSWORD || 'Clinic@123'),
+    passwordHash: hashPassword(process.env.DR_AROOJ_PASSWORD || ''),
     role: 'doctor',
     name: 'Dr. Arooj Anam',
     phone: '03210420707',
@@ -834,7 +834,7 @@ const DOCTOR_ACCOUNTS = {
   'dr_suleman': {
     username: 'dr.suleman',
     doctorId: 'doc_suleman_amin',
-    passwordHash: hashPassword(process.env.DR_SULEMAN_PASSWORD || 'Clinic@123'),
+    passwordHash: hashPassword(process.env.DR_SULEMAN_PASSWORD || ''),
     role: 'doctor',
     name: 'Dr. Suleman Amin',
     phone: '03210420707',
@@ -847,7 +847,7 @@ const DOCTOR_ACCOUNTS = {
   'dr_iqra': {
     username: 'dr.iqra',
     doctorId: 'doc_iqra_shakoor',
-    passwordHash: hashPassword(process.env.DR_IQRA_PASSWORD || 'Clinic@123'),
+    passwordHash: hashPassword(process.env.DR_IQRA_PASSWORD || ''),
     role: 'doctor',
     name: 'Dr. Iqra Shakoor',
     phone: '03084708946',
