@@ -5060,9 +5060,8 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
                       <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                       <span>Edit</span>
                     </button>
-                    <button type="button" data-onclick="duplicateMember('doctor', '${docId}', '${docSafeName}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold border border-indigo-200 transition cursor-pointer" title="Duplicate Account">
-                      <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-indigo-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
-                      <span>Duplicate</span>
+                    <button type="button" data-onclick="toggleDoctorActive('${docId}')" style="${d.is_active === false ? 'background-color:#f1f5f9;color:#475569;border:1px solid #cbd5e1;' : 'background-color:#dcfce7;color:#166534;border:1px solid #86efac;'}" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer" title="Activate or Deactivate Doctor">
+                      <span>${d.is_active === false ? 'Deactive' : 'Active'}</span>
                     </button>
                     <button type="button" data-onclick="removeTeamMember('doctor', '${docId}', '${docSafeName}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-semibold border border-rose-200 transition cursor-pointer" title="Delete Doctor">
                       <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-rose-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -5234,6 +5233,22 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
         }
       } catch (err) {
         showToast('Database error: ' + err.message, '');
+      }
+    }
+
+    async function toggleDoctorActive(docId) {
+      try {
+        const res = await fetch(`/api/team/doctors/${encodeURIComponent(docId)}/toggle`, {
+          method: 'PATCH',
+          credentials: 'same-origin'
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to toggle doctor');
+        await loadDashboardFromBackend();
+        renderTeamSection();
+        showToast(data.doctor?.is_active ? 'Doctor Activated' : 'Doctor Deactivated', '✓');
+      } catch (err) {
+        showToast(err.message || 'Failed to toggle doctor', 'error');
       }
     }
 
@@ -7125,6 +7140,7 @@ function openResetTargetCredentials(reqId, accountKeyOrUsername) {
     selectAllRoleServices,
     closeAddAdminModal,
     handleAddTeamMember,
+    toggleDoctorActive,
     openDepartmentModal,
     closeDepartmentModal,
     handleSaveDepartmentSubmit,

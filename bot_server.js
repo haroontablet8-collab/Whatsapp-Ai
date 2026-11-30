@@ -4929,6 +4929,37 @@ app.put('/api/team/doctors/:id', requireRole('superadmin', 'admin'), async (req,
   }
 });
 
+app.patch('/api/team/doctors/:id/toggle', requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    const targetId = decodeURIComponent(req.params.id);
+    const docs = await getSystemStore('CLINIC_DOCTORS', [], false);
+    const list = Array.isArray(docs) ? [...docs] : [];
+    const idx = list.findIndex(d => String(d.id || '') === targetId || String(d.name || '').toLowerCase() === targetId.toLowerCase());
+    if (idx === -1) return res.status(404).json({ error: 'Doctor not found' });
+
+    const nextActive = list[idx].is_active === false;
+    list[idx] = { ...list[idx], is_active: nextActive };
+    await saveSystemStore('CLINIC_DOCTORS', list);
+
+    // Sync credential active status so deactivated doctors cannot log in
+    const creds = await getSystemStore('DOCTOR_CREDENTIALS', {}, false);
+    if (creds && typeof creds === 'object') {
+      Object.keys(creds).forEach(k => {
+        if (creds[k] && (creds[k].doctorId === list[idx].id || String(creds[k].name || '').toLowerCase() === String(list[idx].name || '').toLowerCase())) {
+          creds[k].is_active = nextActive;
+          creds[k].status = nextActive ? 'approved' : 'deactivated';
+        }
+      });
+      await saveSystemStore('DOCTOR_CREDENTIALS', creds);
+    }
+
+    await logAudit(req.authUser, nextActive ? 'Activated Doctor' : 'Deactivated Doctor', list[idx].name || targetId);
+    return res.json({ success: true, doctor: list[idx] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 app.delete('/api/team/doctors/:id', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const target = decodeURIComponent(req.params.id);
