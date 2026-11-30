@@ -4870,10 +4870,36 @@ app.delete('/api/departments/:id', requireRole('superadmin', 'admin'), async (re
   }
 });
 
+async function syncDoctorLoginCredentials(doc, username, password) {
+  const cleanUser = String(username || '').trim();
+  const cleanPass = String(password || '').trim();
+  if (!cleanUser && !cleanPass) return;
+  const creds = await getSystemStore('DOCTOR_CREDENTIALS', {});
+  const map = (creds && typeof creds === 'object' && !Array.isArray(creds)) ? { ...creds } : {};
+  const credKey = (doc && doc.id) ? String(doc.id) : `dr_${canonicalSlugFromName(doc?.name || cleanUser)}`;
+  const existing = map[credKey] || {};
+  map[credKey] = {
+    ...existing,
+    username: cleanUser || existing.username || `dr_${canonicalSlugFromName(doc?.name || 'doctor')}`,
+    doctorId: doc?.id || existing.doctorId || null,
+    role: 'doctor',
+    name: doc?.name || existing.name || 'Doctor',
+    phone: doc?.phone || existing.phone || '',
+    specialty: doc?.specialty || existing.specialty || '',
+    customRoleId: existing.customRoleId || 'role_consultant',
+    status: 'approved',
+    passwordHash: cleanPass ? hashPassword(cleanPass) : existing.passwordHash
+  };
+  await saveSystemStore('DOCTOR_CREDENTIALS', map);
+}
+
 app.post('/api/team/doctors', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
-    const { id, name, specialty, departmentId, department, hospital, qualifications, designation, phone, whatsappPhone, timings, fee, about, experienceYears, cardImage, posterImage } = req.body || {};
+    const { id, name, specialty, departmentId, department, hospital, qualifications, designation, phone, whatsappPhone, timings, fee, about, experienceYears, cardImage, posterImage, username, password } = req.body || {};
     if (!name || !specialty) return res.status(400).json({ error: 'Doctor name and specialty are required' });
+    if (password && String(password).trim().length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.` });
+    }
     const doc = await upsertDoctorRecord({
       id,
       name: name.trim(),
@@ -4890,8 +4916,10 @@ app.post('/api/team/doctors', requireRole('superadmin', 'admin'), async (req, re
       about: about || '',
       experienceYears,
       cardImage,
-      posterImage
+      posterImage,
+      username: username ? String(username).trim() : undefined
     });
+    await syncDoctorLoginCredentials(doc, username, password);
     await logAudit(req.authUser, 'Added / Updated Doctor', `${name.trim()} (${specialty.trim()})`);
     return res.status(201).json({ success: true, doctor: doc });
   } catch (err) {
@@ -4902,8 +4930,11 @@ app.post('/api/team/doctors', requireRole('superadmin', 'admin'), async (req, re
 app.put('/api/team/doctors/:id', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const targetId = decodeURIComponent(req.params.id);
-    const { name, specialty, departmentId, department, hospital, qualifications, designation, phone, whatsappPhone, timings, fee, about, experienceYears, cardImage, posterImage } = req.body || {};
+    const { name, specialty, departmentId, department, hospital, qualifications, designation, phone, whatsappPhone, timings, fee, about, experienceYears, cardImage, posterImage, username, password } = req.body || {};
     if (!name) return res.status(400).json({ error: 'Doctor name is required' });
+    if (password && String(password).trim().length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.` });
+    }
     const doc = await upsertDoctorRecord({
       id: targetId,
       name: name.trim(),
@@ -4920,41 +4951,12 @@ app.put('/api/team/doctors/:id', requireRole('superadmin', 'admin'), async (req,
       about: about || '',
       experienceYears,
       cardImage,
-      posterImage
+      posterImage,
+      username: username ? String(username).trim() : undefined
     });
+    await syncDoctorLoginCredentials(doc, username, password);
     await logAudit(req.authUser, 'Updated Doctor Profile', `${name.trim()}`);
     return res.json({ success: true, doctor: doc });
-  } catch (err) {
-    return res.status(500).json({ error: err.message });
-  }
-});
-
-app.patch('/api/team/doctors/:id/toggle', requireRole('superadmin', 'admin'), async (req, res) => {
-  try {
-    const targetId = decodeURIComponent(req.params.id);
-    const docs = await getSystemStore('CLINIC_DOCTORS', [], false);
-    const list = Array.isArray(docs) ? [...docs] : [];
-    const idx = list.findIndex(d => String(d.id || '') === targetId || String(d.name || '').toLowerCase() === targetId.toLowerCase());
-    if (idx === -1) return res.status(404).json({ error: 'Doctor not found' });
-
-    const nextActive = list[idx].is_active === false;
-    list[idx] = { ...list[idx], is_active: nextActive };
-    await saveSystemStore('CLINIC_DOCTORS', list);
-
-    // Sync credential active status so deactivated doctors cannot log in
-    const creds = await getSystemStore('DOCTOR_CREDENTIALS', {}, false);
-    if (creds && typeof creds === 'object') {
-      Object.keys(creds).forEach(k => {
-        if (creds[k] && (creds[k].doctorId === list[idx].id || String(creds[k].name || '').toLowerCase() === String(list[idx].name || '').toLowerCase())) {
-          creds[k].is_active = nextActive;
-          creds[k].status = nextActive ? 'approved' : 'deactivated';
-        }
-      });
-      await saveSystemStore('DOCTOR_CREDENTIALS', creds);
-    }
-
-    await logAudit(req.authUser, nextActive ? 'Activated Doctor' : 'Deactivated Doctor', list[idx].name || targetId);
-    return res.json({ success: true, doctor: list[idx] });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
