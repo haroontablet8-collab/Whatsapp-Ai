@@ -1,6 +1,6 @@
 {
   "name": "consultants-clinic-bot",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "24/7 AI Receptionist & Triage WhatsApp Bot for Consultants Clinic Lahore",
   "main": "bot_server.js",
   "scripts": {
