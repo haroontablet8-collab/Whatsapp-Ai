@@ -200,9 +200,9 @@
     document.head.appendChild(style);
   }
 
-  // 6. Render Floating Install Banner
+  // 6. Render Floating Install Banner (disabled per user request)
   function showInstallBanner() {
-    if (document.getElementById('pwaInstallBanner')) return;
+    return;
 
     // Check if running already in standalone mode
     if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
