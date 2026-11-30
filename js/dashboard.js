@@ -4442,15 +4442,32 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
       }
     }
 
+    function setDepartmentFilter(filter) {
+      STATE.departmentFilter = filter === 'deactive' ? 'deactive' : 'active';
+      const activeBtn = document.getElementById('deptFilterActiveBtn');
+      const deactiveBtn = document.getElementById('deptFilterDeactiveBtn');
+      if (activeBtn) {
+        activeBtn.style.backgroundColor = STATE.departmentFilter === 'active' ? '#0d9488' : '#f1f5f9';
+        activeBtn.style.color = STATE.departmentFilter === 'active' ? '#ffffff' : '#475569';
+      }
+      if (deactiveBtn) {
+        deactiveBtn.style.backgroundColor = STATE.departmentFilter === 'deactive' ? '#0d9488' : '#f1f5f9';
+        deactiveBtn.style.color = STATE.departmentFilter === 'deactive' ? '#ffffff' : '#475569';
+      }
+      renderDepartmentsSection();
+    }
+
     async function renderDepartmentsSection() {
       const container = document.getElementById('departmentsListContainer');
       if (!container) return;
       await loadClinicDepartments();
-      const depts = STATE.departments || [];
+      const allDepts = STATE.departments || [];
+      const currentFilter = STATE.departmentFilter || 'active';
+      const depts = allDepts.filter(d => currentFilter === 'deactive' ? d.is_active === false : d.is_active !== false);
       const countBadge = document.getElementById('departmentsCountBadge');
       if (countBadge) countBadge.textContent = String(depts.length);
       if (!depts.length) {
-        container.innerHTML = '<div class="col-span-full py-10 text-center text-slate-400 text-xs bg-white rounded-2xl border border-slate-200">No departments configured.</div>';
+        container.innerHTML = `<div class="col-span-full py-10 text-center text-slate-400 text-xs bg-white rounded-2xl border border-slate-200">No ${currentFilter} departments found.</div>`;
         return;
       }
       container.innerHTML = depts.map(d => {
@@ -7051,6 +7068,7 @@ function openResetTargetCredentials(reqId, accountKeyOrUsername) {
     openDepartmentModal,
     closeDepartmentModal,
     handleSaveDepartmentSubmit,
+    setDepartmentFilter,
     toggleDepartmentActive,
     deleteDepartment,
     closeAddDoctorModal,

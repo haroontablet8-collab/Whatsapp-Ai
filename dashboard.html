@@ -883,6 +883,10 @@
               <h2 class="text-xl font-bold text-slate-900">Clinical Departments</h2>
               <span id="departmentsCountBadge" class="w-7 h-7 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-xs font-bold inline-flex items-center justify-center">0</span>
             </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="deptFilterActiveBtn" data-onclick="setDepartmentFilter('active')" style="background-color:#0d9488;color:#ffffff;" class="px-3.5 py-2 rounded-full text-xs font-bold transition shadow-xs">Active Departments</button>
+              <button type="button" id="deptFilterDeactiveBtn" data-onclick="setDepartmentFilter('deactive')" style="background-color:#f1f5f9;color:#475569;" class="px-3.5 py-2 rounded-full text-xs font-bold transition">Deactive Departments</button>
+            </div>
             <button type="button" data-onclick="openDepartmentModal()" style="background-color:#0d9488;color:#ffffff;" class="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition inline-flex items-center gap-1.5">
               <span>+ Add Department</span>
             </button>
