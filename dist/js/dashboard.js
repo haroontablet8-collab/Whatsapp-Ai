@@ -4532,13 +4532,40 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
         depts.map(d => `<option value="${escapeHtml(d.name)}" data-dept-id="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('');
     }
 
-    async function openAddDoctorModal() {
-      document.getElementById('newDoctorName').value = '';
-      document.getElementById('newDoctorPhone').value = '';
+    async function openAddDoctorModal(doctorId) {
       if (!STATE.departments || !STATE.departments.length) {
         await loadClinicDepartments();
       }
       populateDoctorDepartmentSelect();
+      const idEl = document.getElementById('newDoctorId');
+      const titleEl = document.getElementById('addDoctorModalTitle');
+      const btnEl = document.getElementById('addDoctorSubmitBtn');
+      const doc = doctorId ? (getClinicDoctors().find(d => String(d.id || d.name) === String(doctorId)) || null) : null;
+      if (doc) {
+        if (idEl) idEl.value = doc.id || doc.name || '';
+        if (titleEl) titleEl.textContent = 'Edit Consultant Doctor';
+        if (btnEl) btnEl.textContent = 'Save Changes';
+        document.getElementById('newDoctorName').value = doc.name || '';
+        document.getElementById('newDoctorPhone').value = doc.phone || doc.whatsappPhone || '';
+        const deptEl = document.getElementById('newDoctorDepartment');
+        if (deptEl) deptEl.value = doc.department || doc.specialty || '';
+        if (document.getElementById('newDoctorQualifications')) document.getElementById('newDoctorQualifications').value = doc.qualifications || '';
+        if (document.getElementById('newDoctorHospital')) document.getElementById('newDoctorHospital').value = doc.hospital || '';
+        if (document.getElementById('newDoctorTimings') && doc.timings) document.getElementById('newDoctorTimings').value = doc.timings;
+        if (document.getElementById('newDoctorFee')) document.getElementById('newDoctorFee').value = doc.fee || 3000;
+        if (document.getElementById('newDoctorUsername')) document.getElementById('newDoctorUsername').value = doc.username || '';
+        if (document.getElementById('newDoctorPassword')) document.getElementById('newDoctorPassword').value = '';
+        if (document.getElementById('newDoctorAbout')) document.getElementById('newDoctorAbout').value = doc.about || '';
+      } else {
+        if (idEl) idEl.value = '';
+        if (titleEl) titleEl.textContent = 'Add Consultant Doctor';
+        if (btnEl) btnEl.textContent = 'Add Doctor';
+        document.getElementById('newDoctorName').value = '';
+        document.getElementById('newDoctorPhone').value = '';
+        if (document.getElementById('newDoctorUsername')) document.getElementById('newDoctorUsername').value = '';
+        if (document.getElementById('newDoctorPassword')) document.getElementById('newDoctorPassword').value = '';
+        if (document.getElementById('newDoctorAbout')) document.getElementById('newDoctorAbout').value = '';
+      }
       document.getElementById('addDoctorModal')?.classList.remove('hidden');
     }
     function closeAddDoctorModal() {
@@ -5029,7 +5056,7 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
 
                 ${isSuperAdmin ? `
                   <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-1.5 text-xs">
-                    <button type="button" data-onclick="openEditMemberModal('doctor', '${docId}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold border border-blue-200 transition cursor-pointer" title="Edit Doctor Profile">
+                    <button type="button" data-onclick="openAddDoctorModal('${docId}')" class="max-w-fit shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-semibold border border-blue-200 transition cursor-pointer" title="Edit Doctor Profile">
                       <svg style="width: 14px; height: 14px; min-width: 14px; min-height: 14px;" class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                       <span>Edit</span>
                     </button>
@@ -5179,12 +5206,26 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
             });
           }
           const about = (document.getElementById('newDoctorAbout')?.value || '').trim();
-          const res = await fetch('/api/team/doctors', {
-            method: 'POST',
+          const username = (document.getElementById('newDoctorUsername')?.value || '').trim();
+          const password = (document.getElementById('newDoctorPassword')?.value || '').trim();
+          if (password && password.length < 8) {
+            showToast('Password must be at least 8 characters long', 'error');
+            return;
+          }
+          const editDocId = (document.getElementById('newDoctorId')?.value || '').trim();
+          const url = editDocId ? `/api/team/doctors/${encodeURIComponent(editDocId)}` : '/api/team/doctors';
+          const method = editDocId ? 'PUT' : 'POST';
+          const payload = { name, specialty, department, departmentId, phone, qualifications, hospital, timings, fee, about };
+          if (cardImage) payload.cardImage = cardImage;
+          if (posterImage) payload.posterImage = posterImage;
+          if (username) payload.username = username;
+          if (password) payload.password = password;
+          const res = await fetch(url, {
+            method,
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name, specialty, department, departmentId, phone, qualifications, hospital, timings, fee, cardImage, posterImage, about })
+            body: JSON.stringify(payload)
           });
-          if (!res.ok) throw new Error('Failed to add doctor');
+          if (!res.ok) throw new Error(editDocId ? 'Failed to update doctor' : 'Failed to add doctor');
           document.getElementById('addDoctorForm').reset();
           closeAddDoctorModal();
           await loadDashboardFromBackend();

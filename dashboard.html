@@ -2766,13 +2766,14 @@
     <div class="bg-white rounded-2xl max-w-md w-full my-4 sm:my-8 p-6 shadow-2xl border border-slate-200 space-y-4 relative">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div>
-          <h3 class="font-bold text-slate-900 text-base">Add Consultant Doctor</h3>
+          <h3 id="addDoctorModalTitle" class="font-bold text-slate-900 text-base">Add Consultant Doctor</h3>
           <p class="text-xs text-slate-500">Adds doctor to website booking roster, scheduler &amp; WhatsApp AI.</p>
         </div>
         <button type="button" data-onclick="closeAddDoctorModal()" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 font-bold">✕</button>
       </div>
 
       <form id="addDoctorForm" data-onsubmit="handleAddTeamMember(event, 'doctor')" class="space-y-3 text-xs">
+        <input type="hidden" id="newDoctorId" value="" />
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block font-semibold text-slate-700 mb-1">Doctor Name *</label>
@@ -2826,13 +2827,23 @@
           <label class="block font-semibold text-slate-700 mb-1">Brochure Upload (.png / .jpeg)</label>
           <input type="file" id="newDoctorBrochureFile" accept=".png,.jpeg,.jpg,image/png,image/jpeg" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-[11px] file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer" />
         </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Login Username</label>
+            <input type="text" id="newDoctorUsername" placeholder="e.g. dr.ayesha" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Login Password (min 8 chars)</label>
+            <input type="password" id="newDoctorPassword" minlength="8" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
         <div>
           <label class="block font-semibold text-slate-700 mb-1">About / Bio</label>
           <textarea id="newDoctorAbout" rows="2" placeholder="Brief clinical bio and areas of expertise..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-blue-500"></textarea>
         </div>
         <div class="pt-2 flex items-center justify-end gap-2">
           <button type="button" data-onclick="closeAddDoctorModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition">Cancel</button>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-xs">Add Doctor</button>
+          <button type="submit" id="addDoctorSubmitBtn" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition shadow-xs">Add Doctor</button>
         </div>
       </form>
     </div>
