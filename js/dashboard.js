@@ -4407,6 +4407,23 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
       }
     }
 
+    async function toggleDepartmentActive(deptId) {
+      try {
+        const res = await fetch(`/api/departments/${encodeURIComponent(deptId)}/toggle`, {
+          method: 'PATCH',
+          credentials: 'same-origin'
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to toggle department');
+        if (Array.isArray(data.departments)) STATE.departments = data.departments;
+        renderDepartmentsSection();
+        populateDoctorDepartmentSelect();
+        showToast(data.department?.is_active ? 'Department Activated' : 'Department Deactivated', '✓');
+      } catch (err) {
+        showToast(err.message || 'Failed to toggle department', 'error');
+      }
+    }
+
     async function deleteDepartment(deptId, deptName) {
       if (!confirm(`Delete department "${deptName}"?`)) return;
       try {
@@ -4443,6 +4460,11 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
         const safeName = escapeHtml(d.name);
         const safeDesc = escapeHtml(d.description || 'Specialized clinical care.');
         const initial = escapeHtml((d.name || 'D').charAt(0).toUpperCase());
+        const isActive = d.is_active !== false;
+        const toggleLabel = isActive ? 'Active' : 'Deactive';
+        const toggleStyle = isActive
+          ? 'background-color:#dcfce7;color:#166534;border:1px solid #86efac;'
+          : 'background-color:#f1f5f9;color:#475569;border:1px solid #cbd5e1;';
         return `
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between gap-4">
             <div class="flex items-start gap-3">
@@ -4456,6 +4478,7 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
               </div>
             </div>
             <div class="flex items-center gap-2 pt-3 border-t border-slate-100">
+              <button type="button" data-onclick="toggleDepartmentActive('${safeId}')" style="${toggleStyle}" class="px-3 py-1.5 rounded-xl font-semibold text-xs transition inline-flex items-center gap-1">${toggleLabel}</button>
               <button type="button" data-onclick="openDepartmentModal('${safeId}')" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold text-xs transition inline-flex items-center gap-1">Edit</button>
               <button type="button" data-onclick="deleteDepartment('${safeId}', '${safeName.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs transition inline-flex items-center gap-1">Delete</button>
             </div>
@@ -7030,6 +7053,7 @@ function openResetTargetCredentials(reqId, accountKeyOrUsername) {
     openDepartmentModal,
     closeDepartmentModal,
     handleSaveDepartmentSubmit,
+    toggleDepartmentActive,
     deleteDepartment,
     closeAddDoctorModal,
     closePAModal,

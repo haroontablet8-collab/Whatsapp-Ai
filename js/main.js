@@ -1145,6 +1145,17 @@ async function syncPublicDoctorsDirectory() {
     });
 
     // Ensure zero time text remains anywhere inside any visible .doctor-timing-badge or dropdown banner
+    const deptPillsContainer = document.getElementById('public-departments-pills');
+    if (deptPillsContainer && Array.isArray(data.departments) && data.departments.length > 0) {
+      deptPillsContainer.innerHTML = data.departments
+        .filter(d => d && d.is_active !== false)
+        .map(d => {
+          const safeId = encodeURIComponent(d.id || '');
+          const safeName = String(d.shortName || d.name || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+          return `<a class="px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all" href="services.html?dept=${safeId}">${safeName}</a>`;
+        })
+        .join('');
+    }
     document.querySelectorAll('.doctor-timing-badge').forEach(btn => {
       btn.querySelectorAll('.doc-badge-sep, .doc-badge-time').forEach(el => el.remove());
     });

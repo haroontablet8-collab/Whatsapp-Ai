@@ -1710,7 +1710,8 @@ async function getPublicClinicPayload() {
     getSystemStore('CLINIC_DEPARTMENTS', null, false)
   ]);
 
-  const departments = Array.isArray(customDepts) && customDepts.length > 0 ? customDepts : CLINIC_DEPARTMENTS;
+  const allDepartments = Array.isArray(customDepts) && customDepts.length > 0 ? customDepts : CLINIC_DEPARTMENTS;
+  const departments = allDepartments.filter(d => d && d.is_active !== false);
 
   // Explicit strict public allowlist: never expose secrets, private patient records, credentials, or internal notes
   const safeDoctors = doctors.map(d => ({
@@ -4761,7 +4762,8 @@ app.put('/api/doctor-applications/:id', requireRole('superadmin', 'admin'), asyn
 app.get('/api/departments', async (req, res) => {
   try {
     const customDepts = await getSystemStore('CLINIC_DEPARTMENTS', null, false);
-    const departments = Array.isArray(customDepts) && customDepts.length > 0 ? customDepts : CLINIC_DEPARTMENTS;
+    const allDepartments = Array.isArray(customDepts) && customDepts.length > 0 ? customDepts : CLINIC_DEPARTMENTS;
+  const departments = allDepartments.filter(d => d && d.is_active !== false);
     return res.json({ departments });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -4789,7 +4791,8 @@ app.post('/api/departments', requireRole('superadmin', 'admin'), async (req, res
       badgeTone: 'teal',
       tagline: 'Specialized Clinical Department',
       description: description || `${name} consultations and specialist care.`,
-      procedures: []
+      procedures: [],
+      is_active: false
     };
     list.push(newDept);
     await saveSystemStore('CLINIC_DEPARTMENTS', list);
@@ -4822,6 +4825,24 @@ app.put('/api/departments/:id', requireRole('superadmin', 'admin'), async (req, 
     };
     await saveSystemStore('CLINIC_DEPARTMENTS', list);
     await logAuditEvent(req.authUser, 'DEPARTMENT_UPDATE', `Updated department ${name}`);
+    return res.json({ success: true, department: list[idx], departments: list });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.patch('/api/departments/:id/toggle', requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    const deptId = String(req.params.id || '').trim();
+    const existing = await getSystemStore('CLINIC_DEPARTMENTS', null, false);
+    const list = Array.isArray(existing) && existing.length > 0 ? [...existing] : [...CLINIC_DEPARTMENTS];
+    const idx = list.findIndex(d => d.id === deptId);
+    if (idx === -1) return res.status(404).json({ error: 'Department not found.' });
+
+    const nextActive = list[idx].is_active === false;
+    list[idx] = { ...list[idx], is_active: nextActive };
+    await saveSystemStore('CLINIC_DEPARTMENTS', list);
+    await logAuditEvent(req.authUser, 'DEPARTMENT_TOGGLE', `${nextActive ? 'Activated' : 'Deactivated'} department ${list[idx].name}`);
     return res.json({ success: true, department: list[idx], departments: list });
   } catch (err) {
     return res.status(500).json({ error: err.message });
