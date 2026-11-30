@@ -4945,7 +4945,6 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
           });
           if (!res.ok) throw new Error('Failed to add admin');
           document.getElementById('addAdminForm').reset();
-          document.getElementById('addAdminForm').classList.add('hidden');
           closeAddAdminModal();
           await loadDashboardFromBackend();
           renderTeamSection();
@@ -4955,14 +4954,19 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
           const name = /^(prof\.?\s*)?dr\.?\s+/i.test(rawName) ? rawName : 'Dr. ' + rawName;
           const specialty = document.getElementById('newDoctorSpecialty').value.trim();
           const phone = document.getElementById('newDoctorPhone').value.trim();
+          const qualifications = (document.getElementById('newDoctorQualifications')?.value || '').trim();
+          const hospital = (document.getElementById('newDoctorHospital')?.value || '').trim();
+          const timings = (document.getElementById('newDoctorTimings')?.value || 'Mon–Sat 7:00 PM – 9:00 PM').trim();
+          const fee = Number(document.getElementById('newDoctorFee')?.value || 3000) || 3000;
+          const cardImage = (document.getElementById('newDoctorImage')?.value || '').trim();
+          const about = (document.getElementById('newDoctorAbout')?.value || '').trim();
           const res = await fetch('/api/team/doctors', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name, specialty, phone })
+            body: JSON.stringify({ name, specialty, phone, qualifications, hospital, timings, fee, cardImage, about })
           });
           if (!res.ok) throw new Error('Failed to add doctor');
           document.getElementById('addDoctorForm').reset();
-          document.getElementById('addDoctorForm').classList.add('hidden');
           closeAddDoctorModal();
           await loadDashboardFromBackend();
           renderTeamSection();
