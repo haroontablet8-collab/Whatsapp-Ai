@@ -7041,20 +7041,6 @@ function openResetTargetCredentials(reqId, accountKeyOrUsername) {
       ['appointmentActionModal', closeAppointmentActionModal],
       ['blockSlotModal', closeBlockSlotModal],
       ['roleGeneratorModal', closeRoleGeneratorModal],
-      const confirmPassword = document.getElementById('paModalPassword');
-      if (confirmPassword) {
-        confirmPassword.addEventListener('input', () => {
-          const val = confirmPassword.value.trim();
-          const errEl = document.getElementById('paModalPasswordError');
-          if (val.length > 0 && val.length < 8) {
-            if (errEl) errEl.classList.remove('hidden');
-            confirmPassword.classList.add('border-rose-500', 'ring-2', 'ring-rose-500/30');
-          } else {
-            if (errEl) errEl.classList.add('hidden');
-            confirmPassword.classList.remove('border-rose-500', 'ring-2', 'ring-rose-500/30');
-          }
-        });
-      }
       ['addAdminModal', closeAddAdminModal],
       ['addDoctorModal', closeAddDoctorModal],
       ['paModal', closePAModal],
@@ -7066,5 +7052,20 @@ function openResetTargetCredentials(reqId, accountKeyOrUsername) {
         closeFn();
       }
     });
+
+    const confirmPassword = document.getElementById('paModalPassword');
+    if (confirmPassword) {
+      confirmPassword.addEventListener('input', () => {
+        const val = confirmPassword.value.trim();
+        const errEl = document.getElementById('paModalPasswordError');
+        if (val.length > 0 && val.length < 8) {
+          if (errEl) errEl.classList.remove('hidden');
+          confirmPassword.classList.add('border-rose-500', 'ring-2', 'ring-rose-500/30');
+        } else {
+          if (errEl) errEl.classList.add('hidden');
+          confirmPassword.classList.remove('border-rose-500', 'ring-2', 'ring-rose-500/30');
+        }
+      });
+    }
   });
 })();
