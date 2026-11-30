@@ -751,6 +751,41 @@ const DOCTOR_ACCOUNTS = {
     paInstanceName: 'dr_saqib_pa',
     status: 'approved'
   },
+  'test_admin': {
+    username: 'test.admin',
+    passwordHash: hashPassword('TestAdmin#12345'),
+    role: 'admin',
+    name: 'Test Admin',
+    doctorId: null,
+    customRoleId: 'role_operations_admin'
+  },
+  'test_doctor': {
+    username: 'test.doctor',
+    doctorId: 'doc_saqib_saeed_bajwa',
+    passwordHash: hashPassword('TestDoctor#12345'),
+    role: 'doctor',
+    name: 'Prof. Dr. Saqib Bajwa',
+    phone: '03215058505',
+    specialty: 'Psychiatry & Behavioral Sciences',
+    customRoleId: 'role_consultant',
+    matchToken: 'Bajwa',
+    paInstanceName: 'dr_saqib_pa',
+    status: 'approved'
+  },
+  'test_pa': {
+    username: 'test.pa',
+    doctorId: 'doc_saqib_saeed_bajwa',
+    doctorName: 'Prof. Dr. Saqib Bajwa',
+    passwordHash: hashPassword('TestPA#123456'),
+    role: 'pa',
+    name: 'Test PA',
+    phone: '03215058505',
+    specialty: 'Psychiatry & Behavioral Sciences',
+    customRoleId: 'role_assistant',
+    matchToken: 'Bajwa',
+    paInstanceName: 'dr_saqib_pa',
+    status: 'approved'
+  },
   'pa_saqib': {
     username: 'pa.saqib',
     passwordHash: hashPassword(process.env.PA_SAQIB_PASSWORD || ''),
@@ -759,6 +794,41 @@ const DOCTOR_ACCOUNTS = {
     assignedDoctorId: 'doc_saqib_saeed_bajwa',
     doctorName: 'Prof. Dr. Saqib Bajwa',
     name: 'PA - Prof. Dr. Saqib Bajwa',
+    phone: '03215058505',
+    specialty: 'Psychiatry & Behavioral Sciences',
+    customRoleId: 'role_assistant',
+    matchToken: 'Bajwa',
+    paInstanceName: 'dr_saqib_pa',
+    status: 'approved'
+  },
+  'test_admin': {
+    username: 'test.admin',
+    passwordHash: hashPassword('TestAdmin#12345'),
+    role: 'admin',
+    name: 'Test Admin',
+    doctorId: null,
+    customRoleId: 'role_operations_admin'
+  },
+  'test_doctor': {
+    username: 'test.doctor',
+    doctorId: 'doc_saqib_saeed_bajwa',
+    passwordHash: hashPassword('TestDoctor#12345'),
+    role: 'doctor',
+    name: 'Prof. Dr. Saqib Bajwa',
+    phone: '03215058505',
+    specialty: 'Psychiatry & Behavioral Sciences',
+    customRoleId: 'role_consultant',
+    matchToken: 'Bajwa',
+    paInstanceName: 'dr_saqib_pa',
+    status: 'approved'
+  },
+  'test_pa': {
+    username: 'test.pa',
+    doctorId: 'doc_saqib_saeed_bajwa',
+    doctorName: 'Prof. Dr. Saqib Bajwa',
+    passwordHash: hashPassword('TestPA#123456'),
+    role: 'pa',
+    name: 'Test PA',
     phone: '03215058505',
     specialty: 'Psychiatry & Behavioral Sciences',
     customRoleId: 'role_assistant',
