@@ -4762,8 +4762,13 @@ app.put('/api/doctor-applications/:id', requireRole('superadmin', 'admin'), asyn
 app.get('/api/departments', async (req, res) => {
   try {
     const customDepts = await getSystemStore('CLINIC_DEPARTMENTS', null, false);
-    const allDepartments = Array.isArray(customDepts) && customDepts.length > 0 ? customDepts : CLINIC_DEPARTMENTS;
-  const departments = allDepartments.filter(d => d && d.is_active !== false);
+    const departments = Array.isArray(customDepts) && customDepts.length > 0 ? [...customDepts] : [...CLINIC_DEPARTMENTS];
+    const existingIds = new Set(departments.map(d => d.id));
+    for (const coreDept of CLINIC_DEPARTMENTS) {
+      if (!existingIds.has(coreDept.id)) {
+        departments.push({ ...coreDept, is_active: false });
+      }
+    }
     return res.json({ departments });
   } catch (err) {
     return res.status(500).json({ error: err.message });
