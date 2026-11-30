@@ -4968,7 +4968,23 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
           const hospital = (document.getElementById('newDoctorHospital')?.value || '').trim();
           const timings = (document.getElementById('newDoctorTimings')?.value || 'Mon–Sat 7:00 PM – 9:00 PM').trim();
           const fee = Number(document.getElementById('newDoctorFee')?.value || 3000) || 3000;
-          const cardImage = (document.getElementById('newDoctorImage')?.value || '').trim();
+          const imgFileInput = document.getElementById('newDoctorImageFile');
+          let cardImage = '';
+          if (imgFileInput && imgFileInput.files && imgFileInput.files[0]) {
+            const file = imgFileInput.files[0];
+            const validTypes = ['image/png', 'image/jpeg'];
+            const validExt = /\.(png|jpe?g)$/i.test(file.name || '');
+            if (!validTypes.includes(file.type) && !validExt) {
+              showToast('Only .png and .jpeg images are accepted', 'error');
+              return;
+            }
+            cardImage = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result || ''));
+              reader.onerror = () => reject(new Error('Failed to read image file'));
+              reader.readAsDataURL(file);
+            });
+          }
           const about = (document.getElementById('newDoctorAbout')?.value || '').trim();
           const res = await fetch('/api/team/doctors', {
             method: 'POST',
