@@ -1134,10 +1134,11 @@ async function syncPublicDoctorsDirectory() {
       }
     });
 
-    // Ensure zero time text remains anywhere inside any visible .doctor-timing-badge
+    // Ensure zero time text remains anywhere inside any visible .doctor-timing-badge or dropdown banner
     document.querySelectorAll('.doctor-timing-badge').forEach(btn => {
       btn.querySelectorAll('.doc-badge-sep, .doc-badge-time').forEach(el => el.remove());
     });
+    document.querySelectorAll('.doc-dropdown-time-text').forEach(el => el.remove());
 
     data.doctors.forEach(doc => {
       if (!doc || !doc.name) return;
@@ -1162,6 +1163,7 @@ async function syncPublicDoctorsDirectory() {
           const dropDot = art.querySelector('.doc-dropdown-dot');
           const dropStatus = art.querySelector('.doc-dropdown-status-text');
           const dropTime = art.querySelector('.doc-dropdown-time-text');
+          if (dropTime) dropTime.remove();
           const dropReason = art.querySelector('.doc-dropdown-reason');
 
           const isLeave = Boolean(doc.isOnLeaveToday);
@@ -1184,7 +1186,6 @@ async function syncPublicDoctorsDirectory() {
               if (dropBanner) dropBanner.className = 'doc-dropdown-status-banner flex items-center justify-between p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-bold mb-2';
               if (dropDot) dropDot.className = 'doc-dropdown-dot w-2 h-2 rounded-full bg-rose-500';
               if (dropStatus) dropStatus.textContent = 'On Leave Today';
-              if (dropTime) dropTime.textContent = 'OPD Off';
               if (dropReason) {
                 dropReason.textContent = doc.leaveReason || 'Doctor is on leave today.';
                 dropReason.classList.remove('hidden');
@@ -1203,7 +1204,6 @@ async function syncPublicDoctorsDirectory() {
               if (dropBanner) dropBanner.className = 'doc-dropdown-status-banner flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-bold mb-2';
               if (dropDot) dropDot.className = 'doc-dropdown-dot w-2 h-2 rounded-full bg-slate-400';
               if (dropStatus) dropStatus.textContent = 'Closed Today';
-              if (dropTime) dropTime.textContent = 'Sunday';
               if (dropReason) dropReason.classList.add('hidden');
             } else {
               // Doctor is available: live green button
@@ -1219,7 +1219,6 @@ async function syncPublicDoctorsDirectory() {
               if (dropBanner) dropBanner.className = 'doc-dropdown-status-banner flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold mb-2';
               if (dropDot) dropDot.className = 'doc-dropdown-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
               if (dropStatus) dropStatus.textContent = 'Available Today';
-              if (dropTime) dropTime.textContent = timingStr;
               if (dropReason) dropReason.classList.add('hidden');
             }
           }
