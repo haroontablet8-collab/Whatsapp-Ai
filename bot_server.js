@@ -556,7 +556,7 @@ const DEFAULT_CLINIC_SETTINGS = { ...CLINIC_DEFAULTS };
 const AUTH_COOKIE_NAME = 'clinic_portal_session';
 const CSRF_COOKIE_NAME = 'clinic_csrf_token';
 const PRIVILEGED_SESSION_TTL_SECONDS = 8 * 60 * 60; // 8 hours for clinical/admin sessions
-const MIN_PASSWORD_LENGTH = 12;
+const MIN_PASSWORD_LENGTH = 8;
 
 // Strong persistent session secret; uses environment variable or secure dynamic secret
 const SESSION_SECRET = process.env.SESSION_SECRET || (
@@ -1076,6 +1076,8 @@ app.use('/api', (req, res, next) => {
 });
 
 async function requireAuth(req, res, next) {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Pragma', 'no-cache');
   const user = await getAuthUser(req);
   if (!user) return res.status(401).json({ error: 'Authentication required. Please log in.' });
   req.authUser = user;
@@ -1085,6 +1087,8 @@ async function requireAuth(req, res, next) {
 function requireRole(...allowedRoles) {
   const roles = allowedRoles.flat();
   return async (req, res, next) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Pragma', 'no-cache');
     const user = req.authUser || await getAuthUser(req);
     if (!user) return res.status(401).json({ error: 'Authentication required. Please log in.' });
     if (!roles.includes(user.role)) {
@@ -1589,10 +1593,19 @@ async function getActiveDoctors() {
 
   // Build canonical pool starting from seed catalog, overlay DB rows, then exclude deactivated/deleted rows
   const merged = CLINIC_MASTER_FACULTY.map(m => ({ ...m, canonicalId: m.id }));
+  const canonicalMergePriority = new Map();
   dbDocs.forEach(d => {
-    const matchedSeed = resolveCanonicalDoctor(d.canonical_id || d.id || d.name, merged);
+    const matchedByStoredId = resolveCanonicalDoctor(d.canonical_id || d.id, merged);
+    const matchedByName = resolveCanonicalDoctor(d.name, merged);
+    const matchedSeed = matchedByStoredId || matchedByName;
     if (matchedSeed) {
       const idx = merged.indexOf(matchedSeed);
+      const storedId = String(d.canonical_id || d.id || '').toLowerCase();
+      const canonicalId = String(matchedSeed.canonicalId || matchedSeed.id || '').toLowerCase();
+      const mergePriority = storedId === canonicalId ? 3 : (matchedByStoredId ? 2 : 1);
+      const previousPriority = canonicalMergePriority.get(canonicalId) || 0;
+      if (mergePriority < previousPriority) return;
+      canonicalMergePriority.set(canonicalId, mergePriority);
       const staleTiming = !d.timings || /^7:00 PMs*[–-]s*9:00 PMs*(?:Daily|\(Mon\s*[–-]\s*Sat\))$/i.test(String(d.timings).trim());
       merged[idx] = {
         ...matchedSeed,
@@ -1621,7 +1634,8 @@ async function getActiveDoctors() {
   Object.keys(metaMap).forEach(mKey => {
     const m = metaMap[mKey];
     if (!m || !m.name || m.is_active === false) return;
-    if (!resolveCanonicalDoctor(m.canonicalId || mKey || m.name, merged)) {
+    const matchedMeta = resolveCanonicalDoctor(m.canonicalId || mKey, merged) || resolveCanonicalDoctor(m.name, merged);
+    if (!matchedMeta) {
       const cId = m.canonicalId || `doc_${canonicalSlugFromName(m.name)}`;
       merged.push({
         id: cId,
@@ -1783,7 +1797,7 @@ async function getPublicClinicPayload() {
 }
 
 async function upsertDoctorRecord({ id, name, specialty, departmentId, department, hospital, qualifications, designation, phone, whatsappPhone, timings, fee, about, experienceYears, cardImage, posterImage, clinicHours }) {
-  const existingCanonical = resolveCanonicalDoctor(id || name, CLINIC_MASTER_FACULTY);
+  const existingCanonical = resolveCanonicalDoctor(id, CLINIC_MASTER_FACULTY) || resolveCanonicalDoctor(name, CLINIC_MASTER_FACULTY);
   const trimmedName = String(name || '').trim();
   const cleanName = trimmedName
     ? (/^(prof\.?|professor|asst\.?\s*prof\.?)\s+/i.test(trimmedName) || /^dr\.?\s+/i.test(trimmedName) ? trimmedName : 'Dr. ' + trimmedName)
@@ -4136,6 +4150,8 @@ app.post('/auth', authLimiter, async (req, res) => {
 });
 
 app.post('/api/login', authLimiter, async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Pragma', 'no-cache');
   try {
   const { username, password } = req.body || {};
   const found = await findAccountByLogin(username, password);
@@ -4174,6 +4190,8 @@ app.post('/api/login', authLimiter, async (req, res) => {
 });
 
 app.get('/api/me', async (req, res) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Pragma', 'no-cache');
   const user = await getAuthUser(req);
   if (!user) return res.json({ authenticated: false });
   const cookies = parseCookies(req);
