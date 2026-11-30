@@ -1146,15 +1146,72 @@ async function syncPublicDoctorsDirectory() {
 
     // Ensure zero time text remains anywhere inside any visible .doctor-timing-badge or dropdown banner
     const deptPillsContainer = document.getElementById('public-departments-pills');
-    if (deptPillsContainer && Array.isArray(data.departments) && data.departments.length > 0) {
-      deptPillsContainer.innerHTML = data.departments
-        .filter(d => d && d.is_active !== false)
-        .map(d => {
-          const safeId = encodeURIComponent(d.id || '');
-          const safeName = String(d.shortName || d.name || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-          return `<a class="px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all" href="services.html?dept=${safeId}">${safeName}</a>`;
-        })
+    const activeDeptsList = Array.isArray(data.departments) ? data.departments.filter(d => d && d.is_active !== false) : [];
+    const escHtml = (s) => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    if (deptPillsContainer && activeDeptsList.length > 0) {
+      deptPillsContainer.innerHTML = activeDeptsList
+        .map(d => `<a class="px-3.5 py-1.5 rounded-full bg-secondary/30 text-primary hover:bg-primary hover:text-white transition-all" href="services.html?dept=${encodeURIComponent(d.id || '')}">${escHtml(d.shortName || d.name)}</a>`)
         .join('');
+    }
+    const deptGridContainer = document.getElementById('public-departments-grid');
+    if (deptGridContainer && activeDeptsList.length > 0) {
+      const existingGridHrefs = new Set(
+        Array.from(deptGridContainer.querySelectorAll('a[href*="services.html?dept="]'))
+          .map(a => (a.getAttribute('href') || '').split('dept=')[1] || '')
+      );
+      activeDeptsList.forEach(d => {
+        if (!d.id || existingGridHrefs.has(d.id)) return;
+        const card = document.createElement('div');
+        card.className = 'p-6 rounded-2xl bg-white border border-secondary/60 shadow-xs hover:shadow-md transition space-y-3 flex flex-col justify-between';
+        card.innerHTML = `
+          <div class="space-y-2">
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-teal-50 text-teal-900 border border-teal-200 inline-block">${escHtml(d.badge || d.name)}</span>
+            <h4 class="text-base font-serif font-bold text-primary">${escHtml(d.name)}</h4>
+            <p class="text-xs text-primary/75 leading-relaxed">${escHtml(d.description || 'Specialized clinical care.')}</p>
+          </div>
+          <div class="pt-3 border-t border-secondary/40 flex items-center justify-between">
+            <div>
+              <span class="text-[10px] font-bold uppercase text-primary/50 block">Department</span>
+              <span class="text-xs font-bold text-primary">Consultants Clinic</span>
+            </div>
+            <a href="services.html?dept=${encodeURIComponent(d.id)}" class="px-3 py-1.5 rounded-lg bg-secondary/40 text-primary text-[11px] font-bold hover:bg-primary hover:text-white transition">View &rarr;</a>
+          </div>
+        `;
+        deptGridContainer.appendChild(card);
+      });
+    }
+    const deptTabBar = document.getElementById('deptTabBar');
+    if (deptTabBar && activeDeptsList.length > 0) {
+      activeDeptsList.forEach(d => {
+        if (!d.id) return;
+        if (!deptTabBar.querySelector(`[data-dept-tab="${CSS.escape(d.id)}"]`)) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('data-dept-tab', d.id);
+          btn.className = 'dept-tab-btn px-4 py-2 rounded-full text-xs font-bold transition-all whitespace-nowrap bg-secondary/30 text-primary hover:bg-secondary/60';
+          btn.textContent = d.name;
+          deptTabBar.appendChild(btn);
+        }
+        if (!document.getElementById(`dept-${d.id}`)) {
+          const mainEl = document.querySelector('main') || deptTabBar.closest('div.sticky')?.nextElementSibling;
+          if (mainEl) {
+            const sec = document.createElement('section');
+            sec.id = `dept-${d.id}`;
+            sec.className = 'dept-section bg-white rounded-3xl border border-secondary/60 shadow-sm p-6 sm:p-8 space-y-4';
+            sec.innerHTML = `
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-secondary/40 pb-4">
+                <div>
+                  <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-teal-50 text-teal-900 border border-teal-200 inline-block mb-2">${escHtml(d.badge || d.name)}</span>
+                  <h2 class="text-2xl font-serif font-bold text-primary">${escHtml(d.name)}</h2>
+                </div>
+                <a href="appointment.html" class="px-4 py-2 rounded-full bg-primary text-white text-xs font-bold hover:bg-primary-light transition">Book Consultation</a>
+              </div>
+              <p class="text-sm text-primary/80 leading-relaxed">${escHtml(d.description || 'Specialized clinical care.')}</p>
+            `;
+            mainEl.appendChild(sec);
+          }
+        }
+      });
     }
     document.querySelectorAll('.doctor-timing-badge').forEach(btn => {
       btn.querySelectorAll('.doc-badge-sep, .doc-badge-time').forEach(el => el.remove());
