@@ -29,6 +29,10 @@
       "dest": "/robots.txt"
     },
     {
+      "src": "^/(?!maintenance\\.html$|assets/).*$",
+      "dest": "/maintenance.html"
+    },
+    {
       "src": "^/(?:about(?:\\.html)?)$",
       "status": 301,
       "headers": { "Location": "/#about" }
