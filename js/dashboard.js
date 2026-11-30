@@ -1022,7 +1022,7 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
         }
       } catch (e) {}
       const isPA = STATE.role === 'pa';
-      const sections = ['schedule', 'prescriptions', 'applications', 'appointments', 'patients', 'invoices', 'pa', 'chats', 'team', 'audit', 'error-logs', 'whatsapp-logs', 'settings'];
+      const sections = ['schedule', 'prescriptions', 'applications', 'appointments', 'patients', 'invoices', 'pa', 'chats', 'team', 'departments', 'audit', 'error-logs', 'whatsapp-logs', 'settings'];
       sections.forEach(s => {
         const secElem = document.getElementById('section-' + s);
         const navElem = document.getElementById('nav-' + s);
@@ -1031,7 +1031,7 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
         }
         if (navElem) {
           const shouldHide = (
-            (['pa', 'chats', 'audit', 'error-logs', 'whatsapp-logs'].includes(s) && !isSuperOrAdmin) ||
+            (['pa', 'chats', 'audit', 'error-logs', 'whatsapp-logs', 'departments'].includes(s) && !isSuperOrAdmin) ||
             (s === 'applications' && !isSuperOrAdmin) ||
             (s === 'team' && !isSuperOrAdmin && !isDoctorRole) ||
             (isPA && ['prescriptions', 'invoices', 'settings', 'team'].includes(s))
