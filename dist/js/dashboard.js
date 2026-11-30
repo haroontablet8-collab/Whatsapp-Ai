@@ -5532,6 +5532,9 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
     /* MEMBER CREDENTIALS & PROFILE EDIT MODAL           */
     /* ================================================= */
     function openEditMemberModal(type, memberId) {
+      if (type === 'doctor') {
+        return openAddDoctorModal(memberId);
+      }
       if (!['superadmin', 'admin', 'doctor'].includes(STATE.role)) return;
       const modal = document.getElementById('editMemberModal');
       const typeEl = document.getElementById('editMemberType');
