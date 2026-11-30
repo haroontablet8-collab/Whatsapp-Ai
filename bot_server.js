@@ -5636,12 +5636,34 @@ async function getDoctorSlotsForDate(doctorName, dateStr) {
         if (doctorMatches(a.doctor_name, cleanDoc) && a.appointment_time) {
           const norm = normalizeTimeToPg(a.appointment_time).slice(0, 5);
           if (!bookedSlots.includes(norm)) bookedSlots.push(norm);
+          // Enforce 30-minute buffer after every existing booking (block [T, T + 30))
+          const apptMins = parseTimeToMinutes(norm);
+          if (apptMins !== null) {
+            allSlots.forEach(s => {
+              const sMins = parseTimeToMinutes(s);
+              if (sMins !== null && sMins >= apptMins && sMins < apptMins + 30) {
+                if (!bookedSlots.includes(s)) bookedSlots.push(s);
+              }
+            });
+          }
         }
       });
     }
   }
 
-  const openSlots = allSlots.filter(s => !bookedSlots.includes(s));
+  // On today's date, also exclude slots at or before the current Karachi time
+  const todayKarachi = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
+  let openSlots = allSlots.filter(s => !bookedSlots.includes(s));
+  if (targetDate === todayKarachi) {
+    const nowTimeStr = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit', hour12: false });
+    const nowMins = parseTimeToMinutes(nowTimeStr);
+    if (nowMins !== null) {
+      openSlots = openSlots.filter(s => {
+        const sMins = parseTimeToMinutes(s);
+        return sMins === null || sMins > nowMins;
+      });
+    }
+  }
   return {
     doctor: cleanDoc,
     date: targetDate,
