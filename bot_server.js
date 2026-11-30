@@ -4283,6 +4283,9 @@ app.get(['/dashboard', '/dashboard.html'], async (req, res) => {
   if (!user) {
     return res.redirect('/login');
   }
+  if (user.role === 'tester') {
+    return res.redirect('/preview');
+  }
   const html = getDashboardHtml();
   if (html) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
