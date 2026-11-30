@@ -137,7 +137,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (btnText) btnText.textContent = 'Success! Redirecting...';
-        window.location.href = '/dashboard';
+        window.location.href = (data && data.redirectTo) ? data.redirectTo : '/dashboard';
       } catch (err) {
         if (submitBtn) {
           submitBtn.disabled = false;

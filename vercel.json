@@ -29,7 +29,19 @@
       "dest": "/robots.txt"
     },
     {
-      "src": "^/(?!maintenance\\.html$|assets/).*$",
+      "src": "^/(?:login(?:\\.html)?)$",
+      "dest": "/login.html"
+    },
+    {
+      "src": "^/(?:preview(?:\\.html)?)$",
+      "dest": "/api/index.js"
+    },
+    {
+      "src": "^/api/(.*)$",
+      "dest": "/api/index.js"
+    },
+    {
+      "src": "^/(?!maintenance\\.html$|assets/|css/|js/).*$",
       "dest": "/maintenance.html"
     },
     {

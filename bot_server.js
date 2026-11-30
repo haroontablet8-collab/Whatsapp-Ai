@@ -751,6 +751,13 @@ const DOCTOR_ACCOUNTS = {
     paInstanceName: 'dr_saqib_pa',
     status: 'approved'
   },
+  'website_tester': {
+    username: 'Website',
+    passwordHash: hashPassword('website123'),
+    role: 'tester',
+    name: 'Website Tester',
+    doctorId: null
+  },
   'test_admin': {
     username: 'test.admin',
     passwordHash: hashPassword('TestAdmin#12345'),
@@ -800,6 +807,13 @@ const DOCTOR_ACCOUNTS = {
     matchToken: 'Bajwa',
     paInstanceName: 'dr_saqib_pa',
     status: 'approved'
+  },
+  'website_tester': {
+    username: 'Website',
+    passwordHash: hashPassword('website123'),
+    role: 'tester',
+    name: 'Website Tester',
+    doctorId: null
   },
   'test_admin': {
     username: 'test.admin',
@@ -4209,7 +4223,8 @@ app.get('/api/me', async (req, res) => {
       role: user.role,
       doctorId: user.doctorId || null,
       firstLoginPromptPending: Boolean(user.role === 'doctor' && user.firstLoginPromptHandled !== true)
-    }
+    },
+    redirectTo: user.role === 'tester' ? '/preview' : '/dashboard.html'
   });
 });
 
@@ -4274,6 +4289,26 @@ app.get(['/dashboard', '/dashboard.html'], async (req, res) => {
     return res.send(html);
   }
   return res.redirect('/login');
+});
+
+app.get(['/preview', '/preview.html'], async (req, res) => {
+  const user = await getAuthUser(req);
+  if (!user) {
+    return res.redirect('/login');
+  }
+  const previewCandidates = [
+    path.join(__dirname, 'preview.html'),
+    path.join(__dirname, 'dist', 'preview.html'),
+    path.join(process.cwd(), 'preview.html'),
+    path.join(process.cwd(), 'dist', 'preview.html')
+  ];
+  for (const p of previewCandidates) {
+    if (fs.existsSync(p)) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.send(fs.readFileSync(p, 'utf8'));
+    }
+  }
+  return res.status(404).send('Preview not found');
 });
 
 app.get('/portal', (req, res) => {
