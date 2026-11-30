@@ -4899,6 +4899,36 @@ app.post('/api/team/doctors', requireRole('superadmin', 'admin'), async (req, re
   }
 });
 
+app.put('/api/team/doctors/:id', requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    const targetId = decodeURIComponent(req.params.id);
+    const { name, specialty, departmentId, department, hospital, qualifications, designation, phone, whatsappPhone, timings, fee, about, experienceYears, cardImage, posterImage } = req.body || {};
+    if (!name) return res.status(400).json({ error: 'Doctor name is required' });
+    const doc = await upsertDoctorRecord({
+      id: targetId,
+      name: name.trim(),
+      specialty: (specialty || department || 'Specialist Consultant').trim(),
+      departmentId,
+      department,
+      hospital,
+      qualifications: qualifications || '',
+      designation,
+      phone: (phone || CLINIC_DEFAULTS.primaryPhoneRaw).trim(),
+      whatsappPhone: (whatsappPhone || phone || CLINIC_DEFAULTS.primaryPhoneRaw).trim(),
+      timings: timings || CLINIC_DEFAULTS.specialistHours,
+      fee,
+      about: about || '',
+      experienceYears,
+      cardImage,
+      posterImage
+    });
+    await logAudit(req.authUser, 'Updated Doctor Profile', `${name.trim()}`);
+    return res.json({ success: true, doctor: doc });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 app.delete('/api/team/doctors/:id', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const target = decodeURIComponent(req.params.id);
