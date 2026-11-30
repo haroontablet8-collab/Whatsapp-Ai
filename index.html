@@ -744,6 +744,103 @@
           </div>
         </article>
 
+        <!-- Doctor: Dr. Arooj Anam -->
+        <article class="medical-card flex flex-col overflow-hidden">
+          <div class="aspect-[4/5] overflow-hidden relative bg-secondary/20">
+            <img src="assets/images/card_dr_arooj.jpg"
+                 alt="Dr. Arooj Anam - Consultant Gynaecologist &amp; Diagnostic Specialist"
+                 loading="lazy"
+                 class="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
+            <!-- Timing & Availability Dropdown Badge -->
+            <div class="doctor-timing-dropdown absolute top-3 left-3 z-20">
+              <button type="button" data-action="toggle-timing-dropdown" data-doctor-name="Dr. Arooj Anam" class="doctor-timing-badge bg-emerald-50/95 hover:bg-emerald-100/90 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-emerald-950 border border-emerald-300 shadow flex items-center gap-1.5 cursor-pointer hover:shadow-md transition-all active:scale-95 group z-10" title="Click to view live status &amp; schedule">
+                <span class="doc-status-dot pulse-available"></span>
+                <span class="doc-badge-status text-emerald-700 font-bold text-[11px]">Available</span>
+                <svg class="doc-chevron w-3 h-3 text-emerald-700 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+              
+              <!-- Dropdown Menu -->
+              <div class="doctor-dropdown-menu hidden absolute top-full left-0 mt-1.5 w-60 max-w-[calc(100%-1rem)] bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-100 p-3 text-xs z-30 transition-all select-none">
+                <div class="doc-dropdown-status-banner flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold mb-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="doc-dropdown-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="doc-dropdown-status-text text-[11px]">Available Today</span>
+                  </div>
+                </div>
+                <p class="doc-dropdown-reason text-[10px] text-rose-600 font-medium mb-1.5 hidden"></p>
+                <div class="text-[11px] space-y-1 mb-2.5 text-slate-600 px-0.5">
+                  <div class="flex justify-between items-center py-0.5 border-b border-slate-100">
+                    <span class="font-medium text-slate-500">Days:</span>
+                    <span class="font-bold text-slate-800">Monday – Saturday</span>
+                  </div>
+                  <div class="flex justify-between items-center py-0.5 border-b border-slate-100">
+                    <span class="font-medium text-slate-500">Timings:</span>
+                    <span class="font-bold text-primary">7:00 PM – 9:00 PM</span>
+                  </div>
+                  <div class="flex justify-between items-center py-0.5">
+                    <span class="font-medium text-slate-500">Sunday:</span>
+                    <span class="font-semibold text-rose-500">Closed</span>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-1.5 pt-1 border-t border-slate-100">
+                  <button type="button" data-action="open-weekly-schedule" data-doctor-name="Dr. Arooj Anam" class="w-full text-center py-1.5 px-2 rounded-xl bg-secondary/15 hover:bg-secondary/25 text-primary font-bold text-[11px] transition flex items-center justify-center gap-1">
+                    <span>📅</span> View Weekly Schedule
+                  </button>
+                  <a href="appointment.html?doctor=Dr.%20Arooj%20Anam" class="w-full text-center py-1.5 px-2 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-[11px] shadow-sm transition">
+                    Book Consultation
+                  </a>
+                </div>
+              </div>
+            </div>
+            <div class="absolute top-3 right-3 bg-primary text-white text-[11px] font-bold px-3 py-1 rounded-full shadow">
+              LGH / PGMI
+            </div>
+          </div>
+          
+          <div class="p-6 flex flex-col flex-grow">
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              <span class="badge-specialty">Gynaecology</span>
+              <span class="badge-hospital">LGH / PGMI</span>
+            </div>
+            
+            <h3 class="text-xl font-serif font-bold text-primary">Dr. Arooj Anam</h3>
+            <p class="text-xs font-bold text-accent mt-0.5 mb-2">MBBS, FCPS &bull; Assistant Professor</p>
+            <p class="text-xs font-semibold text-primary/70 mb-3">Consultant Gynaecologist &amp; Diagnostic Specialist</p>
+            
+            <p class="text-sm text-primary/75 mb-4 leading-relaxed line-clamp-3">
+              Dedicated to women's reproductive health, prenatal diagnostics, obstetric ultrasounds, and high-risk pregnancy management.
+            </p>
+
+            <div class="mt-auto space-y-2 pt-2 border-t border-secondary/40">
+              <button type="button"
+                      data-action="open-poster"
+                      data-doctor-poster="assets/images/plate_dr_arooj_anam.jpg"
+                      data-doctor-name="Dr. Arooj Anam"
+                      data-doctor-title="Consultant Gynaecologist & Assistant Professor"
+                      data-doctor-hospital="Lahore General Hospital / PGMI / Ameer ud Din Medical College"
+                      data-doctor-details="Expertise: Obstetrics & Gynaecology, High-Risk Pregnancy Care, Diagnostic Ultrasounds for Women, Infertility Consultations. Timings: Mon–Sat 7:00 PM – 9:00 PM."
+                      data-doctor-timings="Mon–Sat 7:00 PM – 9:00 PM"
+                      data-doctor-phone="03210420707"
+                      class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5">
+                <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                View Credentials &amp; Timings
+              </button>
+              <a href="https://wa.me/923210420707?text=Hello%2C%20I%20would%20like%20to%20get%20info%20regarding%20Dr.%20Arooj%20Anam%20at%20Consultants%20Clinic.%20My%20query%3A%20"
+                 target="_blank" rel="noopener noreferrer"
+                 class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm">
+                <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
+                Talk with Dr. Arooj Anam
+              </a>
+              <a class="w-full py-2.5 px-4 rounded-xl bg-primary hover:bg-primary-light text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm"
+                 href="appointment.html?doctor=Dr.%20Arooj%20Anam">
+                Book Consultation Online
+              </a>
+            </div>
+          </div>
+        </article>
+
         <!-- Doctor 6: Dr. Suleman Amin -->
         <article class="medical-card flex flex-col overflow-hidden">
           <div class="aspect-[4/5] overflow-hidden relative bg-secondary/20">
@@ -994,9 +1091,9 @@
 
           <div class="lg:col-span-5 flex justify-center items-center">
             <div class="w-full max-w-md rounded-2xl overflow-hidden shadow-xl border-4 border-white aspect-[4/3] relative bg-slate-900 flex items-center justify-center">
-              <img src="assets/images/card_dr_safia.jpg"
-                   data-fallback-src="assets/images/dr_safia_portrait.jpg"
-                   alt="Modern Ultrasound Suite Lahore - Dr. Safia Ashraf"
+              <img src="assets/images/ultrasound_equipment.jpg"
+                   data-fallback-src="assets/images/card_dr_safia.jpg"
+                   alt="Modern 3D/4D Doppler Ultrasound Diagnostic Equipment - Consultants Clinic Lahore"
                    loading="lazy"
                    class="w-full h-full object-cover object-center" />
               <div class="absolute inset-x-3 bottom-3 sm:inset-x-4 sm:bottom-4 bg-white/92 backdrop-blur-md rounded-2xl p-4 sm:p-5 shadow-lg border border-white/80 text-center space-y-1">

@@ -251,6 +251,28 @@ const CLINIC_MASTER_FACULTY = [
     is_active: true
   },
   {
+    id: 'doc_arooj_anam',
+    legacyIds: ['doc_dr_arooj'],
+    name: 'Dr. Arooj Anam',
+    shortName: 'Dr. Arooj Anam',
+    aliases: ['Dr. Arooj Anam', 'Dr. Arooj', 'Arooj Anam'],
+    specialty: 'Gynaecology & Diagnostic Ultrasounds',
+    departmentId: 'gynaecology',
+    department: 'Gynaecology & Gynae-Oncology',
+    hospital: 'LGH / PGMI / Ameer ud Din Medical College',
+    designation: 'Consultant Gynaecologist & Diagnostic Specialist',
+    qualifications: 'MBBS, FCPS • Assistant Professor',
+    phone: '03210420707',
+    whatsappPhone: '03210420707',
+    timings: 'Mon–Sat 7:00 PM – 9:00 PM',
+    fee: 3000,
+    cardImage: 'assets/images/card_dr_arooj.jpg',
+    posterImage: 'assets/images/plate_dr_arooj_anam.jpg',
+    about: 'Dedicated to women\'s reproductive health, prenatal diagnostics, obstetric ultrasounds, infertility consultations, and high-risk pregnancy management.',
+    experienceYears: 10,
+    is_active: true
+  },
+  {
     id: 'doc_suleman_amin',
     legacyIds: ['doc_dr_suleman'],
     name: 'Dr. Suleman Amin',

@@ -173,7 +173,7 @@ async function main() {
     const freshCookieHdr = `clinic_portal_session=${encodeURIComponent(freshCookies.clinic_portal_session)}; clinic_csrf_token=${encodeURIComponent(freshCookies.clinic_csrf_token)}`;
 
     console.log('\n=== 2b. Test Accounts Removed, Names/Timings & Doctor One-Time Reset Notifications ===');
-    for (const badUser of ['superadmin', 'dr.ahmed', 'dr.arooj']) {
+    for (const badUser of ['superadmin', 'dr.ahmed']) {
       const badLogin = await req(port, {
         method: 'POST',
         path: '/api/login',

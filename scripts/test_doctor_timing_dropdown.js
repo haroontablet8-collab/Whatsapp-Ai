@@ -34,13 +34,13 @@ assert(!indexHtml.includes('doc-badge-time'), 'Outside badge must not render doc
 assert(!indexHtml.includes('doc-badge-sep'), 'Outside badge must not render doc-badge-sep in index.html');
 
 const dropdownMatches = indexHtml.match(/class="doctor-timing-dropdown/g);
-assert(dropdownMatches && dropdownMatches.length === 7, `Expected 7 doctor-timing-dropdown, got ${dropdownMatches ? dropdownMatches.length : 0}`);
+assert(dropdownMatches && dropdownMatches.length === 8, `Expected 8 doctor-timing-dropdown, got ${dropdownMatches ? dropdownMatches.length : 0}`);
 
 const chevronMatches = indexHtml.match(/class="doc-chevron/g);
-assert(chevronMatches && chevronMatches.length === 7, `Expected 7 doc-chevron, got ${chevronMatches ? chevronMatches.length : 0}`);
+assert(chevronMatches && chevronMatches.length === 8, `Expected 8 doc-chevron, got ${chevronMatches ? chevronMatches.length : 0}`);
 
 const menuMatches = indexHtml.match(/class="doctor-dropdown-menu/g);
-assert(menuMatches && menuMatches.length === 7, `Expected 7 doctor-dropdown-menu, got ${menuMatches ? menuMatches.length : 0}`);
+assert(menuMatches && menuMatches.length === 8, `Expected 8 doctor-dropdown-menu, got ${menuMatches ? menuMatches.length : 0}`);
 
 console.log('✓ index.html has all 7 doctor dropdowns, downward chevron arrows, and menus');
 
