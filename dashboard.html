@@ -2112,10 +2112,14 @@
           <input type="text" id="invModalService" value="Psychiatric Consultation" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white outline-none focus:ring-2 focus:ring-blue-500 font-medium" />
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="block text-slate-700 font-semibold text-xs mb-1">Total Fee (PKR) *</label>
             <input type="number" id="invModalTotalFee" min="0" step="100" value="4000" data-oninput="calculateInvoiceModalMath()" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white outline-none focus:ring-2 focus:ring-blue-500 font-bold" />
+          </div>
+          <div>
+            <label class="block text-slate-700 font-semibold text-xs mb-1">Discount (PKR)</label>
+            <input type="number" id="invModalDiscount" min="0" step="50" value="0" data-oninput="calculateInvoiceModalMath()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs bg-white outline-none focus:ring-2 focus:ring-blue-500 font-bold text-emerald-700" />
           </div>
           <div>
             <label class="block text-slate-700 font-semibold text-xs mb-1">Amount Paid Now (PKR)</label>
@@ -2141,6 +2145,10 @@
 
         <!-- Live Preview Card -->
         <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-500">Discount:</span>
+            <span class="font-bold text-emerald-700" id="invModalPreviewDiscount">Rs. 0</span>
+          </div>
           <div class="flex items-center justify-between text-xs">
             <span class="text-slate-500">Total Payable:</span>
             <span class="font-bold text-slate-800" id="invModalPreviewTotal">Rs. 4,000</span>

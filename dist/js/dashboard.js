@@ -6537,24 +6537,30 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
     }
 
     function calculateInvoiceModalMath() {
-      const totalFee = parseFloat(document.getElementById('invModalTotalFee')?.value) || 0;
+      const grossFee = parseFloat(document.getElementById('invModalTotalFee')?.value) || 0;
+      const discountVal = Math.max(0, parseFloat(document.getElementById('invModalDiscount')?.value) || 0);
+      const totalFee = Math.max(0, grossFee - discountVal);
+      const discountVal = Math.max(0, parseFloat(document.getElementById('invModalDiscount')?.value) || 0);
+      const netPayable = Math.max(0, totalFee - discountVal);
       const paidVal = parseFloat(document.getElementById('invModalPaidNow')?.value) || 0;
-      const dueVal = Math.max(0, totalFee - paidVal);
+      const dueVal = Math.max(0, netPayable - paidVal);
 
+      const previewDiscount = document.getElementById('invModalPreviewDiscount');
       const previewTotal = document.getElementById('invModalPreviewTotal');
       const previewPaid = document.getElementById('invModalPreviewPaid');
       const previewDue = document.getElementById('invModalPreviewDue');
       const previewBadge = document.getElementById('invModalPreviewStatusBadge');
 
-      if (previewTotal) previewTotal.textContent = `Rs. ${totalFee.toLocaleString()}`;
+      if (previewDiscount) previewDiscount.textContent = discountVal > 0 ? `-Rs. ${discountVal.toLocaleString()}` : 'Rs. 0';
+      if (previewTotal) previewTotal.textContent = `Rs. ${netPayable.toLocaleString()}`;
       if (previewPaid) previewPaid.textContent = `Rs. ${paidVal.toLocaleString()}`;
       if (previewDue) previewDue.textContent = `Rs. ${dueVal.toLocaleString()}`;
 
       if (previewBadge) {
-        if (paidVal >= totalFee && totalFee > 0) {
+        if (paidVal >= netPayable && netPayable > 0) {
           previewBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800';
           previewBadge.textContent = 'Paid in Full';
-        } else if (paidVal > 0 && paidVal < totalFee) {
+        } else if (paidVal > 0 && paidVal < netPayable) {
           previewBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800';
           previewBadge.textContent = 'Part Paid';
         } else {
@@ -6617,7 +6623,9 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
       }
 
       const service = document.getElementById('invModalService')?.value.trim() || 'Psychiatric Consultation';
-      const totalFee = parseFloat(document.getElementById('invModalTotalFee')?.value) || 0;
+      const grossFee = parseFloat(document.getElementById('invModalTotalFee')?.value) || 0;
+      const discountVal = Math.max(0, parseFloat(document.getElementById('invModalDiscount')?.value) || 0);
+      const totalFee = Math.max(0, grossFee - discountVal);
       const paidNow = parseFloat(document.getElementById('invModalPaidNow')?.value) || 0;
       const dueAmount = Math.max(0, totalFee - paidNow);
       const paymentMethod = document.getElementById('invModalPaymentMethod')?.value || 'Cash';
