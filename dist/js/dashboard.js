@@ -4534,7 +4534,6 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
 
     async function openAddDoctorModal() {
       document.getElementById('newDoctorName').value = '';
-      document.getElementById('newDoctorSpecialty').value = '';
       document.getElementById('newDoctorPhone').value = '';
       if (!STATE.departments || !STATE.departments.length) {
         await loadClinicDepartments();
@@ -5136,10 +5135,10 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
         } else {
           const rawName = document.getElementById('newDoctorName').value.trim();
           const name = /^(prof\.?\s*)?dr\.?\s+/i.test(rawName) ? rawName : 'Dr. ' + rawName;
-          const specialty = document.getElementById('newDoctorSpecialty').value.trim();
           const deptSel = document.getElementById('newDoctorDepartment');
           const department = (deptSel?.value || '').trim();
           const departmentId = deptSel?.selectedOptions?.[0]?.getAttribute('data-dept-id') || '';
+          const specialty = department || 'Specialist Consultant';
           const phone = document.getElementById('newDoctorPhone').value.trim();
           const qualifications = (document.getElementById('newDoctorQualifications')?.value || '').trim();
           const hospital = (document.getElementById('newDoctorHospital')?.value || '').trim();
@@ -5162,11 +5161,28 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
               reader.readAsDataURL(file);
             });
           }
+          const brochureFileInput = document.getElementById('newDoctorBrochureFile');
+          let posterImage = '';
+          if (brochureFileInput && brochureFileInput.files && brochureFileInput.files[0]) {
+            const bFile = brochureFileInput.files[0];
+            const validTypes = ['image/png', 'image/jpeg'];
+            const validExt = /\.(png|jpe?g)$/i.test(bFile.name || '');
+            if (!validTypes.includes(bFile.type) && !validExt) {
+              showToast('Only .png and .jpeg images are accepted for brochure', 'error');
+              return;
+            }
+            posterImage = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result || ''));
+              reader.onerror = () => reject(new Error('Failed to read brochure file'));
+              reader.readAsDataURL(bFile);
+            });
+          }
           const about = (document.getElementById('newDoctorAbout')?.value || '').trim();
           const res = await fetch('/api/team/doctors', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name, specialty, department, departmentId, phone, qualifications, hospital, timings, fee, cardImage, about })
+            body: JSON.stringify({ name, specialty, department, departmentId, phone, qualifications, hospital, timings, fee, cardImage, posterImage, about })
           });
           if (!res.ok) throw new Error('Failed to add doctor');
           document.getElementById('addDoctorForm').reset();
