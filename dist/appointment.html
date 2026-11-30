@@ -147,7 +147,8 @@
             <div>
               <label for="appointment_date_input" class="block text-sm font-bold text-primary mb-2">Consultation date *</label>
               <div class="relative">
-                <input type="date" name="appointment_date" id="appointment_date_input" required class="w-full px-4 py-3.5 rounded-xl bg-background border border-secondary text-sm focus:outline-none focus:ring-2 focus:ring-accent font-medium transition-colors" />
+                <input type="date" name="appointment_date" id="appointment_date_input" required class="w-full px-4 py-3.5 rounded-xl bg-background border border-secondary text-sm focus:outline-none focus:ring-2 focus:ring-accent font-medium transition-colors text-transparent selection:bg-transparent" />
+                <span id="appointment_date_display" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-sm font-medium text-primary">DD/MM/YYYY</span>
                 <div id="date-check-spinner" class="hidden absolute right-12 top-1/2 -translate-y-1/2">
                   <svg class="animate-spin h-4 w-4 text-accent" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg>
                 </div>

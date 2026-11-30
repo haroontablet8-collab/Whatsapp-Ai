@@ -449,11 +449,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let latestAvailableSlots = [];
 
-    // Set minimum date to today (Asia/Karachi timezone)
+    // Set minimum date to today (Asia/Karachi timezone) and keep DD/MM/YYYY display
+    const dateDisplay = document.getElementById('appointment_date_display');
+    const syncDateDisplay = () => {
+      if (!dateInput || !dateDisplay) return;
+      const val = String(dateInput.value || '').trim();
+      const m = val.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      dateDisplay.textContent = m ? `${m[3]}/${m[2]}/${m[1]}` : 'DD/MM/YYYY';
+    };
     if (dateInput) {
       const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
       dateInput.min = todayStr;
       if (!dateInput.value) dateInput.value = todayStr;
+      syncDateDisplay();
+      dateInput.addEventListener('change', syncDateDisplay);
+      dateInput.addEventListener('input', syncDateDisplay);
     }
 
     // Auto-select doctor from URL parameter

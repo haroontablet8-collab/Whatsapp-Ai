@@ -988,7 +988,8 @@ const CSRF_EXEMPT_PATHS = new Set([
 
 app.use('/api', (req, res, next) => {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
-  if (CSRF_EXEMPT_PATHS.has(req.path) || req.path.startsWith('/webhook')) return next();
+  const fullPath = `/api${req.path}`;
+  if (CSRF_EXEMPT_PATHS.has(fullPath) || req.path.startsWith('/webhook')) return next();
 
   const cookies = parseCookies(req);
   if (!cookies[AUTH_COOKIE_NAME]) return next(); // Unauthenticated calls are blocked cleanly with 401 by requireAuth
