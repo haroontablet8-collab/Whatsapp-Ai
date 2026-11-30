@@ -4,6 +4,7 @@
   "description": "24/7 AI Receptionist & Triage WhatsApp Bot for Consultants Clinic Lahore",
   "main": "bot_server.js",
   "scripts": {
+    "build": "node scripts/build_public.js",
     "start": "node bot_server.js",
     "test": "node scripts/automated_smoke_test.js",
     "test:e2e": "playwright test",

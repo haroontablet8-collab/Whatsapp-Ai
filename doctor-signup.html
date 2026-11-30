@@ -16,9 +16,10 @@
   <link rel="icon" sizes="512x512" href="/assets/icons/icon-512.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <noscript><link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet"></noscript>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/dashboard.min.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="/js/portal-auth.js" defer></script>
   <style>
     :root {
       --brand-blue: #0a2f25;
@@ -119,20 +120,20 @@
 
       <!-- 5. Password & Confirm Password -->
       <div>
-        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Password (min 8 chars) <span class="text-rose-500">*</span></label>
+        <label for="docPassword" class="block text-xs font-semibold text-slate-600 mb-1.5">Password (min 12 chars) <span class="text-rose-500">*</span></label>
         <div class="relative">
-          <input type="password" id="docPassword" name="password" value="" minlength="8" required placeholder="Create a secure password" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brandBlue focus:border-brandBlue outline-none pr-10 bg-white" />
-          <button type="button" onclick="togglePassVisibility('docPassword')" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600">
+          <input type="password" id="docPassword" name="password" value="" minlength="12" required placeholder="Create a secure password (12+ chars)" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brandBlue focus:border-brandBlue outline-none pr-10 bg-white" />
+          <button type="button" data-toggle-password="docPassword" aria-label="Toggle password visibility" aria-pressed="false" class="absolute right-3 top-2.5 text-slate-600 hover:text-slate-800">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
           </button>
         </div>
       </div>
 
       <div>
-        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Confirm password <span class="text-rose-500">*</span></label>
+        <label for="docConfirmPassword" class="block text-xs font-semibold text-slate-600 mb-1.5">Confirm password <span class="text-rose-500">*</span></label>
         <div class="relative">
-          <input type="password" id="docConfirmPassword" name="confirm_password" value="" minlength="8" required placeholder="Re-enter password" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brandBlue focus:border-brandBlue outline-none pr-10 bg-white" />
-          <button type="button" onclick="togglePassVisibility('docConfirmPassword')" class="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600">
+          <input type="password" id="docConfirmPassword" name="confirm_password" value="" minlength="12" required placeholder="Re-enter password" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-brandBlue focus:border-brandBlue outline-none pr-10 bg-white" />
+          <button type="button" data-toggle-password="docConfirmPassword" aria-label="Toggle confirm password visibility" aria-pressed="false" class="absolute right-3 top-2.5 text-slate-600 hover:text-slate-800">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
           </button>
         </div>
@@ -167,11 +168,11 @@
           <div class="p-3.5 rounded-xl border border-blue-200 bg-blue-50/30 space-y-2.5 day-card" data-day="Mon">
             <div class="flex items-center justify-between">
               <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800">
-                <input type="checkbox" checked onchange="toggleDayActive(this)" class="w-4 h-4 text-brandBlue rounded day-toggle" />
+                <input type="checkbox" checked  class="w-4 h-4 text-brandBlue rounded day-toggle" />
                 <span>Monday</span>
                 <span class="day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Open</span>
               </label>
-              <button type="button" onclick="copyHoursToAllDays('Mon')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-bold flex items-center gap-1 transition-colors">
+              <button type="button" data-copy-day="Mon" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-bold flex items-center gap-1 transition-colors">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
                 <span>Use for all days</span>
               </button>
@@ -202,7 +203,7 @@
           <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5 day-card" data-day="Tue">
             <div class="flex items-center justify-between">
               <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800">
-                <input type="checkbox" checked onchange="toggleDayActive(this)" class="w-4 h-4 text-brandBlue rounded day-toggle" />
+                <input type="checkbox" checked  class="w-4 h-4 text-brandBlue rounded day-toggle" />
                 <span>Tuesday</span>
                 <span class="day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Open</span>
               </label>
@@ -233,7 +234,7 @@
           <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5 day-card" data-day="Wed">
             <div class="flex items-center justify-between">
               <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800">
-                <input type="checkbox" checked onchange="toggleDayActive(this)" class="w-4 h-4 text-brandBlue rounded day-toggle" />
+                <input type="checkbox" checked  class="w-4 h-4 text-brandBlue rounded day-toggle" />
                 <span>Wednesday</span>
                 <span class="day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Open</span>
               </label>
@@ -264,7 +265,7 @@
           <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5 day-card" data-day="Thu">
             <div class="flex items-center justify-between">
               <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800">
-                <input type="checkbox" checked onchange="toggleDayActive(this)" class="w-4 h-4 text-brandBlue rounded day-toggle" />
+                <input type="checkbox" checked  class="w-4 h-4 text-brandBlue rounded day-toggle" />
                 <span>Thursday</span>
                 <span class="day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Open</span>
               </label>
@@ -295,7 +296,7 @@
           <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5 day-card" data-day="Fri">
             <div class="flex items-center justify-between">
               <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800">
-                <input type="checkbox" checked onchange="toggleDayActive(this)" class="w-4 h-4 text-brandBlue rounded day-toggle" />
+                <input type="checkbox" checked  class="w-4 h-4 text-brandBlue rounded day-toggle" />
                 <span>Friday</span>
                 <span class="day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Open</span>
               </label>
@@ -326,7 +327,7 @@
           <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5 day-card opacity-80" data-day="Sat">
             <div class="flex items-center justify-between">
               <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800">
-                <input type="checkbox" onchange="toggleDayActive(this)" class="w-4 h-4 text-brandBlue rounded day-toggle" />
+                <input type="checkbox"  class="w-4 h-4 text-brandBlue rounded day-toggle" />
                 <span>Saturday</span>
                 <span class="day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Closed</span>
               </label>
@@ -357,7 +358,7 @@
           <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2.5 day-card" data-day="Sun">
             <div class="flex items-center justify-between">
               <label class="flex items-center gap-2 cursor-pointer text-sm font-bold text-slate-800">
-                <input type="checkbox" checked onchange="toggleDayActive(this)" class="w-4 h-4 text-brandBlue rounded day-toggle" />
+                <input type="checkbox" checked  class="w-4 h-4 text-brandBlue rounded day-toggle" />
                 <span>Sunday</span>
                 <span class="day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Open</span>
               </label>
@@ -386,6 +387,15 @@
         </div>
       </div>
 
+      <!-- Privacy & Terms Acknowledgement -->
+      <div id="signupStatusBanner" role="alert" aria-live="polite" class="hidden p-3.5 rounded-xl text-sm font-medium"></div>
+      <label for="signupPrivacyConsent" class="flex items-start gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer text-sm text-slate-700 mt-4">
+        <input type="checkbox" id="signupPrivacyConsent" name="privacy_accepted" required checked class="mt-0.5 w-5 h-5 rounded text-brandBlue shrink-0" />
+        <span>
+          I agree to the <a href="/privacy" target="_blank" rel="noopener noreferrer" class="font-bold underline text-brandBlue">Privacy Policy</a> and <a href="/terms" target="_blank" rel="noopener noreferrer" class="font-bold underline text-brandBlue">Terms of Medical Care</a> and confirm the submitted clinical credentials are accurate for administrative verification.
+        </span>
+      </label>
+
       <!-- Submit Button -->
       <div class="pt-4">
         <button type="submit" id="submitBtn" class="w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition-all text-sm flex items-center justify-center gap-2 cursor-pointer" style="background-color: #0a2f25 !important; color: #ffffff !important;">
@@ -396,7 +406,7 @@
           <p class="text-xs text-slate-500">
             Already have an account? <a href="login.html" class="text-brandBlue font-bold hover:underline">Sign in</a>
           </p>
-          <a href="doctors.html" class="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-900 font-semibold py-1">
+          <a href="/#doctors" class="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-900 font-semibold py-1">
             <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
             Find a doctor near you
           </a>
@@ -418,7 +428,7 @@
       </p>
       
       <div class="bg-slate-50 p-4 rounded-xl text-left border border-slate-200 text-xs space-y-1.5 text-slate-700">
-        <div><strong>Status:</strong> <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]">Pending Super Admin Approval</span></div>
+        <div><strong>Status:</strong> <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-xs">Pending Super Admin Approval</span></div>
         <div><strong>Direct Phone:</strong> <span id="submittedDirectPhone">—</span></div>
         <div><strong>WhatsApp:</strong> <span id="submittedWhatsappPhone">—</span></div>
         <div><strong>Specialty:</strong> <span id="submittedSpec">—</span></div>
@@ -426,234 +436,15 @@
       </div>
 
       <div class="flex flex-col gap-2 pt-2">
-        <a href="dashboard.html?role=superadmin" class="w-full py-2.5 px-4 bg-primary hover:bg-primary-light text-white font-bold rounded-xl text-xs text-center transition-colors shadow-xs">
-          Open Super Admin Review Queue &rarr;
+        <a href="/login" class="w-full py-2.5 px-4 bg-primary hover:bg-primary-light text-white font-bold rounded-xl text-xs text-center transition-colors shadow-xs">
+          Go to Staff Sign-In Portal &rarr;
         </a>
-        <a href="login.html" class="w-full py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs text-center transition-colors">
-          Go to Sign-in Screen &rarr;
+        <a href="/" class="w-full py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs text-center transition-colors">
+          Return to Public Website &rarr;
         </a>
       </div>
     </div>
   </dialog>
-
-  <!-- Script for Interactivity & Persistence -->
-  <script>
-    function togglePassVisibility(inputId) {
-      const input = document.getElementById(inputId);
-      input.type = input.type === 'password' ? 'text' : 'password';
-    }
-
-    // Photo preview
-    const photoUpload = document.getElementById('photoUpload');
-    const avatarPreview = document.getElementById('avatarPreview');
-    let avatarBase64 = '';
-
-    photoUpload.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          avatarBase64 = event.target.result;
-          avatarPreview.innerHTML = `<img src="${avatarBase64}" class="w-full h-full object-cover" />`;
-        };
-        reader.readAsDataURL(file);
-      }
-    });
-
-    // Toggle day active / closed state
-    function toggleDayActive(checkbox) {
-      const card = checkbox.closest('.day-card');
-      const inputs = card.querySelector('.day-inputs');
-      const pill = card.querySelector('.day-status-pill');
-      if (checkbox.checked) {
-        card.classList.remove('opacity-60', 'bg-slate-50');
-        card.classList.add('bg-white');
-        if (inputs) inputs.classList.remove('hidden');
-        if (pill) {
-          pill.className = "day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
-          pill.textContent = "Open";
-        }
-      } else {
-        card.classList.add('opacity-60', 'bg-slate-50');
-        card.classList.remove('bg-white');
-        if (inputs) inputs.classList.add('hidden');
-        if (pill) {
-          pill.className = "day-status-pill text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700";
-          pill.textContent = "Closed";
-        }
-      }
-    }
-
-    // Copy Monday hours to all days (matching video feature)
-    function copyHoursToAllDays(sourceDay) {
-      const monCard = document.querySelector(`.day-card[data-day="${sourceDay}"]`);
-      if (!monCard) return;
-
-      const hStart = monCard.querySelector('.hour-start').value;
-      const mStart = monCard.querySelector('.min-start').value;
-      const apStart = monCard.querySelector('.ampm-start').value;
-      const hEnd = monCard.querySelector('.hour-end').value;
-      const mEnd = monCard.querySelector('.min-end').value;
-      const apEnd = monCard.querySelector('.ampm-end').value;
-      const eveChecked = monCard.querySelector('.eve-toggle')?.checked || false;
-
-      const allCards = document.querySelectorAll('#clinicHoursContainer .day-card');
-      allCards.forEach(card => {
-        if (card.getAttribute('data-day') !== sourceDay) {
-          const toggle = card.querySelector('.day-toggle');
-          if (toggle) {
-            toggle.checked = true;
-            toggleDayActive(toggle);
-          }
-          if (card.querySelector('.hour-start')) card.querySelector('.hour-start').value = hStart;
-          if (card.querySelector('.min-start')) card.querySelector('.min-start').value = mStart;
-          if (card.querySelector('.ampm-start')) card.querySelector('.ampm-start').value = apStart;
-          if (card.querySelector('.hour-end')) card.querySelector('.hour-end').value = hEnd;
-          if (card.querySelector('.min-end')) card.querySelector('.min-end').value = mEnd;
-          if (card.querySelector('.ampm-end')) card.querySelector('.ampm-end').value = apEnd;
-          const eve = card.querySelector('.eve-toggle');
-          if (eve) eve.checked = eveChecked;
-        }
-      });
-      alert(`✓ Monday hours (${hStart}:${mStart} ${apStart} – ${hEnd}:${mEnd} ${apEnd}${eveChecked ? ' + Evening 7-9 PM' : ''}) copied to all active clinic days.`);
-    }
-
-    // Sync WhatsApp phone when "Same as direct phone number" is checked
-    const directPhoneInput = document.getElementById('docDirectPhone');
-    const whatsappPhoneInput = document.getElementById('docWhatsappPhone');
-    const samePhoneCheckbox = document.getElementById('sameAsDirectPhone');
-
-    samePhoneCheckbox.addEventListener('change', () => {
-      if (samePhoneCheckbox.checked) {
-        whatsappPhoneInput.value = directPhoneInput.value;
-      }
-    });
-    directPhoneInput.addEventListener('input', () => {
-      if (samePhoneCheckbox.checked) {
-        whatsappPhoneInput.value = directPhoneInput.value;
-      }
-    });
-
-    // Form Submission
-    const form = document.getElementById('doctorSignupForm');
-    const successModal = document.getElementById('successModal');
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const pass = document.getElementById('docPassword').value;
-      const confirmPass = document.getElementById('docConfirmPassword').value;
-      if (pass !== confirmPass) {
-        alert('Passwords do not match. Please re-enter.');
-        return;
-      }
-
-      const rawName = document.getElementById('docName').value.trim();
-      const docFullName = rawName.startsWith('Dr.') ? rawName : 'Dr. ' + rawName;
-      const email = document.getElementById('docEmail').value.trim();
-      const directPhone = directPhoneInput.value.trim();
-      const whatsappPhone = whatsappPhoneInput.value.trim();
-      const spec = document.getElementById('specialization').value.trim();
-      const exp = document.getElementById('experienceYears').value.trim();
-      const about = document.getElementById('aboutPractice').value.trim();
-      const role = document.getElementById('userRole').value || 'Doctor';
-
-      // Extract Structured Available Hours
-      const clinicHours = {};
-      const openDays = [];
-      document.querySelectorAll('#clinicHoursContainer .day-card').forEach(card => {
-        const day = card.getAttribute('data-day');
-        const isOpen = card.querySelector('.day-toggle').checked;
-        const hStart = card.querySelector('.hour-start')?.value || '09';
-        const mStart = card.querySelector('.min-start')?.value || '00';
-        const apStart = card.querySelector('.ampm-start')?.value || 'AM';
-        const hEnd = card.querySelector('.hour-end')?.value || '05';
-        const mEnd = card.querySelector('.min-end')?.value || '00';
-        const apEnd = card.querySelector('.ampm-end')?.value || 'PM';
-        const eve = card.querySelector('.eve-toggle')?.checked || false;
-
-        const startTimeStr = `${hStart.padStart(2, '0')}:${mStart} ${apStart}`;
-        const endTimeStr = `${hEnd.padStart(2, '0')}:${mEnd} ${apEnd}`;
-
-        clinicHours[day] = {
-          isOpen: isOpen,
-          start: startTimeStr,
-          end: endTimeStr,
-          hasEvening: eve,
-          eveStart: '07:00 PM',
-          eveEnd: '09:00 PM'
-        };
-
-        if (isOpen) {
-          openDays.push(day);
-        }
-      });
-
-      const hoursSummary = openDays.length > 0 
-        ? `${openDays.join(', ')}: Available`
-        : 'By Appointment';
-
-      const newApplication = {
-        id: 'app-' + Date.now(),
-        role: role,
-        name: docFullName,
-        email: email || '',
-        phone: directPhone,
-        directPhone: directPhone,
-        whatsappPhone: whatsappPhone,
-        clinicName: 'Consultants Clinic',
-        specialization: spec,
-        experienceYears: parseInt(exp) || 1,
-        about: about,
-        clinicHours: clinicHours,
-        hours: hoursSummary,
-        avatar: avatarBase64 || '',
-        status: 'pending', // Pending Super Admin approval
-        submittedAt: new Date().toISOString()
-      };
-
-      // Clean up any historical plaintext credentials stored in browser localStorage
-      try {
-        localStorage.removeItem('cc_registered_users');
-        let existingApps = JSON.parse(localStorage.getItem('cc_doctor_applications') || '[]');
-        // Store only non-credential metadata locally for UI reference
-        const safeMetadata = { ...newApplication };
-        delete safeMetadata.password;
-        existingApps.unshift(safeMetadata);
-        localStorage.setItem('cc_doctor_applications', JSON.stringify(existingApps));
-      } catch (err) {
-        console.warn('Local storage write notice:', err);
-      }
-
-      // Send to backend API (persisted securely in Supabase with scrypt/argon2 hashing)
-      try {
-        const res = await fetch('/api/doctor-applications', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...newApplication, password: pass })
-        });
-        if (!res.ok) {
-          const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error || `Server returned ${res.status}`);
-        }
-      } catch (e) {
-        console.error('Backend application submission error:', e);
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.textContent = 'Submit Application';
-        }
-        alert('Failed to submit application: ' + (e.message || 'Network error. Please try again.'));
-        return;
-      }
-
-      // Update Modal
-      document.getElementById('submittedDocName').textContent = docFullName;
-      document.getElementById('submittedDirectPhone').textContent = directPhone;
-      document.getElementById('submittedWhatsappPhone').textContent = whatsappPhone;
-      document.getElementById('submittedSpec').textContent = spec;
-
-      successModal.showModal();
-    });
-  </script>
 
 </body>
 </html>

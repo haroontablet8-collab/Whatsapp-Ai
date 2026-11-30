@@ -26,10 +26,12 @@ expectedDoctors.forEach(docName => {
     `Missing data-doctor-name for ${docName} in index.html`
   );
   assert(
-    indexHtml.includes(`toggleDoctorTimingDropdown(event, this, '${docName}')`),
-    `Missing toggleDoctorTimingDropdown for ${docName} in index.html`
+    indexHtml.includes(`data-action="toggle-timing-dropdown" data-doctor-name="${docName}"`),
+    `Missing CSP timing dropdown trigger for ${docName} in index.html`
   );
 });
+assert(!indexHtml.includes('doc-badge-time'), 'Outside badge must not render doc-badge-time in index.html');
+assert(!indexHtml.includes('doc-badge-sep'), 'Outside badge must not render doc-badge-sep in index.html');
 
 const dropdownMatches = indexHtml.match(/class="doctor-timing-dropdown/g);
 assert(dropdownMatches && dropdownMatches.length === 7, `Expected 7 doctor-timing-dropdown, got ${dropdownMatches ? dropdownMatches.length : 0}`);

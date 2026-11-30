@@ -1,5 +1,5 @@
 /**
- * ClinicOS / clinicweb Master Verification Suite
+ * Consultants Clinic Master Verification Suite
  * End-to-end verification of Database, Concurrency Locks, Booking Engine,
  * Prescriptions, WhatsApp AI Integration, and Role Access.
  */
@@ -12,7 +12,7 @@ const http = require('http');
 
 async function runMasterTestSuite() {
   console.log('\n===============================================================');
-  console.log('🩺 CLINIC MANAGEMENT SYSTEM (clinicweb) - MASTER TEST SUITE');
+  console.log('🩺 CONSULTANTS CLINIC (consultantsclinic.pk) - MASTER TEST SUITE');
   console.log('===============================================================\n');
 
   let passed = 0;

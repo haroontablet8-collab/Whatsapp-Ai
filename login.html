@@ -22,6 +22,7 @@
   <!-- Precompiled Stylesheets -->
   <link rel="stylesheet" href="assets/css/site.min.css">
   <link rel="stylesheet" href="css/style.css">
+  <script src="/js/portal-auth.js" defer></script>
 
   <style>
     body {
@@ -73,6 +74,19 @@
     <form id="loginForm" class="p-6 sm:p-8 space-y-4">
       <div id="loginAlert" class="hidden p-3.5 rounded-xl text-xs font-semibold bg-rose-50 border border-rose-200 text-rose-700 animate-in fade-in"></div>
 
+      <div id="forgotResetPanel" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-2.5">
+        <p class="font-semibold text-amber-900">Only Superadmin &amp; Clinic Admin can reset portal passwords. Submit a notification with your username below:</p>
+        <div class="flex items-center gap-2">
+          <button type="button" id="requestPasswordResetBtn" class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-xs transition cursor-pointer">
+            Request Password Reset
+          </button>
+          <button type="button" id="cancelForgotResetBtn" class="px-2.5 py-2 rounded-lg bg-white border border-amber-200 text-amber-800 font-semibold text-xs hover:bg-amber-100/50 cursor-pointer">
+            Cancel
+          </button>
+        </div>
+        <p id="forgotResetFeedback" class="hidden font-semibold text-xs"></p>
+      </div>
+
       <div>
         <label class="block text-xs font-bold text-slate-700 mb-1.5">Username or Email</label>
         <input type="text" id="usernameInput" autocomplete="username" value="" required placeholder="Enter username or email" class="w-full px-4 py-3 min-h-[46px] rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none bg-slate-50/50 transition-all placeholder:text-slate-400" />
@@ -80,8 +94,8 @@
 
       <div>
         <div class="flex items-center justify-between mb-1.5">
-          <label class="text-xs font-bold text-slate-700">Password</label>
-          <a href="#" onclick="alert('Please contact clinic administration to reset your portal password.')" class="text-[11px] text-blue-600 font-semibold hover:underline">Forgot password?</a>
+          <label for="passwordInput" class="text-xs font-bold text-slate-700">Password</label>
+          <a href="#" id="forgotPasswordLink" class="text-xs text-blue-700 font-semibold hover:underline">Forgot password?</a>
         </div>
         
         <!-- Password Container with Perfectly Aligned Right Eye Toggle -->
@@ -90,8 +104,8 @@
                  class="w-full px-4 py-3 min-h-[46px] rounded-xl border border-slate-300 text-sm font-medium focus:ring-2 focus:ring-blue-600 focus:border-blue-600 outline-none bg-slate-50/50 transition-all placeholder:text-slate-400" 
                  style="padding-right: 48px; box-sizing: border-box;" />
           
-          <button type="button" onclick="togglePass()" id="togglePassBtn" 
-                  class="absolute inset-y-0 right-0 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer focus:outline-none transition-colors"
+          <button type="button" id="togglePassBtn" aria-label="Toggle password visibility" aria-pressed="false"
+                  class="absolute inset-y-0 right-0 flex items-center justify-center text-slate-600 hover:text-slate-800 cursor-pointer focus:outline-none transition-colors"
                   style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); background: transparent; border: none; padding: 4px; z-index: 10;" 
                   title="Toggle password visibility">
             <svg id="eyeIcon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -117,76 +131,9 @@
   </main>
 
   <!-- Clean Executive Clinical Footer -->
-  <footer class="max-w-md mx-auto w-full text-center text-[11px] text-slate-400 mt-6 relative z-10 space-y-1">
+  <footer class="max-w-md mx-auto w-full text-center text-xs text-slate-400 mt-6 relative z-10 space-y-1">
     <p>&copy; 2026 Consultants Clinic Lahore &bull; All Rights Reserved.</p>
-    <p class="text-slate-500">Encrypted Clinical Portal &bull; Protected Health Information (PHI)</p>
+    <p class="text-slate-400">Encrypted Clinical Portal &bull; <a href="/privacy" class="underline hover:text-white">Privacy Policy</a> &bull; <a href="/terms" class="underline hover:text-white">Terms of Care</a></p>
   </footer>
-
-  <script>
-    function togglePass() {
-      const p = document.getElementById('passwordInput');
-      const eyeIcon = document.getElementById('eyeIcon');
-      const eyeSlashIcon = document.getElementById('eyeSlashIcon');
-      if (p.type === 'password') {
-        p.type = 'text';
-        if (eyeIcon) eyeIcon.classList.add('hidden');
-        if (eyeSlashIcon) eyeSlashIcon.classList.remove('hidden');
-      } else {
-        p.type = 'password';
-        if (eyeIcon) eyeIcon.classList.remove('hidden');
-        if (eyeSlashIcon) eyeSlashIcon.classList.add('hidden');
-      }
-    }
-
-    const form = document.getElementById('loginForm');
-    const submitBtn = document.getElementById('loginSubmitBtn');
-    const btnText = document.getElementById('loginBtnText');
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const u = document.getElementById('usernameInput').value.trim();
-      const p = document.getElementById('passwordInput').value.trim();
-      const alertBox = document.getElementById('loginAlert');
-      alertBox.classList.add('hidden');
-
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        btnText.textContent = 'Verifying credentials...';
-      }
-
-      try {
-        const res = await fetch('/api/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: u, password: p })
-        });
-        const data = await res.json();
-
-        if (!res.ok || !data.success) {
-          if (submitBtn) {
-            submitBtn.disabled = false;
-            btnText.textContent = 'Sign in to Clinical Portal';
-          }
-          alertBox.textContent = data.error || 'Invalid username/email or password.';
-          alertBox.classList.remove('hidden');
-          return;
-        }
-
-        if (submitBtn) {
-          btnText.textContent = 'Success! Redirecting...';
-        }
-
-        window.location.href = '/dashboard';
-      } catch (err) {
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          btnText.textContent = 'Sign in to Clinical Portal';
-        }
-        alertBox.textContent = 'Unable to connect to authentication server. Please try again.';
-        alertBox.classList.remove('hidden');
-      }
-    });
-  </script>
-
 </body>
 </html>

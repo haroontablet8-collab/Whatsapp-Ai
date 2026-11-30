@@ -70,6 +70,12 @@ async function runTestSuite() {
   console.log(`${BOLD} 🛡️  CONSULTANTS CLINIC - WEBSITE VULNERABILITY DEFENSE TEST SUITE ${RESET}`);
   console.log(`${BOLD}================================================================${RESET}\n`);
 
+  // Isolate test server from live Supabase so zero production state is touched
+  process.env.NODE_ENV = 'test';
+  process.env.SUPABASE_URL = '';
+  process.env.SUPABASE_SECRET_KEY = '';
+  process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'vuln_suite_session_secret_hex_123456';
+
   // Start in-memory express server from bot_server.js on an ephemeral port
   const app = require('../bot_server');
   const server = app.listen(0);
@@ -87,7 +93,9 @@ async function runTestSuite() {
       assertTest('X-Frame-Options is DENY (Anti-Clickjacking)', res.headers['x-frame-options'] === 'DENY');
       assertTest('Strict-Transport-Security (HSTS) is active', !!res.headers['strict-transport-security'] && res.headers['strict-transport-security'].includes('max-age'));
       assertTest('Referrer-Policy is strict-origin-when-cross-origin', res.headers['referrer-policy'] === 'strict-origin-when-cross-origin');
-      assertTest('Content-Security-Policy (CSP) is enforced', !!res.headers['content-security-policy'] && res.headers['content-security-policy'].includes("frame-ancestors 'none'"));
+      const csp = res.headers['content-security-policy'] || '';
+      assertTest('Content-Security-Policy (CSP) enforces strict frame-ancestors and zero unsafe-eval', csp.includes("frame-ancestors 'none'") && !csp.includes('unsafe-eval'));
+      assertTest('CSP script-src does not allow unsafe-inline', /script-src[^;]+/.test(csp) && !csp.match(/script-src[^;]+/)[0].includes('unsafe-inline'));
     }
 
     // -------------------------------------------------------------------------
@@ -104,11 +112,11 @@ async function runTestSuite() {
       const pkgRes = await makeRequest(port, { path: '/package.json' });
       assertTest('Blocking direct exposure of /package.json', pkgRes.statusCode === 404, `Status: ${pkgRes.statusCode}`);
 
-      const sqlRes = await makeRequest(port, { path: '/CLINIC_DATABASE_SETUP.sql' });
-      assertTest('Blocking direct exposure of database setup SQL', sqlRes.statusCode === 404, `Status: ${sqlRes.statusCode}`);
+      const sqlRes = await makeRequest(port, { path: '/supabase_authoritative_schema.sql' });
+      assertTest('Blocking direct exposure of authoritative schema SQL', sqlRes.statusCode === 404, `Status: ${sqlRes.statusCode}`);
 
-      const rlsSqlRes = await makeRequest(port, { path: '/SUPABASE_ROW_LEVEL_SECURITY.sql' });
-      assertTest('Blocking direct exposure of RLS setup SQL', rlsSqlRes.statusCode === 404, `Status: ${rlsSqlRes.statusCode}`);
+      const anySqlRes = await makeRequest(port, { path: '/arbitrary_backup.sql' });
+      assertTest('Blocking direct exposure of arbitrary .sql paths', anySqlRes.statusCode === 404, `Status: ${anySqlRes.statusCode}`);
     }
 
     // -------------------------------------------------------------------------
@@ -227,40 +235,26 @@ async function runTestSuite() {
     }
 
     // -------------------------------------------------------------------------
-    // TEST CATEGORY 7: Static Template Audit for Stored XSS Injections
+    // TEST CATEGORY 7: Frontend Template Sanitization Audit (dashboard.js & public HTML)
     // -------------------------------------------------------------------------
-    console.log(`\n${BOLD}Category 7: Frontend Template Sanitization Audit (dashboard.html & book.html)${RESET}`);
+    console.log(`\n${BOLD}Category 7: Frontend Template Sanitization & External JS Audit${RESET}`);
     {
-      const dashboardSrc = fs.readFileSync(path.join(__dirname, '../dashboard.html'), 'utf8');
-      
-      // Verify escapeHtml exists in dashboard.html
-      assertTest('escapeHtml() utility is defined in dashboard.html', dashboardSrc.includes('function escapeHtml(str)'));
+      const dashboardHtmlSrc = fs.readFileSync(path.join(__dirname, '../dashboard.html'), 'utf8');
+      const dashboardJsSrc = fs.readFileSync(path.join(__dirname, '../js/dashboard.js'), 'utf8');
+      const portalAuthJsSrc = fs.readFileSync(path.join(__dirname, '../js/portal-auth.js'), 'utf8');
 
-      // Check that patient notes and name in patientsCardGrid are escaped
-      const hasEscapedPatientName = dashboardSrc.includes('${escapeHtml(p.name)}');
-      const hasEscapedPatientNotes = dashboardSrc.includes('${escapeHtml(p.notes)}');
-      assertTest('Patient names in patient grid are HTML-escaped', hasEscapedPatientName);
-      assertTest('Patient clinical notes in patient grid are HTML-escaped', hasEscapedPatientNotes);
+      assertTest('dashboard.html contains zero inline <script> blocks', !/<script(?![^>]*\bsrc=)/i.test(dashboardHtmlSrc));
+      assertTest('dashboard.html contains zero inline on*= attributes', !/\son[a-z]+\s*=/i.test(dashboardHtmlSrc));
+      assertTest('escapeHtml() utility is defined in js/dashboard.js', dashboardJsSrc.includes('function escapeHtml(str)'));
+      assertTest('Patient names in patient grid are HTML-escaped', dashboardJsSrc.includes('${escapeHtml(p.name)}'));
+      assertTest('Patient clinical notes in patient grid are HTML-escaped', dashboardJsSrc.includes('${escapeHtml(p.notes)}'));
+      assertTest('Appointment table patient names are HTML-escaped', dashboardJsSrc.includes('${escapeHtml(apt.patientName)}'));
+      assertTest('Appointment table doctor names are HTML-escaped', dashboardJsSrc.includes('${escapeHtml(apt.doctorName)}'));
+      assertTest('Audit log actors are HTML-escaped', dashboardJsSrc.includes('${escapeHtml(l.actor || \'System\')}'));
+      assertTest('Audit log action details are HTML-escaped', dashboardJsSrc.includes('${escapeHtml(l.details || \'\')}'));
+      assertTest('External portal-auth.js handles login/signup cleanly', portalAuthJsSrc.includes('/api/login') && portalAuthJsSrc.includes('/api/doctor-applications'));
 
-      // Check appointment table dynamic fields
-      const hasEscapedAptPatientName = dashboardSrc.includes('${escapeHtml(apt.patientName)}');
-      const hasEscapedAptDoctorName = dashboardSrc.includes('${escapeHtml(apt.doctorName)}');
-      assertTest('Appointment table patient names are HTML-escaped', hasEscapedAptPatientName);
-      assertTest('Appointment table doctor names are HTML-escaped', hasEscapedAptDoctorName);
-
-      // Check audit logs table
-      const hasEscapedAuditActor = dashboardSrc.includes('${escapeHtml(l.actor || \'System\')}');
-      const hasEscapedAuditDetails = dashboardSrc.includes('${escapeHtml(l.details || \'\')}');
-      assertTest('Audit log actors are HTML-escaped', hasEscapedAuditActor);
-      assertTest('Audit log action details are HTML-escaped', hasEscapedAuditDetails);
-
-      // Verify appointment.html / main.js uses safe textContent assignments
-      const appointmentSrc = fs.existsSync(path.join(__dirname, '../appointment.html'))
-        ? fs.readFileSync(path.join(__dirname, '../appointment.html'), 'utf8')
-        : '';
-      const mainJsSrc = fs.existsSync(path.join(__dirname, '../js/main.js'))
-        ? fs.readFileSync(path.join(__dirname, '../js/main.js'), 'utf8')
-        : '';
+      const mainJsSrc = fs.readFileSync(path.join(__dirname, '../js/main.js'), 'utf8');
       const hasSafeTextContent = mainJsSrc.includes('btnTextSpan.textContent') && mainJsSrc.includes('appointment-form');
       assertTest('appointment.html / main.js uses safe DOM text assignments', hasSafeTextContent);
     }

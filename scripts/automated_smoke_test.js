@@ -1,61 +1,80 @@
 /**
- * Automated Production Smoke & Integrity Test
- * Tests endpoints, status codes, content markers, and SSL.
+ * Consultants Clinic - Automated Local Integration & Route Smoke Test
+ * Never mutates production DB or sends live patient messages.
  */
-const https = require('https');
+process.env.NODE_ENV = 'test';
+process.env.SUPABASE_URL = '';
+process.env.SUPABASE_SECRET_KEY = '';
+process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'smoke_test_session_secret_hex_123456';
 
-const TARGETS = [
-  { url: 'https://consultantsclinic.vercel.app/', check: 'Consultants Clinic' },
-  { url: 'https://consultantsclinic.vercel.app/appointment.html', check: 'Appointment' },
-  { url: 'https://consultantsclinic.vercel.app/api/doctors', check: 'doctors' }
-];
+const http = require('http');
+const app = require('../bot_server');
 
-function fetchUrl(target) {
+function requestPath(port, urlPath) {
   return new Promise((resolve, reject) => {
-    const start = Date.now();
-    https.get(target.url, (res) => {
-      let data = '';
-      res.on('data', chunk => data += chunk);
-      res.on('end', () => {
-        const duration = Date.now() - start;
-        const passedCheck = data.includes(target.check);
-        resolve({
-          url: target.url,
-          status: res.statusCode,
-          durationMs: duration,
-          passed: res.statusCode === 200 && passedCheck
-        });
-      });
-    }).on('error', err => reject(err));
+    http.get({ hostname: '127.0.0.1', port, path: urlPath }, (res) => {
+      let body = '';
+      res.on('data', c => body += c);
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    }).on('error', reject);
   });
 }
 
 async function runSmokeTests() {
-  console.log('🧪 [AUTOMATED WEBSITE SMOKE TEST] Running checks across production...\n');
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const port = server.address().port;
   let failures = 0;
-  for (const t of TARGETS) {
-    try {
-      const res = await fetchUrl(t);
-      if (res.passed) {
-        console.log(`✅ PASS: ${res.url} (Status: ${res.status}, ${res.durationMs}ms)`);
+
+  try {
+    const expectedOk = [
+      { path: '/', marker: 'Consultants Clinic' },
+      { path: '/services', marker: 'Clinical Departments' },
+      { path: '/departments', marker: 'dept-gastroenterology' },
+      { path: '/appointment', marker: 'Book a Medical Consultation' },
+      { path: '/book', marker: 'appointment-form' },
+      { path: '/privacy', marker: 'Privacy Policy' },
+      { path: '/terms', marker: 'Terms of Medical Care' },
+      { path: '/login', marker: 'Clinical Portal' },
+      { path: '/doctor-signup', marker: 'Create account' },
+      { path: '/api/public/clinic', marker: 'WEB10' },
+      { path: '/api/doctors', marker: 'doc_saqib_saeed_bajwa' }
+    ];
+
+    for (const t of expectedOk) {
+      const r = await requestPath(port, t.path);
+      if (r.status === 200 && r.body.includes(t.marker)) {
+        console.log(`PASS 200 ${t.path}`);
       } else {
-        console.error(`❌ FAIL: ${res.url} (Status: ${res.status}, missing content marker "${t.check}")`);
+        console.error(`FAIL ${t.path}: status=${r.status}, missing "${t.marker}"`);
         failures++;
       }
-    } catch (err) {
-      console.error(`❌ ERROR: ${t.url} - ${err.message}`);
+    }
+
+    const expected404 = ['/.env', '/.env.local', '/package.json', '/bot_server.js', '/supabase_authoritative_schema.sql', '/arbitrary_notes.md', '/api/dashboard.html'];
+    for (const p of expected404) {
+      const r = await requestPath(port, p);
+      if (r.status === 404) {
+        console.log(`PASS 404 blocked ${p}`);
+      } else {
+        console.error(`FAIL ${p}: expected 404, got ${r.status}`);
+        failures++;
+      }
+    }
+
+    const dashUnauth = await requestPath(port, '/dashboard.html');
+    if (dashUnauth.status === 302 && dashUnauth.headers.location === '/login') {
+      console.log('PASS 302 unauthenticated /dashboard.html redirected to /login');
+    } else {
+      console.error(`FAIL /dashboard.html unauth check: status=${dashUnauth.status}`);
       failures++;
     }
+  } finally {
+    server.close();
   }
 
-  console.log('\n----------------------------------------');
-  if (failures === 0) {
-    console.log('🎉 ALL AUTOMATED TESTS PASSED (100% HEALTHY)\n');
-    process.exit(0);
-  } else {
-    console.error(`⚠️ ${failures} TARGET(S) FAILED HEALTH CHECKS\n`);
-    process.exit(1);
-  }
+  console.log(`\nSmoke checks complete: ${failures} failure(s).`);
+  if (failures > 0) process.exit(1);
 }
 
 runSmokeTests();

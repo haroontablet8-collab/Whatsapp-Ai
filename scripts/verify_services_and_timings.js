@@ -60,12 +60,12 @@ console.log('8. Checking Surgery & Psychiatry doctor assignments and names:');
 if (!indexHtml.includes('Dr. Rashid Mehmood') || !indexHtml.includes('Consultant General &amp; Laparoscopic Surgeon')) {
   throw new Error('General Surgery department showcase is missing Dr. Rashid Mehmood');
 }
-if (!indexHtml.includes('Prof. Dr. Saqib Saeed Bajwa') || !indexHtml.includes('Professor of Psychiatry &amp; Head Unit C PIMH')) {
-  throw new Error('Psychiatry department showcase is missing Prof. Dr. Saqib Saeed Bajwa');
+if (!indexHtml.includes('Prof. Dr. Saqib Bajwa') || !indexHtml.includes('Professor of Psychiatry &amp; Head Unit C PIMH')) {
+  throw new Error('Psychiatry department showcase is missing Prof. Dr. Saqib Bajwa');
 }
-if (!indexHtml.includes('Professor Dr. Saqib Saeed Bajwa')) {
-  throw new Error('Consultant card is missing Professor Dr. Saqib Saeed Bajwa heading');
+if (indexHtml.includes('Saqib Saeed Bajwa')) {
+  throw new Error('Legacy name "Saqib Saeed Bajwa" must not appear in index.html');
 }
-console.log('   Surgery (Dr. Rashid Mehmood) and Psychiatry (Prof. Dr. Saqib Saeed Bajwa) accurately aligned');
+console.log('   Surgery (Dr. Rashid Mehmood) and Psychiatry (Prof. Dr. Saqib Bajwa) accurately aligned');
 
 console.log('\n🎉 ALL VERIFICATIONS PASSED 100%!');

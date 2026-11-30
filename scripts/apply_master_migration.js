@@ -36,15 +36,10 @@ async function runMigration() {
   await client.connect();
   console.log('Connected successfully!');
 
-  const schemaSql = fs.readFileSync(path.join(__dirname, '..', 'supabase_master_clinic_schema.sql'), 'utf8');
-  console.log('Executing supabase_master_clinic_schema.sql (' + schemaSql.length + ' bytes)...');
+  const schemaSql = fs.readFileSync(path.join(__dirname, '..', 'supabase_authoritative_schema.sql'), 'utf8');
+  console.log('Executing supabase_authoritative_schema.sql (' + schemaSql.length + ' bytes)...');
   await client.query(schemaSql);
-  console.log('Master schema created successfully!');
-
-  const seedSql = fs.readFileSync(path.join(__dirname, '..', 'supabase_seed_data.sql'), 'utf8');
-  console.log('Executing supabase_seed_data.sql (' + seedSql.length + ' bytes)...');
-  await client.query(seedSql);
-  console.log('Seed data inserted successfully!');
+  console.log('Authoritative schema, seed data, and RLS policies applied cleanly!');
 
   const tablesRes = await client.query(`
     SELECT table_name 

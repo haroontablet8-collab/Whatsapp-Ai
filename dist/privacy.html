@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" href="/assets/images/favicon.png" type="image/png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy | Consultants Clinic Lahore</title>
+  <meta name="description" content="How Consultants Clinic Lahore collects, protects, processes, retains, and deletes medical and appointment records across our portal and WhatsApp assistant." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/css/site.min.css" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/main.js" defer></script>
+</head>
+<body class="bg-background text-primary font-sans antialiased">
+  <a href="#main-content" class="skip-to-content">Skip to main content</a>
+
+  <header class="bg-white border-b border-secondary/60 sticky top-0 z-40 shadow-sm">
+    <div class="container mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-20 flex items-center justify-between gap-4">
+      <a href="/" class="flex items-center space-x-3">
+        <img src="/assets/images/logo_circle.png" alt="Consultants Clinic Logo" class="h-11 w-11 rounded-full border border-primary/20 object-contain bg-white" />
+        <div class="flex flex-col">
+          <span class="font-serif text-lg md:text-2xl font-bold text-primary">Consultants Clinic</span>
+          <span class="text-xs text-accent font-bold uppercase tracking-wider">Privacy &amp; Patient Trust</span>
+        </div>
+      </a>
+      <nav aria-label="Primary Navigation" class="flex items-center gap-4 text-sm font-semibold">
+        <a href="/" class="text-primary hover:text-accent px-2 py-2">Home</a>
+        <a href="/services" class="text-primary hover:text-accent px-2 py-2">Departments</a>
+        <a href="/terms" class="text-primary hover:text-accent px-2 py-2">Terms of Care</a>
+        <a href="/appointment" class="bg-primary text-white px-4 py-2.5 rounded-full hover:bg-primary-light">Book Appointment</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="container mx-auto px-4 sm:px-6 lg:px-8 py-12 max-w-4xl">
+    <div class="bg-white rounded-3xl border border-secondary/70 shadow-sm p-6 sm:p-10 space-y-8">
+      <header class="border-b border-secondary/50 pb-6">
+        <p class="text-sm font-bold text-accent uppercase tracking-wider mb-2">Last Updated: November 2026</p>
+        <h1 class="font-serif text-3xl sm:text-4xl font-bold text-primary mb-3">Privacy Policy &amp; Medical Data Notice</h1>
+        <p class="text-base text-primary/80 leading-relaxed">
+          Consultants Clinic Lahore ("Clinic", "we", "our") is committed to protecting patient confidentiality, clinical trust, and personal health data across our website, booking portal, clinic reception dashboard, and WhatsApp reception assistant.
+        </p>
+      </header>
+
+      <section aria-labelledby="collect-heading" class="space-y-3">
+        <h2 id="collect-heading" class="text-xl font-bold text-primary">1. Information We Collect</h2>
+        <p class="text-base text-primary/85 leading-relaxed">When you book a consultation or submit a doctor application, we collect only the information needed to coordinate your care:</p>
+        <ul class="list-disc pl-6 space-y-2 text-base text-primary/85">
+          <li><strong>Patient Booking Details:</strong> Full name, mobile/WhatsApp phone number, requested consultant doctor, consultation date and slot, and optional visit notes or symptoms.</li>
+          <li><strong>Clinical &amp; Billing Records:</strong> Queue tokens, consultation receipts/invoices, follow-up notes, and digital prescriptions generated during active clinical care.</li>
+          <li><strong>Doctor Onboarding Details:</strong> Name, medical specialization, qualifications, PMC registration context, and contact details for verification.</li>
+          <li><strong>Technical &amp; Abuse-Prevention Logs:</strong> Server rate-limit counters, audit logs of staff changes, and HTTP security metadata to protect patient accounts against unauthorized access.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="purpose-heading" class="space-y-3">
+        <h2 id="purpose-heading" class="text-xl font-bold text-primary">2. Purpose of Processing</h2>
+        <p class="text-base text-primary/85 leading-relaxed">
+          Your information is used strictly to schedule and confirm appointments, issue booking references and confirmation slips, notify your assigned consultant or Personal Assistant, prevent duplicate or automated slot abuse, and maintain accurate continuity of care. We never sell or rent patient data to advertisers or data brokers.
+        </p>
+      </section>
+
+      <section aria-labelledby="whatsapp-ai-heading" class="space-y-3">
+        <h2 id="whatsapp-ai-heading" class="text-xl font-bold text-primary">3. WhatsApp &amp; Automated AI Reception Processing</h2>
+        <p class="text-base text-primary/85 leading-relaxed">
+          Messages sent to our clinic WhatsApp helpline or processed through our booking assistant are routed over encrypted HTTPS connections. Automated scheduling assistance may use vetted language-model APIs (such as Google Gemini or Groq speech/text services) strictly to understand appointment dates, doctor selection, and administrative inquiries. Automated assistants are prohibited from diagnosing conditions or prescribing medication and do not replace in-person or video evaluation by a licensed physician.
+        </p>
+      </section>
+
+      <section aria-labelledby="storage-heading" class="space-y-3">
+        <h2 id="storage-heading" class="text-xl font-bold text-primary">4. Storage, Security &amp; Access Controls</h2>
+        <p class="text-base text-primary/85 leading-relaxed">
+          Clinical and operational records are stored in PostgreSQL databases hosted via Supabase with Row-Level Security (RLS) enforced. Public visitors have no direct database access to patient lists, appointments, chats, prescriptions, invoices, or audit trails; all authenticated access passes through server-side API endpoints protected by salted <code>scrypt</code> password hashing, short-lived signed sessions, session revocation, CSRF validation, and Content Security Policy (CSP) protections.
+        </p>
+      </section>
+
+      <section aria-labelledby="sharing-heading" class="space-y-3">
+        <h2 id="sharing-heading" class="text-xl font-bold text-primary">5. Who Receives Your Information</h2>
+        <ul class="list-disc pl-6 space-y-2 text-base text-primary/85">
+          <li><strong>Your Treating Consultant &amp; Authorized Clinic Staff:</strong> Doctors, Personal Assistants, and clinic administrators strictly scoped to their authorized roster.</li>
+          <li><strong>Infrastructure &amp; Messaging Providers:</strong> Supabase (database hosting), Vercel/Netlify (web hosting), and WhatsApp/Meta/Evolution messaging gateways used strictly to deliver booking confirmations and care coordination.</li>
+          <li><strong>Legal Compliance:</strong> Competent authorities only when required by applicable Pakistani law or court order, or when urgent disclosure is necessary to prevent imminent life-threatening harm.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="retention-heading" class="space-y-3">
+        <h2 id="retention-heading" class="text-xl font-bold text-primary">6. Retention, Access &amp; Deletion Requests</h2>
+        <p class="text-base text-primary/85 leading-relaxed">
+          Appointment and billing logs are retained as needed for medical record continuity, dispute resolution, and regulatory accountability. You may request access to, correction of, or deletion of your personal contact and booking records (subject to mandatory clinical/financial recordkeeping laws) by contacting Clinic Administration with your registered phone number and booking reference.
+        </p>
+      </section>
+
+      <section aria-labelledby="emergency-heading" class="bg-amber-50 border border-amber-200 rounded-2xl p-5 space-y-2">
+        <h2 id="emergency-heading" class="text-lg font-bold text-amber-950">7. Emergency Limitation Notice</h2>
+        <p class="text-base text-amber-950/90 leading-relaxed">
+          This online portal and WhatsApp assistant are designed for scheduled outpatient appointments only and are <strong>not monitored for life-threatening emergencies</strong>. In an acute medical or psychiatric emergency in Lahore/Pakistan, please go to the nearest hospital emergency department immediately or dial Rescue <strong>1122</strong>.
+        </p>
+      </section>
+
+      <footer class="border-t border-secondary/50 pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm">
+        <div>
+          <p class="font-bold text-primary" data-clinic-name>Consultants Clinic Lahore</p>
+          <p class="text-primary/75"><span data-clinic-address>Basement Building No. R-6 Plaza, Main Canal Road, Union Living, Lahore</span></p>
+          <p class="text-primary/80">Helpline: <a data-clinic-tel href="tel:03210420707" class="font-bold underline">0321 042 0707</a> &bull; Email: <a href="mailto:consultantsclinicinfo@gmail.com" class="font-bold underline">consultantsclinicinfo@gmail.com</a></p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <a href="/terms" class="px-4 py-2 rounded-xl border border-secondary text-primary font-semibold hover:bg-secondary/30">Terms of Medical Care</a>
+          <a href="/appointment" class="px-4 py-2 rounded-xl bg-primary text-white font-semibold hover:bg-primary-light">Book Consultation</a>
+        </div>
+      </footer>
+    </div>
+  </main>
+</body>
+</html>

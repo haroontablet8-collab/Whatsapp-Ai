@@ -1,14 +1,34 @@
 /**
- * Prof. Dr. Saqib Bajwa - Autonomous WhatsApp AI Clinical Assistant & Practice Portal
- * Architecture: Evolution API -> Node.js -> Google Gemini -> Supabase
+ * Consultants Clinic - Autonomous WhatsApp AI Clinical Assistant & Practice Portal
+ * Architecture: Single Source of Truth (Supabase + clinic_catalog) -> Node.js -> Gemini -> WhatsApp
  */
 
 require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
+const _localCredsEnv = path.join(__dirname, '.env.credentials.local');
+if (fs.existsSync(_localCredsEnv)) {
+  require('dotenv').config({ path: _localCredsEnv, override: false });
+}
 const zlib = require('zlib');
+const _crypto = require('crypto');
 const express = require('express');
 const { createClient } = require('@supabase/supabase-js');
+const { Pool: PgPool } = require('pg');
+const {
+  CLINIC_DEFAULTS,
+  CLINIC_DEPARTMENTS,
+  CLINIC_MASTER_FACULTY,
+  normalizePhone10,
+  formatPkLocalPhone,
+  formatWhatsAppE164,
+  formatCurrencyPkr,
+  canonicalSlugFromName,
+  inferDepartmentId,
+  resolveCanonicalDoctor,
+  doctorMatches: catalogDoctorMatches
+} = require('./clinic_catalog');
+
 let waitUntil = (p) => { Promise.resolve(p).catch(err => console.error('Unhandled background task:', err)); };
 try {
   const vercelFuncs = require('@vercel/functions');
@@ -18,6 +38,9 @@ try {
 } catch (e) {}
 
 const app = express();
+// Never blindly trust arbitrary X-Forwarded-For chains; read edge-verified proxy headers only when deployed on Vercel/Netlify
+app.set('trust proxy', false);
+
 app.use(express.json({
   limit: '10mb',
   verify: (req, res, buf) => {
@@ -26,40 +49,110 @@ app.use(express.json({
 }));
 app.use(express.urlencoded({ extended: true }));
 
+function safeCompareStrings(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return _crypto.timingSafeEqual(bufA, bufB);
+}
+
 // Universal Clinical Security & Defensive HTTP Headers
 app.use((req, res, next) => {
+  const nonce = _crypto.randomBytes(16).toString('base64');
+  res.locals.cspNonce = nonce;
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https://*.supabase.co https://dr-saqib.vercel.app; object-src 'none'; base-uri 'self'; frame-ancestors 'none';");
+  res.setHeader(
+    'Content-Security-Policy',
+    `default-src 'self'; script-src 'self' 'nonce-${nonce}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https://*.supabase.co https://consultantsclinic.pk https://www.consultantsclinic.pk https://*.vercel.app; frame-src 'self' https://maps.google.com https://www.google.com https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; frame-ancestors 'none';`
+  );
   next();
 });
 
-// Security Rate Limiter (Lightweight, Zero-Dependency)
-function createRateLimiter({ windowMs, maxRequests, message }) {
-  const hits = new Map();
+function getClientIp(req) {
+  if (!req) return '127.0.0.1';
+  // Only trust platform-managed edge headers when executing inside Vercel / Netlify runtime
+  if (process.env.VERCEL === '1') {
+    const edgeIp = req.headers && (req.headers['x-vercel-forwarded-for'] || req.headers['x-real-ip']);
+    if (edgeIp) return String(edgeIp).split(',')[0].trim();
+  }
+  if (process.env.NETLIFY === 'true' && req.headers && req.headers['x-nf-client-connection-ip']) {
+    return String(req.headers['x-nf-client-connection-ip']).trim();
+  }
+  // Ignore arbitrary X-Forwarded-For headers from untrusted peers; use authentic socket address
+  const resolved = req.socket?.remoteAddress || req.connection?.remoteAddress || req.ip || '127.0.0.1';
+  return String(resolved).replace(/^::ffff:/, '').trim() || '127.0.0.1';
+}
+
+// Shared Serverless-Safe Rate Limiter (Supabase shared store + local isolate guard fallback)
+const LOCAL_RATE_LIMIT_CACHE = new Map();
+function createRateLimiter({ name = 'default', windowMs, maxRequests, message }) {
   const cleanupTimer = setInterval(() => {
     const now = Date.now();
-    for (const [ip, record] of hits.entries()) {
-      if (now > record.resetTime) hits.delete(ip);
+    for (const [k, record] of LOCAL_RATE_LIMIT_CACHE.entries()) {
+      if (now > record.resetTime) LOCAL_RATE_LIMIT_CACHE.delete(k);
     }
   }, Math.min(windowMs, 60000));
   if (cleanupTimer.unref) cleanupTimer.unref();
 
-  return (req, res, next) => {
-    const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || req.socket?.remoteAddress || 'unknown';
+  return async (req, res, next) => {
+    const ip = getClientIp(req);
+    const bucketKey = `${name}:${ip}`;
     const now = Date.now();
-    let record = hits.get(ip);
-    if (!record || now > record.resetTime) {
-      record = { count: 1, resetTime: now + windowMs };
-      hits.set(ip, record);
-      return next();
+
+    let count = 1;
+    let resetTime = now + windowMs;
+    let usedSharedStore = false;
+
+    // Synchronize counters in Supabase rate_limits table when available across serverless instances
+    if (supabase && typeof supabase.from === 'function') {
+      try {
+        const { data: existing, error: readErr } = await supabase
+          .from('rate_limits')
+          .select('count, reset_at')
+          .eq('key', bucketKey)
+          .maybeSingle();
+
+        if (!readErr) {
+          usedSharedStore = true;
+          const existingResetMs = existing && existing.reset_at ? new Date(existing.reset_at).getTime() : 0;
+          if (!existing || now > existingResetMs) {
+            count = 1;
+            resetTime = now + windowMs;
+            await supabase.from('rate_limits').upsert([{
+              key: bucketKey,
+              count: 1,
+              reset_at: new Date(resetTime).toISOString()
+            }], { onConflict: 'key' });
+          } else {
+            count = (Number(existing.count) || 0) + 1;
+            resetTime = existingResetMs;
+            await supabase.from('rate_limits').update({ count }).eq('key', bucketKey);
+          }
+        }
+      } catch (_) {
+        usedSharedStore = false;
+      }
     }
-    record.count++;
-    if (record.count > maxRequests) {
-      const retryAfterSec = Math.ceil((record.resetTime - now) / 1000);
+
+    if (!usedSharedStore) {
+      let record = LOCAL_RATE_LIMIT_CACHE.get(bucketKey);
+      if (!record || now > record.resetTime) {
+        record = { count: 1, resetTime: now + windowMs };
+      } else {
+        record.count += 1;
+      }
+      LOCAL_RATE_LIMIT_CACHE.set(bucketKey, record);
+      count = record.count;
+      resetTime = record.resetTime;
+    }
+
+    if (count > maxRequests) {
+      const retryAfterSec = Math.max(1, Math.ceil((resetTime - now) / 1000));
       res.setHeader('Retry-After', retryAfterSec);
       return res.status(429).json({ error: message || 'Too many requests. Please wait a moment and try again.' });
     }
@@ -68,21 +161,38 @@ function createRateLimiter({ windowMs, maxRequests, message }) {
 }
 
 const authLimiter = createRateLimiter({
-  windowMs: 15 * 60 * 1000, // 15 mins
-  maxRequests: 12,
+  name: 'auth',
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 15,
   message: 'Too many authentication attempts. Please wait 15 minutes before trying again.'
 });
 
 const cancelLimiter = createRateLimiter({
-  windowMs: 10 * 60 * 1000, // 10 mins
-  maxRequests: 10,
-  message: 'Too many cancellation lookup requests from this network. Please wait 10 minutes.'
+  name: 'cancel',
+  windowMs: 10 * 60 * 1000,
+  maxRequests: 12,
+  message: 'Too many cancellation or lookup requests from this network. Please wait 10 minutes.'
 });
 
 const bookingLimiter = createRateLimiter({
-  windowMs: 10 * 60 * 1000, // 10 mins
-  maxRequests: 10,
-  message: 'Too many appointment requests from this network. Please wait 10 minutes.'
+  name: 'booking',
+  windowMs: 10 * 60 * 1000,
+  maxRequests: 12,
+  message: 'Too many appointment or application requests from this network. Please wait 10 minutes.'
+});
+
+const webhookLimiter = createRateLimiter({
+  name: 'webhook',
+  windowMs: 60 * 1000,
+  maxRequests: 120,
+  message: 'Webhook rate limit exceeded.'
+});
+
+const aiLimiter = createRateLimiter({
+  name: 'ai',
+  windowMs: 10 * 60 * 1000,
+  maxRequests: 30,
+  message: 'Too many AI configuration or execution requests. Please slow down.'
 });
 
 // 1. ENVIRONMENT CONFIGURATION (Strict - No Hardcoded Secrets)
@@ -98,8 +208,41 @@ const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY;
 const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
 const PRIMARY_SUPABASE_KEY = SUPABASE_SECRET_KEY || SUPABASE_PUBLISHABLE_KEY;
 
-if (!SUPABASE_SECRET_KEY && process.env.NODE_ENV === 'production') {
-  throw new Error('[SECURITY FATAL] SUPABASE_SECRET_KEY is required in production.');
+const HAS_DIRECT_PG_CONFIG = Boolean(
+  process.env.NODE_ENV !== 'test' &&
+  process.env.SUPABASE_DB_HOST &&
+  process.env.SUPABASE_DB_PASSWORD
+);
+
+if (!SUPABASE_SECRET_KEY && !HAS_DIRECT_PG_CONFIG && process.env.NODE_ENV === 'production') {
+  throw new Error('[SECURITY FATAL] SUPABASE_SECRET_KEY or Postgres database credentials are required in production.');
+}
+
+let pgPool = null;
+if (HAS_DIRECT_PG_CONFIG) {
+  try {
+    pgPool = new PgPool({
+      host: process.env.SUPABASE_DB_HOST,
+      port: Number(process.env.SUPABASE_DB_PORT || 5432),
+      database: process.env.SUPABASE_DB_NAME || 'postgres',
+      user: process.env.SUPABASE_DB_USER || 'postgres',
+      password: process.env.SUPABASE_DB_PASSWORD,
+      max: 5,
+      idleTimeoutMillis: 15000,
+      connectionTimeoutMillis: 6000,
+      ssl: process.env.SUPABASE_DB_SSL_REJECT_UNAUTHORIZED === 'true'
+        ? { rejectUnauthorized: true }
+        : { rejectUnauthorized: false }
+    });
+    console.log('✅ Direct PostgreSQL pool initialized as primary/fallback DB backend.');
+  } catch (pgInitErr) {
+    console.warn('⚠️ Direct PostgreSQL pool init notice:', pgInitErr.message);
+  }
+}
+
+async function queryPg(text, params = []) {
+  if (!pgPool) return null;
+  return pgPool.query(text, params);
 }
 
 // Master AI Bot Pause Switch (Set to false to run live)
@@ -159,7 +302,7 @@ async function saveRuntimeConfig(updates) {
 const MEMORY_STORE_FALLBACK = {};
 
 async function getSystemStore(key, fallbackValue, required = false) {
-  if (required && !supabase) throw new Error('Clinic database is unavailable');
+  if (required && !supabase && !pgPool) throw new Error('Clinic database is unavailable');
   if (supabase) {
     try {
       const { data: ssData, error: ssErr } = await supabase
@@ -171,12 +314,26 @@ async function getSystemStore(key, fallbackValue, required = false) {
         MEMORY_STORE_FALLBACK[key] = ssData.data;
         return ssData.data;
       }
-      if (ssErr) {
+      if (ssErr && !pgPool) {
         console.warn(`[SYSTEM STORE] Read notice (${key}):`, ssErr.message);
         if (required) throw ssErr;
       }
     } catch (e) {
-      console.warn(`[SYSTEM STORE] Read exception (${key}):`, e.message);
+      if (!pgPool) {
+        console.warn(`[SYSTEM STORE] Read exception (${key}):`, e.message);
+        if (required) throw e;
+      }
+    }
+  }
+  if (pgPool) {
+    try {
+      const pgRes = await queryPg('SELECT data FROM public.system_stores WHERE key = $1 LIMIT 1', [key]);
+      if (pgRes && pgRes.rows && pgRes.rows[0] && pgRes.rows[0].data !== undefined) {
+        MEMORY_STORE_FALLBACK[key] = pgRes.rows[0].data;
+        return pgRes.rows[0].data;
+      }
+    } catch (e) {
+      console.warn(`[SYSTEM STORE PG] Read exception (${key}):`, e.message);
       if (required) throw e;
     }
   }
@@ -195,6 +352,7 @@ async function getSystemStoresBatch(keyFallbackMap) {
       : JSON.parse(JSON.stringify(keyFallbackMap[k]));
   });
 
+  let batchLoadedFromSupabase = false;
   if (supabase && keys.length > 0) {
     try {
       const { data: ssData, error: ssErr } = await supabase
@@ -202,6 +360,7 @@ async function getSystemStoresBatch(keyFallbackMap) {
         .select('key, data')
         .in('key', keys);
       if (!ssErr && Array.isArray(ssData)) {
+        batchLoadedFromSupabase = true;
         ssData.forEach(row => {
           if (row.key && row.data !== undefined) {
             MEMORY_STORE_FALLBACK[row.key] = row.data;
@@ -210,13 +369,29 @@ async function getSystemStoresBatch(keyFallbackMap) {
         });
       }
     } catch (e) {
-      console.warn('[SYSTEM STORE] Batch read exception:', e.message);
+      if (!pgPool) console.warn('[SYSTEM STORE] Batch read exception:', e.message);
+    }
+  }
+  if (!batchLoadedFromSupabase && pgPool && keys.length > 0) {
+    try {
+      const pgRes = await queryPg('SELECT key, data FROM public.system_stores WHERE key = ANY($1::text[])', [keys]);
+      if (pgRes && Array.isArray(pgRes.rows)) {
+        pgRes.rows.forEach(row => {
+          if (row.key && row.data !== undefined) {
+            MEMORY_STORE_FALLBACK[row.key] = row.data;
+            result[row.key] = row.data;
+          }
+        });
+      }
+    } catch (e) {
+      console.warn('[SYSTEM STORE PG] Batch read exception:', e.message);
     }
   }
   return result;
 }
 
 async function saveSystemStore(key, value) {
+  let persisted = false;
   if (supabase) {
     try {
       const { error: upsertErr } = await supabase.from('system_stores').upsert([{
@@ -224,14 +399,25 @@ async function saveSystemStore(key, value) {
         data: value,
         updated_at: new Date().toISOString()
       }], { onConflict: 'key' });
-      if (upsertErr) {
+      if (!upsertErr) {
+        persisted = true;
+      } else if (!pgPool) {
         console.error(`[SYSTEM STORE ERROR] Failed to persist ${key} to system_stores:`, upsertErr.message);
         throw upsertErr;
       }
     } catch (e) {
-      console.error(`[SYSTEM STORE ERROR] Exception writing ${key}:`, e.message);
-      throw e;
+      if (!pgPool) {
+        console.error(`[SYSTEM STORE ERROR] Exception writing ${key}:`, e.message);
+        throw e;
+      }
     }
+  }
+  if (!persisted && pgPool) {
+    await queryPg(
+      'INSERT INTO public.system_stores (key, data, updated_at) VALUES ($1, $2::jsonb, NOW()) ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()',
+      [key, JSON.stringify(value)]
+    );
+    persisted = true;
   }
   MEMORY_STORE_FALLBACK[key] = value;
   return value;
@@ -364,25 +550,13 @@ const DEFAULT_EXPENSES_LIST = [
   { id: 'exp_2', date: '05 Nov 2026', description: 'Clinic Utilities & Internet backup', category: 'Utilities', amount: 9400 }
 ];
 
-const DEFAULT_CLINIC_SETTINGS = {
-  appointmentTypes: [
-    { name: 'General Consultation', duration: 20 },
-    { name: 'PRP Session', duration: 40 },
-    { name: 'Hair Transplant Procedure', duration: 90 }
-  ],
-  staffDiscountLimit: '',
-  paymentOption: 'part',
-  slotLength: 15,
-  appointmentApprovalOption: 'review',
-  patientApprovalOption: 'review',
-  assistantName: 'Sana',
-  assistantPhone: '03112345678',
-  clinicGps: '31.417737, 74.173765 (R-6 Plaza, Main Canal Road, Union Living, Lahore)'
-};
+const DEFAULT_CLINIC_SETTINGS = { ...CLINIC_DEFAULTS };
 
-// 2. MULTI-DOCTOR & ADMIN CREDENTIAL REGISTRY
-const _crypto = require('crypto');
+// 2. MULTI-DOCTOR, SESSION REVOCATION, CSRF & CREDENTIAL SECURITY
 const AUTH_COOKIE_NAME = 'clinic_portal_session';
+const CSRF_COOKIE_NAME = 'clinic_csrf_token';
+const PRIVILEGED_SESSION_TTL_SECONDS = 8 * 60 * 60; // 8 hours for clinical/admin sessions
+const MIN_PASSWORD_LENGTH = 12;
 
 // Strong persistent session secret; uses environment variable or secure dynamic secret
 const SESSION_SECRET = process.env.SESSION_SECRET || (
@@ -391,7 +565,26 @@ const SESSION_SECRET = process.env.SESSION_SECRET || (
     : _crypto.randomBytes(32).toString('hex')
 );
 
+function validatePasswordStrength(plain) {
+  const pwd = String(plain || '').trim();
+  if (!pwd || pwd.length < MIN_PASSWORD_LENGTH) {
+    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`;
+  }
+  return null;
+}
+
+function generateStrongRandomPassword() {
+  return _crypto.randomBytes(15).toString('base64url');
+}
+
 function hashPassword(plain) {
+  if (!plain) return '';
+  const salt = _crypto.randomBytes(16).toString('hex');
+  const derived = _crypto.scryptSync(String(plain), salt, 32).toString('hex');
+  return `scrypt$v2$${salt}$${derived}`;
+}
+
+function hashLegacyScryptFixedSalt(plain) {
   if (!plain) return '';
   return _crypto.scryptSync(String(plain), 'dr_saqib_secure_salt_2026', 32).toString('hex');
 }
@@ -400,11 +593,32 @@ function hashLegacySha256(plain) {
   return _crypto.createHash('sha256').update('cc_pwd_v1:' + String(plain || '')).digest('hex');
 }
 
+function needsPasswordRehash(account) {
+  if (!account || !account.passwordHash) return false;
+  return !String(account.passwordHash).startsWith('scrypt$v2$');
+}
+
 function verifyPassword(plain, account) {
-  if (!account || !plain) return false;
-  const scryptHash = hashPassword(plain);
-  const legacyHash = hashLegacySha256(plain);
-  if (account.passwordHash && (account.passwordHash === scryptHash || account.passwordHash === legacyHash)) return true;
+  if (!account || !plain || !account.passwordHash) return false;
+  const stored = String(account.passwordHash);
+  const plainStr = String(plain);
+
+  if (stored.startsWith('scrypt$v2$')) {
+    const parts = stored.split('$');
+    if (parts.length !== 4) return false;
+    const [, , salt, expectedHex] = parts;
+    if (!salt || !expectedHex) return false;
+    const derived = _crypto.scryptSync(plainStr, salt, 32).toString('hex');
+    return safeCompareStrings(derived, expectedHex);
+  }
+
+  // Legacy migration paths: fixed-salt scrypt (64-hex) and SHA-256 cc_pwd_v1
+  const legacyScrypt = hashLegacyScryptFixedSalt(plainStr);
+  if (safeCompareStrings(stored, legacyScrypt)) return true;
+
+  const legacySha = hashLegacySha256(plainStr);
+  if (safeCompareStrings(stored, legacySha)) return true;
+
   return false;
 }
 
@@ -417,32 +631,37 @@ function sanitizeCredential(cred) {
   return copy;
 }
 
-function signSessionToken(userKey) {
-  const expiresAt = Date.now() + (30 * 24 * 60 * 60 * 1000); // 30-day expiry
-  const payload = `${userKey}:${expiresAt}`;
+function signSessionToken(userKey, sessionVersion = 1, customJti = null) {
+  const ttlMs = PRIVILEGED_SESSION_TTL_SECONDS * 1000;
+  const expiresAt = Date.now() + ttlMs;
+  const sv = Number(sessionVersion) || 1;
+  const jti = customJti || _crypto.randomBytes(12).toString('hex');
+  const payload = `${userKey}:${expiresAt}:${sv}:${jti}`;
   const sig = _crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('hex').slice(0, 32);
-  return `${userKey}.${expiresAt}.${sig}`;
+  return `${userKey}.${expiresAt}.${sv}.${jti}.${sig}`;
+}
+
+function parseSessionToken(rawToken) {
+  if (!rawToken || typeof rawToken !== 'string') return null;
+  const parts = rawToken.split('.');
+  // Strictly enforce 5-part signed tokens: userKey.expiresAt.sv.jti.sig
+  if (parts.length !== 5) return null;
+  const [userKey, expiresAtStr, svStr, jti, sig] = parts;
+  const expiresAt = parseInt(expiresAtStr, 10);
+  const sessionVersion = parseInt(svStr, 10);
+  if (!userKey || !jti || isNaN(expiresAt) || isNaN(sessionVersion) || Date.now() > expiresAt) return null;
+  const payload = `${userKey}:${expiresAtStr}:${svStr}:${jti}`;
+  const expected = _crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('hex').slice(0, 32);
+  if (!safeCompareStrings(sig, expected)) return null;
+  return { userKey, expiresAt, sessionVersion, jti };
 }
 
 function verifySessionToken(rawToken) {
-  if (!rawToken || typeof rawToken !== 'string') return null;
-  const parts = rawToken.split('.');
-  // Strictly enforce 3-part signed tokens with expiry: userKey.expiresAt.sig
-  if (parts.length === 3) {
-    const [userKey, expiresAtStr, sig] = parts;
-    const expiresAt = parseInt(expiresAtStr, 10);
-    if (isNaN(expiresAt) || Date.now() > expiresAt) return null;
-    const payload = `${userKey}:${expiresAtStr}`;
-    const expected = _crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('hex').slice(0, 32);
-    if (sig.length !== expected.length) return null;
-    if (!_crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
-    return userKey;
-  }
-  // Reject legacy unexpired 2-part tokens to prevent replay or forgery
-  return null;
+  const parsed = parseSessionToken(rawToken);
+  return parsed ? parsed.userKey : null;
 }
 
-function buildSessionCookieHeader(token, maxAge = 2592000, req = null) {
+function buildSessionCookieHeader(token, maxAge = PRIVILEGED_SESSION_TTL_SECONDS, req = null) {
   const isHttps = Boolean(
     (req && (req.secure || req.headers['x-forwarded-proto'] === 'https')) ||
     process.env.NODE_ENV === 'production'
@@ -451,27 +670,69 @@ function buildSessionCookieHeader(token, maxAge = 2592000, req = null) {
   return `${AUTH_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secureFlag}`;
 }
 
+function generateCsrfToken(sessionJti = '') {
+  const rnd = _crypto.randomBytes(16).toString('hex');
+  const sig = _crypto.createHmac('sha256', SESSION_SECRET).update(`csrf:${rnd}:${sessionJti}`).digest('hex').slice(0, 24);
+  return `${rnd}.${sig}`;
+}
+
+function buildCsrfCookieHeader(csrfToken, maxAge = PRIVILEGED_SESSION_TTL_SECONDS, req = null) {
+  const isHttps = Boolean(
+    (req && (req.secure || req.headers['x-forwarded-proto'] === 'https')) ||
+    process.env.NODE_ENV === 'production'
+  );
+  const secureFlag = isHttps ? '; Secure' : '';
+  return `${CSRF_COOKIE_NAME}=${encodeURIComponent(csrfToken)}; Path=/; SameSite=Lax; Max-Age=${maxAge}${secureFlag}`;
+}
+
+function parseCookies(req) {
+  const cookie = (req && req.headers && req.headers.cookie) || '';
+  const out = {};
+  cookie.split(';').forEach(pair => {
+    const idx = pair.indexOf('=');
+    if (idx > 0) {
+      const k = pair.slice(0, idx).trim();
+      const v = pair.slice(idx + 1).trim();
+      try { out[k] = decodeURIComponent(v); } catch (_) { out[k] = v; }
+    }
+  });
+  return out;
+}
+
+async function revokeSessionJti(jti, expiresAt = Date.now() + PRIVILEGED_SESSION_TTL_SECONDS * 1000) {
+  if (!jti) return;
+  const now = Date.now();
+  const current = await getSystemStore('REVOKED_SESSIONS', {});
+  const cleaned = {};
+  if (current && typeof current === 'object') {
+    Object.keys(current).forEach(id => {
+      if (Number(current[id]) > now) cleaned[id] = current[id];
+    });
+  }
+  cleaned[jti] = expiresAt;
+  await saveSystemStore('REVOKED_SESSIONS', cleaned);
+}
+
+async function bumpAccountSessionVersion(accountKey) {
+  if (!accountKey) return 2;
+  const versions = await getSystemStore('SESSION_VERSIONS', {});
+  const nextVer = (Number(versions[accountKey]) || 1) + 1;
+  versions[accountKey] = nextVer;
+  await saveSystemStore('SESSION_VERSIONS', versions);
+  return nextVer;
+}
+
 const DOCTOR_ACCOUNTS = {
   'haroon': {
     username: 'Haroon',
-    rawPassword: process.env.ADMIN_PASSWORD || '',
     passwordHash: hashPassword(process.env.ADMIN_PASSWORD || ''),
     role: 'superadmin',
     name: 'Super Admin Haroon',
-    doctorId: null // Full clinic access
-  },
-  'superadmin': {
-    username: 'superadmin',
-    rawPassword: process.env.SUPERADMIN_PASSWORD || '',
-    passwordHash: hashPassword(process.env.SUPERADMIN_PASSWORD || ''),
-    role: 'superadmin',
-    name: 'Clinic Director (Super Admin)',
     doctorId: null
   },
   'lamees': {
     username: 'Lamees',
-    rawPassword: process.env.ADMIN_LAMEES_PASSWORD || '',
-    passwordHash: hashPassword(process.env.ADMIN_LAMEES_PASSWORD || ''),
+    passwordHash: hashPassword(process.env.LAMEES_PASSWORD || process.env.ADMIN_LAMEES_PASSWORD || ''),
     role: 'admin',
     name: 'Admin Lamees',
     doctorId: null,
@@ -479,12 +740,12 @@ const DOCTOR_ACCOUNTS = {
   },
   'dr_saqib': {
     username: 'dr.saqib',
-    rawPassword: process.env.DR_SAQIB_PASSWORD || '',
+    doctorId: 'doc_saqib_saeed_bajwa',
     passwordHash: hashPassword(process.env.DR_SAQIB_PASSWORD || ''),
     role: 'doctor',
     name: 'Prof. Dr. Saqib Bajwa',
     phone: '03215058505',
-    specialty: 'Psychiatry & Mental Health',
+    specialty: 'Psychiatry & Behavioral Sciences',
     customRoleId: 'role_consultant',
     matchToken: 'Bajwa',
     paInstanceName: 'dr_saqib_pa',
@@ -492,39 +753,25 @@ const DOCTOR_ACCOUNTS = {
   },
   'pa_saqib': {
     username: 'pa.saqib',
-    rawPassword: process.env.PA_SAQIB_PASSWORD || '',
     passwordHash: hashPassword(process.env.PA_SAQIB_PASSWORD || ''),
     role: 'pa',
     assignedDoctorKey: 'dr_saqib',
+    assignedDoctorId: 'doc_saqib_saeed_bajwa',
     doctorName: 'Prof. Dr. Saqib Bajwa',
     name: 'PA - Prof. Dr. Saqib Bajwa',
     phone: '03215058505',
-    specialty: 'Psychiatry & Mental Health',
+    specialty: 'Psychiatry & Behavioral Sciences',
     customRoleId: 'role_assistant',
     matchToken: 'Bajwa',
     paInstanceName: 'dr_saqib_pa',
     status: 'approved'
   },
-  'dr_ahmed': {
-    username: 'dr.ahmed',
-    rawPassword: process.env.DR_AHMED_PASSWORD || '',
-    passwordHash: hashPassword(process.env.DR_AHMED_PASSWORD || ''),
-    role: 'doctor',
-    name: 'Dr. Ahmed',
-    phone: '03269956659',
-    specialty: 'Skin / Dermatology & Aesthetic Medicine',
-    clinicName: 'Haroon Clinic',
-    matchToken: 'Ahmed',
-    customRoleId: 'role_dermatologist',
-    paInstanceName: 'dr_ahmed_pa',
-    status: 'approved'
-  },
   'dr_ayub': {
     username: 'dr.ayub',
-    rawPassword: process.env.DR_AYUB_PASSWORD || '',
+    doctorId: 'doc_ayub_naich',
     passwordHash: hashPassword(process.env.DR_AYUB_PASSWORD || ''),
     role: 'doctor',
-    name: 'Dr. M. Ayub Naich',
+    name: 'Dr. Malik Muhammad Ayub Naich',
     phone: '03338688824',
     specialty: 'Gastroenterology & Hepatology',
     customRoleId: 'role_consultant',
@@ -534,7 +781,7 @@ const DOCTOR_ACCOUNTS = {
   },
   'dr_safia': {
     username: 'dr.safia',
-    rawPassword: process.env.DR_SAFIA_PASSWORD || '',
+    doctorId: 'doc_safia_ashraf',
     passwordHash: hashPassword(process.env.DR_SAFIA_PASSWORD || ''),
     role: 'doctor',
     name: 'Dr. Safia Ashraf',
@@ -547,7 +794,7 @@ const DOCTOR_ACCOUNTS = {
   },
   'dr_rashid': {
     username: 'dr.rashid',
-    rawPassword: process.env.DR_RASHID_PASSWORD || '',
+    doctorId: 'doc_rashid_mehmood',
     passwordHash: hashPassword(process.env.DR_RASHID_PASSWORD || ''),
     role: 'doctor',
     name: 'Dr. Rashid Mehmood',
@@ -560,12 +807,12 @@ const DOCTOR_ACCOUNTS = {
   },
   'dr_amina': {
     username: 'dr.amina',
-    rawPassword: process.env.DR_AMINA_PASSWORD || '',
+    doctorId: 'doc_amina_inayat',
     passwordHash: hashPassword(process.env.DR_AMINA_PASSWORD || ''),
     role: 'doctor',
     name: 'Dr. Amina Inayat',
     phone: '03210420707',
-    specialty: 'Gynaecology & Gynae Oncology',
+    specialty: 'Gynaecology & Gynae-Oncology',
     customRoleId: 'role_consultant',
     matchToken: 'Amina',
     paInstanceName: 'dr_amina_pa',
@@ -573,57 +820,32 @@ const DOCTOR_ACCOUNTS = {
   },
   'dr_suleman': {
     username: 'dr.suleman',
-    rawPassword: process.env.DR_SULEMAN_PASSWORD || '',
+    doctorId: 'doc_suleman_amin',
     passwordHash: hashPassword(process.env.DR_SULEMAN_PASSWORD || ''),
     role: 'doctor',
     name: 'Dr. Suleman Amin',
     phone: '03210420707',
-    specialty: 'Cardiology & Diabetes',
+    specialty: 'Cardiology & Diabetology',
     customRoleId: 'role_consultant',
     matchToken: 'Suleman',
     paInstanceName: 'dr_suleman_pa',
     status: 'approved'
   },
-  'dr_arooj': {
-    username: 'dr.arooj',
-    rawPassword: process.env.DR_AROOJ_PASSWORD || '',
-    passwordHash: hashPassword(process.env.DR_AROOJ_PASSWORD || ''),
-    role: 'doctor',
-    name: 'Dr. Arooj Anam',
-    phone: '03210420707',
-    specialty: 'Gynaecology & Diagnostic Ultrasounds',
-    customRoleId: 'role_consultant',
-    matchToken: 'Arooj',
-    paInstanceName: 'dr_arooj_pa',
-    status: 'approved'
-  },
   'dr_iqra': {
     username: 'dr.iqra',
-    rawPassword: process.env.DR_IQRA_PASSWORD || '',
+    doctorId: 'doc_iqra_shakoor',
     passwordHash: hashPassword(process.env.DR_IQRA_PASSWORD || ''),
     role: 'doctor',
     name: 'Dr. Iqra Shakoor',
     phone: '03084708946',
     alternatePhone: '+92 341 5516300',
     email: 'iqraahh.shakoor@gmail.com',
-    specialty: 'Psychiatry & Psychological Counseling',
+    specialty: 'Psychiatry & Mental Wellness',
     qualifications: 'MBBS, FCPS (Psychiatry)',
     designation: 'Senior Registrar Psychiatry',
     experienceYears: 9,
     experience: '9+ Years of Experience',
-    hospital: 'Punjab Institute of Mental Health (PIMH) Lahore',
-    specialties: [
-      'Depression & Anxiety',
-      'Bipolar Disorder',
-      'Schizophrenia',
-      'OCD & PTSD',
-      'Autism & ADHD',
-      'Child Psychiatry',
-      'Postpartum Mental Health',
-      'Addiction Psychiatry'
-    ],
-    avatarUrl: 'assets/images/card_dr_iqra.jpg',
-    posterUrl: 'assets/images/dr_iqra_shakoor_poster.jpg',
+    hospital: 'PIMH Lahore',
     customRoleId: 'role_consultant',
     matchToken: 'Iqra',
     paInstanceName: 'dr_iqra_pa',
@@ -632,19 +854,21 @@ const DOCTOR_ACCOUNTS = {
 };
 
 async function getUnifiedUserCredentials() {
-  const dynamicCreds = await getSystemStore('DOCTOR_CREDENTIALS', {}, true);
-  const adminsStore = await getSystemStore('ADMINS', DEFAULT_ADMINS_LIST, true);
+  const requireDb = Boolean(supabase);
+  const [dynamicCreds, adminsStore, sessionVersions] = await Promise.all([
+    getSystemStore('DOCTOR_CREDENTIALS', {}, requireDb),
+    getSystemStore('ADMINS', DEFAULT_ADMINS_LIST, requireDb),
+    getSystemStore('SESSION_VERSIONS', {}, false)
+  ]);
 
   const map = {};
-
-  // Accounts must be provisioned with an explicit stored password hash.
 
   // 2. Admins from store
   (Array.isArray(adminsStore) ? adminsStore : []).forEach(adm => {
     const aKey = (adm.username || adm.name || adm.id).toLowerCase().replace(/[^a-z0-9]/g, '_');
     map[aKey] = {
       username: adm.username || aKey,
-      passwordHash: adm.passwordHash || (adm.rawPassword ? hashPassword(adm.rawPassword) : hashPassword('')),
+      passwordHash: adm.passwordHash || '',
       role: 'admin',
       customRoleId: adm.customRoleId || 'role_operations_admin',
       services: adm.services || null,
@@ -652,24 +876,34 @@ async function getUnifiedUserCredentials() {
       phone: adm.phone,
       roleTitle: adm.roleTitle || 'Clinic Admin',
       accountKey: aKey,
-      adminId: adm.id
+      adminId: adm.id,
+      sessionVersion: Number(adm.sessionVersion) || 1
     };
   });
 
   // 3. Dynamic overrides from DOCTOR_CREDENTIALS
-  Object.keys(dynamicCreds).forEach(k => {
+  Object.keys(dynamicCreds || {}).forEach(k => {
     map[k] = { ...(map[k] || {}), ...dynamicCreds[k], accountKey: k };
-    // Scrub raw password from merged credential
     delete map[k].rawPassword;
     delete map[k].password;
   });
 
-  // 4. Scrub legacy temporary testing handles
+  // 4. Attach active sessionVersion overrides
+  Object.keys(sessionVersions || {}).forEach(k => {
+    if (map[k]) {
+      map[k].sessionVersion = Math.max(Number(map[k].sessionVersion) || 1, Number(sessionVersions[k]) || 1);
+    }
+  });
+
+  // 5. Scrub legacy temporary/test testing handles
   delete map['docter'];
   delete map['dr_haroon'];
+  delete map['superadmin'];
+  delete map['dr_ahmed'];
+  delete map['dr_arooj'];
 
   // Keep named privileged accounts at intended roles while allowing password rotation.
-  for (const [key, role] of [['haroon', 'superadmin'], ['superadmin', 'superadmin'], ['lamees', 'admin']]) {
+  for (const [key, role] of [['haroon', 'superadmin'], ['lamees', 'admin']]) {
     if (map[key]) {
       if (!map[key].passwordHash) delete map[key];
       else map[key].role = role;
@@ -679,35 +913,84 @@ async function getUnifiedUserCredentials() {
   return map;
 }
 
-function getClientIp(req) {
-  if (!req) return '127.0.0.1';
-  const xForwardedFor = req.headers ? req.headers['x-forwarded-for'] : null;
-  if (xForwardedFor) {
-    const list = String(xForwardedFor).split(',');
-    return list[0].trim();
-  }
-  return req.ip || req.connection?.remoteAddress || req.socket?.remoteAddress || '127.0.0.1';
-}
-
 async function getAuthUser(req) {
-  const cookie = req.headers.cookie || '';
-  const match = cookie.match(new RegExp(`${AUTH_COOKIE_NAME}=([^;]+)`));
-  if (!match) return null;
-  const decoded = decodeURIComponent(match[1]);
-  const verifiedKey = verifySessionToken(decoded);
-  // Accept signed tokens cleanly; also reject forged unsigned cookies
-  if (!verifiedKey) return null;
+  const cookies = parseCookies(req);
+  const rawSession = cookies[AUTH_COOKIE_NAME];
+  if (!rawSession) return null;
+  const parsed = parseSessionToken(rawSession);
+  if (!parsed) return null;
+
+  const [revokedMap, sessionVersions, unified] = await Promise.all([
+    getSystemStore('REVOKED_SESSIONS', {}, false),
+    getSystemStore('SESSION_VERSIONS', {}, false),
+    getUnifiedUserCredentials()
+  ]);
+
+  if (revokedMap && revokedMap[parsed.jti] && Number(revokedMap[parsed.jti]) > Date.now()) {
+    return null;
+  }
 
   const ip = getClientIp(req);
-  const unified = await getUnifiedUserCredentials();
   const allAccounts = { ...DOCTOR_ACCOUNTS, ...unified };
-  if (allAccounts[verifiedKey]) {
-    const user = { ...allAccounts[verifiedKey], accountKey: verifiedKey, ip };
-    if (user.status === 'inactive' || user.active === false) return null;
-    return user;
+  const acct = allAccounts[parsed.userKey];
+  if (acct) {
+    const activeVersion = Math.max(
+      Number(acct.sessionVersion) || 1,
+      Number(sessionVersions && sessionVersions[parsed.userKey]) || 1
+    );
+    if (parsed.sessionVersion !== activeVersion) return null;
+    if (acct.status === 'inactive' || acct.active === false) return null;
+    return { ...acct, accountKey: parsed.userKey, ip, sessionVersion: activeVersion, tokenJti: parsed.jti, tokenExpiresAt: parsed.expiresAt };
   }
   return null;
 }
+
+function validateSameOrigin(req) {
+  const host = (req.headers.host || '').toLowerCase();
+  if (!host) return true;
+  const origin = req.headers.origin;
+  const referer = req.headers.referer;
+  if (origin) {
+    try {
+      const u = new URL(origin);
+      if (u.host.toLowerCase() !== host) return false;
+    } catch (_) { return false; }
+  } else if (referer) {
+    try {
+      const u = new URL(referer);
+      if (u.host.toLowerCase() !== host) return false;
+    } catch (_) { return false; }
+  }
+  return true;
+}
+
+// Enforce CSRF double-submit + same-origin on authenticated mutating API routes
+const CSRF_EXEMPT_PATHS = new Set([
+  '/api/login',
+  '/api/appointments',
+  '/api/appointments/cancel',
+  '/api/doctor-applications',
+  '/api/webhook',
+  '/api/meta-webhook'
+]);
+
+app.use('/api', (req, res, next) => {
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
+  if (CSRF_EXEMPT_PATHS.has(req.path) || req.path.startsWith('/webhook')) return next();
+
+  const cookies = parseCookies(req);
+  if (!cookies[AUTH_COOKIE_NAME]) return next(); // Unauthenticated calls are blocked cleanly with 401 by requireAuth
+
+  if (!validateSameOrigin(req)) {
+    return res.status(403).json({ error: 'Forbidden: cross-origin state change rejected (CSRF).' });
+  }
+  const cookieCsrf = cookies[CSRF_COOKIE_NAME] || '';
+  const headerCsrf = String(req.headers['x-csrf-token'] || (req.body && req.body._csrf) || '').trim();
+  if (!cookieCsrf || !headerCsrf || !safeCompareStrings(cookieCsrf, headerCsrf)) {
+    return res.status(403).json({ error: 'Forbidden: missing or invalid CSRF token.' });
+  }
+  return next();
+});
 
 async function requireAuth(req, res, next) {
   const user = await getAuthUser(req);
@@ -975,46 +1258,56 @@ function formatPgTime12h(pgTime) {
 }
 
 function doctorMatches(docNameA, docNameB) {
-  const a = String(docNameA || '').toLowerCase().trim();
-  const b = String(docNameB || '').toLowerCase().trim();
-  if (!a || !b) return false;
-  if (a === b) return true;
-  const cleanA = a.replace(/^(prof\.?\s*)?dr\.?\s+/i, '').replace(/\(.+?\)/g, '').trim();
-  const cleanB = b.replace(/^(prof\.?\s*)?dr\.?\s+/i, '').replace(/\(.+?\)/g, '').trim();
-  return cleanA === cleanB;
+  return catalogDoctorMatches(docNameA, docNameB, CLINIC_MASTER_FACULTY);
 }
 
 // Generate human-friendly booking code (Option C): SAQIB-003-18NOV
 const MONTHS_SHORT_UPPER = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
 async function generateDoctorBookingCode(doctorName, appointmentDate = null, appointmentTime = null) {
-  const docSlug = (doctorName || 'saqib')
-    .toUpperCase()
-    .replace(/^(PROF\.|DR\.|DOCTOR)\s+/i, '')
-    .trim()
-    .split(/[\s_]+/)[0] || 'SAQIB';
+  let cleanDoc = String(doctorName || 'SAQIB').toUpperCase().trim();
+  while (/^(?:PROF\.?|DR\.?|DOCTOR|ASST\.?)\s+/i.test(cleanDoc)) {
+    cleanDoc = cleanDoc.replace(/^(?:PROF\.?|DR\.?|DOCTOR|ASST\.?)\s+/i, '').trim();
+  }
+  const docSlug = (cleanDoc.split(/[\s_]+/)[0] || 'SAQIB').replace(/[^A-Z0-9]/g, '') || 'SAQIB';
 
-  const d = appointmentDate ? new Date(appointmentDate) : new Date();
-  const day = String(d.getDate()).padStart(2, '0');
-  const monthNum = String(d.getMonth() + 1).padStart(2, '0');
-  const monthToken = MONTHS_SHORT_UPPER[d.getMonth()] || 'NOV';
-  const year = d.getFullYear();
+  const d = appointmentDate ? new Date(`${String(appointmentDate).slice(0, 10)}T12:00:00Z`) : new Date();
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  const monthNum = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const monthToken = MONTHS_SHORT_UPPER[d.getUTCMonth()] || 'NOV';
+  const year = d.getUTCFullYear();
+  const lastDay = String(new Date(Date.UTC(year, d.getUTCMonth() + 1, 0)).getUTCDate()).padStart(2, '0');
   const dateStr = `${day}${monthToken}`;
 
   let monthlyCount = 1;
   const monthPrefix = `${year}-${monthNum}`;
+  const monthStart = `${monthPrefix}-01`;
+  const monthEnd = `${monthPrefix}-${lastDay}`;
 
+  let countResolved = false;
   if (supabase) {
     try {
-      const { count } = await supabase
+      const { count, error } = await supabase
         .from('appointments')
         .select('*', { count: 'exact', head: true })
         .ilike('doctor_name', `%${docSlug}%`)
-        .gte('appointment_date', `${monthPrefix}-01`)
-        .lte('appointment_date', `${monthPrefix}-31`);
+        .gte('appointment_date', monthStart)
+        .lte('appointment_date', monthEnd);
 
-      if (typeof count === 'number') {
+      if (!error && typeof count === 'number') {
         monthlyCount = count + 1;
+        countResolved = true;
+      }
+    } catch (e) {}
+  }
+  if (!countResolved && pgPool) {
+    try {
+      const pgCnt = await queryPg(
+        'SELECT COUNT(*)::int AS cnt FROM public.appointments WHERE doctor_name ILIKE $1 AND appointment_date >= $2::date AND appointment_date <= $3::date',
+        [`%${docSlug}%`, monthStart, monthEnd]
+      );
+      if (pgCnt && pgCnt.rows && pgCnt.rows[0]) {
+        monthlyCount = Number(pgCnt.rows[0].cnt || 0) + 1;
       }
     } catch (e) {
       console.warn('⚠️ Error calculating monthly booking count:', e.message);
@@ -1046,14 +1339,26 @@ async function isSlotBlockedOrBooked(doctorName, dateStr, pgTime) {
     };
   }
 
+  let sameDayAppts = null;
   if (supabase) {
-    const { data: sameDayAppts } = await supabase
+    const { data, error } = await supabase
       .from('appointments')
       .select('id, doctor_name, appointment_time, status')
       .eq('appointment_date', dateStr)
       .neq('status', 'cancelled');
-
-    const bookedHit = (sameDayAppts || []).find(a =>
+    if (!error && Array.isArray(data)) sameDayAppts = data;
+  }
+  if (!sameDayAppts && pgPool) {
+    try {
+      const pgRes = await queryPg(
+        "SELECT id, doctor_name, appointment_time, status FROM public.appointments WHERE appointment_date = $1::date AND status <> 'cancelled'",
+        [dateStr]
+      );
+      if (pgRes && Array.isArray(pgRes.rows)) sameDayAppts = pgRes.rows;
+    } catch (e) {}
+  }
+  if (Array.isArray(sameDayAppts)) {
+    const bookedHit = sameDayAppts.find(a =>
       doctorMatches(a.doctor_name, doctorName) &&
       normalizeTimeToPg(a.appointment_time) === normTime
     );
@@ -1148,221 +1453,334 @@ function getDoctorSupabase(doctorKey) {
   return supabase;
 }
 
-// Master Clinic Faculty Doctors (Preserves full faculty directory)
-const CLINIC_MASTER_FACULTY = [
-  {
-    id: 'doc_dr_ayub',
-    name: 'Dr. Malik Muhammad Ayub Naich',
-    specialty: 'Gastroenterology & Hepatology',
-    department: 'Gastroenterology',
-    hospital: 'Head FJMU / Ganga Ram Hospital',
-    qualifications: 'MBBS, MD Gastroenterology',
-    phone: '03338688824',
-    whatsappPhone: '03338688824',
-    timings: 'Daily 7:00 PM – 9:00 PM',
-    about: 'Renowned specialist for liver disease, hepatitis, stomach ulcers, digestive health, endoscopy and colonoscopy.',
-    is_active: true
-  },
-  {
-    id: 'doc_dr_saqib',
-    name: 'Prof. Dr. Saqib Bajwa',
-    specialty: 'Psychiatry & Behavioral Sciences',
-    department: 'Psychiatry & Mental Health',
-    hospital: 'Head of Unit C, PIMH Lahore',
-    qualifications: 'M.B.B.S., F.C.P.S. (Psych.), Fellow JSPN (Japan)',
-    phone: '03215058505',
-    whatsappPhone: '03215058505',
-    timings: 'Daily 7:00 PM – 9:00 PM',
-    about: 'Senior psychiatry professor specializing in psychosis, schizophrenia, depression, anxiety, adult ADHD, and marital counseling.',
-    is_active: true
-  },
-  {
-    id: 'doc_dr_safia',
-    name: 'Dr. Safia Ashraf',
-    specialty: 'Diagnostic Radiology & Ultrasounds',
-    department: 'Radiology & Ultrasound',
-    hospital: 'LGH / PGMI / Ameer ud Din Medical College',
-    qualifications: 'MBBS / FCPS / CHPE',
-    phone: '03210420707',
-    whatsappPhone: '03210420707',
-    timings: 'Daily 7:00 PM – 9:00 PM',
-    about: 'Assistant Professor of Diagnostic Radiology. Expert in women imaging, obstetric Doppler, anomaly scans, and TVS.',
-    is_active: true
-  },
-  {
-    id: 'doc_dr_rashid',
-    name: 'Dr. Rashid Mehmood',
-    specialty: 'General & Laparoscopic Surgery',
-    department: 'General Surgery',
-    hospital: 'Consultants Clinic Lahore',
-    qualifications: 'MBBS, FCPS (Surgery)',
-    phone: '03210420707',
-    whatsappPhone: '03210420707',
-    timings: 'Daily 7:00 PM – 9:00 PM',
-    about: 'Senior Consultant Laparoscopic & General Surgeon with 14+ years experience in gallbladder, hernia, and abdominal surgery.',
-    is_active: true
-  },
-  {
-    id: 'doc_dr_amina',
-    name: 'Dr. Amina Inayat',
-    specialty: 'Gynaecology & Obstetrics',
-    department: 'Gynaecology & Obstetrics',
-    hospital: 'KEMU / Lady Willingdon',
-    qualifications: 'MBBS, FCPS (Gynae & Obs), Fellow Gynae Oncology',
-    phone: '03210420707',
-    whatsappPhone: '03210420707',
-    timings: 'Daily 7:00 PM – 9:00 PM',
-    about: 'Assistant Professor Gynaecology & Obstetrics, KEMU Fellow. Expert in high-risk pregnancy, infertility, and gynae oncology.',
-    is_active: true
-  },
-  {
-    id: 'doc_dr_suleman',
-    name: 'Dr. Suleman Amin',
-    specialty: 'Cardiology & Diabetes',
-    department: 'Cardiology',
-    hospital: 'Punjab Institute of Cardiology (PIC)',
-    qualifications: 'MBBS, FCPS Cardiology, Certified Diabetologist',
-    phone: '03210420707',
-    whatsappPhone: '03210420707',
-    timings: 'Daily 7:00 PM – 9:00 PM',
-    about: 'Consultant Cardiologist & Diabetologist at Punjab Institute of Cardiology. Heart disease, ECG, and diabetes specialist.',
-    is_active: true
-  },
-  {
-    id: 'doc_dr_iqra',
-    name: 'Dr. Iqra Shakoor',
-    specialty: 'Psychiatry & Mental Health',
-    department: 'Psychiatry & Behavioral Sciences',
-    hospital: 'PIMH Lahore',
-    qualifications: 'MBBS, FCPS Psychiatry',
-    phone: '03084708946',
-    whatsappPhone: '03084708946',
-    timings: 'Daily 7:00 PM – 9:00 PM',
-    about: 'Senior Registrar Psychiatry, Punjab Institute of Mental Health. Specialist in stress, depression, anxiety, OCD & psychotherapy.',
-    is_active: true
-  }
-];
+// Unified Single Source of Truth: Clinic Settings, Departments, Discounts & Active Doctors
+async function getClinicConfig() {
+  const stored = await getSystemStore('CLINIC_SETTINGS', {}, false);
+  const cfg = { ...CLINIC_DEFAULTS, ...(stored && typeof stored === 'object' ? stored : {}) };
+  cfg.defaultConsultationFee = Number(cfg.defaultConsultationFee) || CLINIC_DEFAULTS.defaultConsultationFee;
+  cfg.webDiscountPercent = Number.isFinite(Number(cfg.webDiscountPercent)) ? Number(cfg.webDiscountPercent) : CLINIC_DEFAULTS.webDiscountPercent;
+  cfg.netWebFee = Math.max(0, Math.round(cfg.defaultConsultationFee * (1 - cfg.webDiscountPercent / 100)));
+  cfg.formattedFee = formatCurrencyPkr(cfg.defaultConsultationFee, cfg);
+  cfg.formattedNetWebFee = formatCurrencyPkr(cfg.netWebFee, cfg);
+  return cfg;
+}
 
-// Helpers: Active Doctors Sync with Supabase + Custom Hours/Meta + Today's Leave / Availability
 async function getActiveDoctors() {
   const [docsRes, stores] = await Promise.all([
-    supabase
-      ? supabase.from('doctors').select('*').eq('is_active', true).order('name')
-      : Promise.resolve({ data: [], error: null }),
-    getSystemStoresBatch({ DOCTOR_HOURS: {}, DOCTOR_META: {}, BLOCKED_SLOTS: [] })
+    (async () => {
+      if (supabase) {
+        const res = await supabase.from('doctors').select('*').order('name');
+        if (!res.error && Array.isArray(res.data)) return res;
+      }
+      if (pgPool) {
+        try {
+          const pgDocs = await queryPg('SELECT * FROM public.doctors ORDER BY name');
+          return { data: pgDocs ? pgDocs.rows : [], error: null };
+        } catch (e) {
+          return { data: [], error: e };
+        }
+      }
+      return { data: [], error: null };
+    })(),
+    getSystemStoresBatch({ DOCTOR_HOURS: {}, DOCTOR_META: {}, BLOCKED_SLOTS: [], DEACTIVATED_DOCTORS: [], CLINIC_SETTINGS: {} })
   ]);
 
-  const dbDocs = (!docsRes.error && docsRes.data) ? docsRes.data : [];
-  
-  // Preserve canonical profiles and include active consultants added by admins.
-  const merged = [...CLINIC_MASTER_FACULTY];
-  dbDocs.forEach(d => {
-    const idx = merged.findIndex(m => m.name.toLowerCase().includes(d.name.toLowerCase()) || d.name.toLowerCase().includes(m.name.toLowerCase()));
-    if (idx >= 0) {
-      merged[idx] = { ...merged[idx], ...d };
-    } else {
-      merged.push(d);
-    }
-  });
-
+  const dbDocs = (!docsRes.error && Array.isArray(docsRes.data)) ? docsRes.data : [];
+  const deactivatedList = Array.isArray(stores.DEACTIVATED_DOCTORS) ? stores.DEACTIVATED_DOCTORS : [];
+  const deactivatedSet = new Set(deactivatedList.map(x => String(x || '').toLowerCase().trim()).filter(Boolean));
   const hoursMap = stores.DOCTOR_HOURS || {};
   const metaMap = stores.DOCTOR_META || {};
   const blockedSlots = Array.isArray(stores.BLOCKED_SLOTS) ? stores.BLOCKED_SLOTS : [];
+  const clinicCfg = { ...CLINIC_DEFAULTS, ...(stores.CLINIC_SETTINGS || {}) };
 
-  // Current date & weekday in Pakistan timezone (Asia/Karachi)
+  const isDeactivatedDoc = (docObj) => {
+    if (!docObj) return true;
+    if (docObj.is_active === false) return true;
+    const cId = String(docObj.canonicalId || docObj.id || '').toLowerCase();
+    const slug = canonicalSlugFromName(docObj.name);
+    if (cId && deactivatedSet.has(cId)) return true;
+    if (slug && deactivatedSet.has(slug)) return true;
+    if (Array.isArray(docObj.legacyIds) && docObj.legacyIds.some(l => deactivatedSet.has(String(l).toLowerCase()))) return true;
+    return false;
+  };
+
+  // Build canonical pool starting from seed catalog, overlay DB rows, then exclude deactivated/deleted rows
+  const merged = CLINIC_MASTER_FACULTY.map(m => ({ ...m, canonicalId: m.id }));
+  dbDocs.forEach(d => {
+    const matchedSeed = resolveCanonicalDoctor(d.canonical_id || d.id || d.name, merged);
+    if (matchedSeed) {
+      const idx = merged.indexOf(matchedSeed);
+      const staleTiming = !d.timings || /^7:00 PMs*[–-]s*9:00 PMs*(?:Daily|\(Mon\s*[–-]\s*Sat\))$/i.test(String(d.timings).trim());
+      merged[idx] = {
+        ...matchedSeed,
+        ...d,
+        name: matchedSeed.name,
+        timings: staleTiming ? matchedSeed.timings : d.timings,
+        id: matchedSeed.id,
+        dbId: d.id,
+        canonicalId: matchedSeed.id,
+        is_active: d.is_active !== false
+      };
+    } else {
+      const slugId = `doc_${canonicalSlugFromName(d.name)}`;
+      merged.push({
+        ...d,
+        id: slugId,
+        dbId: d.id,
+        canonicalId: d.canonical_id || slugId,
+        departmentId: d.department_id || inferDepartmentId(d.department || d.specialty),
+        is_active: d.is_active !== false
+      });
+    }
+  });
+
+  // Also include any active dynamic doctor created in DOCTOR_META when running without Supabase row
+  Object.keys(metaMap).forEach(mKey => {
+    const m = metaMap[mKey];
+    if (!m || !m.name || m.is_active === false) return;
+    if (!resolveCanonicalDoctor(m.canonicalId || mKey || m.name, merged)) {
+      const cId = m.canonicalId || `doc_${canonicalSlugFromName(m.name)}`;
+      merged.push({
+        id: cId,
+        canonicalId: cId,
+        name: m.name,
+        specialty: m.specialty || 'Consultant Specialist',
+        departmentId: m.departmentId || inferDepartmentId(m.department || m.specialty),
+        department: m.department || m.specialty || 'General Clinic',
+        hospital: m.hospital || clinicCfg.clinicName,
+        qualifications: m.qualifications || 'Consultant Specialist',
+        phone: m.phone || clinicCfg.primaryPhoneRaw,
+        whatsappPhone: m.whatsappPhone || m.phone || clinicCfg.primaryPhoneRaw,
+        timings: m.timings || clinicCfg.specialistHours,
+        fee: m.fee || clinicCfg.defaultConsultationFee,
+        about: m.about || '',
+        cardImage: m.cardImage || '',
+        posterImage: m.posterImage || '',
+        is_active: true
+      });
+    }
+  });
+
   const now = new Date();
   const todayStr = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Karachi' });
   const dayNameShort = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Asia/Karachi' }).format(now);
 
-  return merged.map(d => {
-    const key = (d.name || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
-    const meta = metaMap[key] || {};
-    const hours = hoursMap[key] || d.clinicHours || null;
-    const todayHours = (hours && hours[dayNameShort]) ? hours[dayNameShort] : null;
+  return merged
+    .filter(d => !isDeactivatedDoc(d))
+    .map(d => {
+      const slugKey = canonicalSlugFromName(d.name);
+      const cId = d.canonicalId || d.id;
+      const meta = metaMap[cId] || metaMap[slugKey] || {};
+      const hours = hoursMap[cId] || hoursMap[slugKey] || d.clinicHours || null;
+      const todayHours = (hours && hours[dayNameShort]) ? hours[dayNameShort] : null;
 
-    const fullDayBlock = blockedSlots.find(b => {
-      const isDateMatch = b.date === todayStr || (b.dateFrom && b.dateTo && todayStr >= b.dateFrom && todayStr <= b.dateTo);
-      return isDateMatch && b.fullDay !== false && (b.doctorName === 'ALL' || doctorMatches(b.doctorName, d.name));
+      const fullDayBlock = blockedSlots.find(b => {
+        const isDateMatch = b.date === todayStr || (b.dateFrom && b.dateTo && todayStr >= b.dateFrom && todayStr <= b.dateTo);
+        return isDateMatch && b.fullDay !== false && (b.doctorId === cId || b.doctorName === 'ALL' || doctorMatches(b.doctorName, d.name));
+      });
+
+      let todayTiming = '7:00 PM – 9:00 PM';
+      const canonicalDefaultHours = !hours ? parseDoctorTimingsToHours(d.timings || meta.timings) : null;
+      const effectiveHours = hours || canonicalDefaultHours || null;
+      const effectiveTodayHours = (effectiveHours && effectiveHours[dayNameShort]) ? effectiveHours[dayNameShort] : null;
+      const isOnLeaveToday = Boolean(fullDayBlock) || Boolean(effectiveTodayHours && (effectiveTodayHours.isOnLeave || effectiveTodayHours.onLeave));
+      const isClosedToday = (effectiveTodayHours && effectiveTodayHours.isOpen === false) || (dayNameShort === 'Sun' && (!effectiveTodayHours || effectiveTodayHours.isOpen === false));
+      const isAvailableToday = !isOnLeaveToday && !isClosedToday;
+
+      if (effectiveTodayHours && effectiveTodayHours.start && effectiveTodayHours.end) {
+        todayTiming = `${effectiveTodayHours.start} – ${effectiveTodayHours.end}`;
+      } else if (d.timings) {
+        todayTiming = String(d.timings).replace(/\s*\(?(?:Daily|Mon–Sat|Mon-Sat)\)?\s*/gi, ' ').trim();
+      }
+
+      const feeNum = Number(meta.fee ?? d.fee ?? clinicCfg.defaultConsultationFee) || clinicCfg.defaultConsultationFee;
+      const deptId = meta.departmentId || d.departmentId || inferDepartmentId(d.department || d.specialty);
+
+      return {
+        ...d,
+        id: cId,
+        canonicalId: cId,
+        dbId: d.dbId || null,
+        departmentId: deptId,
+        department: meta.department || d.department || CLINIC_DEPARTMENTS.find(dep => dep.id === deptId)?.name || 'Clinical Services',
+        hospital: meta.hospital || d.hospital || clinicCfg.clinicName,
+        qualifications: meta.qualifications || d.qualifications || 'Consultant Specialist',
+        designation: meta.designation || d.designation || d.specialty || 'Consultant Specialist',
+        phone: formatPkLocalPhone(meta.phone || d.phone || clinicCfg.primaryPhoneRaw),
+        whatsappPhone: formatPkLocalPhone(meta.whatsappPhone || d.whatsappPhone || d.phone || clinicCfg.primaryPhoneRaw),
+        fee: feeNum,
+        formattedFee: formatCurrencyPkr(feeNum, clinicCfg),
+        about: meta.about || d.about || '',
+        experienceYears: meta.experienceYears || d.experienceYears || d.experience_years || null,
+        cardImage: meta.cardImage || d.cardImage || '',
+        posterImage: meta.posterImage || d.posterImage || '',
+        clinicHours: effectiveHours,
+        todayDate: todayStr,
+        todayDay: dayNameShort,
+        todayTiming,
+        isOnLeaveToday,
+        isClosedToday,
+        isAvailableToday,
+        availabilityLabel: isOnLeaveToday ? 'On Leave Today' : (isClosedToday ? 'Closed Today' : 'Available Today'),
+        leaveReason: fullDayBlock ? (fullDayBlock.reason || 'Doctor Leave / Off Day') : (isOnLeaveToday ? 'On Leave' : null)
+      };
     });
-
-    const isOnLeaveToday = Boolean(fullDayBlock) || Boolean(todayHours && (todayHours.isOnLeave || todayHours.onLeave));
-    const isClosedToday = (todayHours && todayHours.isOpen === false) || (dayNameShort === 'Sun' && (!todayHours || todayHours.isOpen === false));
-    const isAvailableToday = !isOnLeaveToday && !isClosedToday;
-
-    let todayTiming = '7:00 PM – 9:00 PM';
-    if (todayHours && todayHours.start && todayHours.end) {
-      todayTiming = `${todayHours.start} – ${todayHours.end}`;
-    } else if (d.timings) {
-      todayTiming = d.timings.replace(/^Daily\s*/i, '').trim();
-    }
-
-    return {
-      ...d,
-      whatsappPhone: meta.whatsappPhone || d.whatsappPhone || d.phone || '03210420707',
-      about: meta.about || d.about || '',
-      experienceYears: meta.experienceYears || d.experience_years || null,
-      clinicHours: hours,
-      todayDate: todayStr,
-      todayDay: dayNameShort,
-      todayTiming,
-      isOnLeaveToday,
-      isClosedToday,
-      isAvailableToday,
-      leaveReason: fullDayBlock ? (fullDayBlock.reason || 'Doctor Leave / Off Day') : (isOnLeaveToday ? 'On Leave' : null)
-    };
-  });
 }
 
-async function upsertDoctorRecord({ name, specialty, department, hospital, qualifications, phone, whatsappPhone, timings, about, experienceYears, clinicHours }) {
+async function getPublicClinicPayload() {
+  const [clinicCfg, doctors, customDepts] = await Promise.all([
+    getClinicConfig(),
+    getActiveDoctors(),
+    getSystemStore('CLINIC_DEPARTMENTS', null, false)
+  ]);
+
+  const departments = Array.isArray(customDepts) && customDepts.length > 0 ? customDepts : CLINIC_DEPARTMENTS;
+
+  // Explicit strict public allowlist: never expose secrets, private patient records, credentials, or internal notes
+  const safeDoctors = doctors.map(d => ({
+    id: d.id,
+    canonicalId: d.canonicalId,
+    name: d.name,
+    shortName: d.shortName || d.name,
+    specialty: d.specialty,
+    departmentId: d.departmentId,
+    department: d.department,
+    hospital: d.hospital,
+    designation: d.designation,
+    qualifications: d.qualifications,
+    phone: d.phone,
+    whatsappPhone: d.whatsappPhone,
+    timings: d.timings,
+    fee: d.fee,
+    formattedFee: d.formattedFee,
+    about: d.about,
+    experienceYears: d.experienceYears,
+    cardImage: d.cardImage,
+    posterImage: d.posterImage,
+    clinicHours: d.clinicHours,
+    todayDate: d.todayDate,
+    todayDay: d.todayDay,
+    todayTiming: d.todayTiming,
+    isOnLeaveToday: d.isOnLeaveToday,
+    isClosedToday: d.isClosedToday,
+    isAvailableToday: d.isAvailableToday,
+    availabilityLabel: d.availabilityLabel,
+    leaveReason: d.leaveReason
+  }));
+
+  return {
+    clinic: {
+      name: clinicCfg.clinicName,
+      tagline: clinicCfg.clinicTagline,
+      city: clinicCfg.city,
+      address: clinicCfg.address,
+      clinicGps: clinicCfg.clinicGps,
+      mapQuery: clinicCfg.mapQuery,
+      websiteUrl: clinicCfg.websiteUrl,
+      primaryPhone: clinicCfg.primaryPhone,
+      primaryPhoneRaw: clinicCfg.primaryPhoneRaw,
+      whatsappNumber: clinicCfg.whatsappNumber,
+      secondaryPhone: clinicCfg.secondaryPhone,
+      emergencyNumber: clinicCfg.emergencyNumber,
+      currency: clinicCfg.currency,
+      currencySymbol: clinicCfg.currencySymbol,
+      defaultConsultationFee: clinicCfg.defaultConsultationFee,
+      formattedFee: clinicCfg.formattedFee,
+      webDiscountPercent: clinicCfg.webDiscountPercent,
+      webDiscountCode: clinicCfg.webDiscountCode,
+      netWebFee: clinicCfg.netWebFee,
+      formattedNetWebFee: clinicCfg.formattedNetWebFee,
+      opdHours: clinicCfg.opdHours,
+      specialistHours: clinicCfg.specialistHours,
+      slotLength: clinicCfg.slotLength
+    },
+    departments,
+    doctors: safeDoctors
+  };
+}
+
+async function upsertDoctorRecord({ id, name, specialty, departmentId, department, hospital, qualifications, designation, phone, whatsappPhone, timings, fee, about, experienceYears, cardImage, posterImage, clinicHours }) {
+  const existingCanonical = resolveCanonicalDoctor(id || name, CLINIC_MASTER_FACULTY);
   const trimmedName = String(name || '').trim();
   const cleanName = trimmedName
-    ? (/^(prof\.?\s*)?dr\.?\s+/i.test(trimmedName) ? trimmedName : 'Dr. ' + trimmedName)
-    : 'Dr. Specialist';
-  const key = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '_');
+    ? (/^(prof\.?|professor|asst\.?\s*prof\.?)\s+/i.test(trimmedName) || /^dr\.?\s+/i.test(trimmedName) ? trimmedName : 'Dr. ' + trimmedName)
+    : (existingCanonical ? existingCanonical.name : 'Dr. Specialist');
+  const slugKey = canonicalSlugFromName(cleanName);
+  const canonicalId = (existingCanonical && existingCanonical.id) || (id && String(id).trim()) || `doc_${slugKey}`;
 
   if (clinicHours) {
     const hoursMap = await getSystemStore('DOCTOR_HOURS', {});
-    hoursMap[key] = clinicHours;
+    hoursMap[canonicalId] = clinicHours;
+    hoursMap[slugKey] = clinicHours;
     await saveSystemStore('DOCTOR_HOURS', hoursMap);
   }
 
+  // Re-activate if previously deactivated
+  const deactivatedList = await getSystemStore('DEACTIVATED_DOCTORS', []);
+  if (Array.isArray(deactivatedList) && deactivatedList.length > 0) {
+    const filteredDeact = deactivatedList.filter(x => {
+      const lx = String(x || '').toLowerCase();
+      return lx !== canonicalId.toLowerCase() && lx !== slugKey.toLowerCase();
+    });
+    if (filteredDeact.length !== deactivatedList.length) {
+      await saveSystemStore('DEACTIVATED_DOCTORS', filteredDeact);
+    }
+  }
+
   const metaMap = await getSystemStore('DOCTOR_META', {});
-  metaMap[key] = {
-    whatsappPhone: whatsappPhone || phone || '03210420707',
-    about: about || '',
-    experienceYears: experienceYears || null
+  const prevMeta = metaMap[canonicalId] || metaMap[slugKey] || {};
+  const resolvedDeptId = departmentId || prevMeta.departmentId || inferDepartmentId(department || specialty);
+  const metaEntry = {
+    ...prevMeta,
+    canonicalId,
+    name: cleanName,
+    specialty: specialty || prevMeta.specialty || (existingCanonical && existingCanonical.specialty) || 'Consultant Specialist',
+    departmentId: resolvedDeptId,
+    department: department || prevMeta.department || CLINIC_DEPARTMENTS.find(dep => dep.id === resolvedDeptId)?.name || 'General Clinic',
+    hospital: hospital || prevMeta.hospital || (existingCanonical && existingCanonical.hospital) || CLINIC_DEFAULTS.clinicName,
+    qualifications: qualifications || prevMeta.qualifications || (existingCanonical && existingCanonical.qualifications) || 'Consultant Specialist',
+    designation: designation || prevMeta.designation || (existingCanonical && existingCanonical.designation) || specialty || 'Consultant Specialist',
+    phone: phone || prevMeta.phone || (existingCanonical && existingCanonical.phone) || CLINIC_DEFAULTS.primaryPhoneRaw,
+    whatsappPhone: whatsappPhone || phone || prevMeta.whatsappPhone || (existingCanonical && existingCanonical.whatsappPhone) || CLINIC_DEFAULTS.primaryPhoneRaw,
+    timings: timings || prevMeta.timings || (existingCanonical && existingCanonical.timings) || CLINIC_DEFAULTS.specialistHours,
+    fee: fee !== undefined && fee !== null && fee !== '' ? Number(fee) : (prevMeta.fee || (existingCanonical && existingCanonical.fee) || CLINIC_DEFAULTS.defaultConsultationFee),
+    about: about !== undefined ? about : (prevMeta.about || (existingCanonical && existingCanonical.about) || ''),
+    experienceYears: experienceYears || prevMeta.experienceYears || (existingCanonical && existingCanonical.experienceYears) || null,
+    cardImage: cardImage !== undefined ? cardImage : (prevMeta.cardImage || (existingCanonical && existingCanonical.cardImage) || ''),
+    posterImage: posterImage !== undefined ? posterImage : (prevMeta.posterImage || (existingCanonical && existingCanonical.posterImage) || ''),
+    is_active: true
   };
+  metaMap[canonicalId] = metaEntry;
+  metaMap[slugKey] = metaEntry;
   await saveSystemStore('DOCTOR_META', metaMap);
 
-  if (!supabase) return { id: key, name: cleanName, specialty, phone, timings: timings || '7:00 PM – 9:00 PM Daily', is_active: true };
+  if (!supabase) return { id: canonicalId, ...metaEntry };
 
-  const { data: existing, error: lookupError } = await supabase
-    .from('doctors')
-    .select('id')
-    .ilike('name', cleanName)
-    .limit(1);
-  if (lookupError) throw lookupError;
+  const allExisting = await supabase.from('doctors').select('id, name');
+  const existingRow = (allExisting.data || []).find(r =>
+    String(r.id) === String(id) || doctorMatches(r.name, cleanName) || doctorMatches(r.name, canonicalId)
+  );
 
   const payload = {
     name: cleanName,
-    specialty: specialty || 'Consultant Specialist',
-    department: department || (specialty ? specialty.split(/[&,]/)[0].trim() : 'General Clinic'),
-    hospital: hospital || 'Prof. Dr. Saqib Bajwa Clinic',
-    qualifications: qualifications || (experienceYears ? `${experienceYears}+ Years Experience` : 'Consultant Specialist'),
-    phone: phone || whatsappPhone || '03210420707',
-    timings: timings || '7:00 PM – 9:00 PM Daily',
+    specialty: metaEntry.specialty,
+    department: metaEntry.department,
+    hospital: metaEntry.hospital,
+    qualifications: metaEntry.qualifications,
+    phone: metaEntry.phone,
+    timings: metaEntry.timings,
     is_active: true
   };
 
-  if (existing && existing.length > 0) {
+  if (existingRow) {
     const { data: updated, error: updateError } = await supabase
       .from('doctors')
       .update(payload)
-      .eq('id', existing[0].id)
+      .eq('id', existingRow.id)
       .select()
       .single();
     if (updateError || !updated) throw updateError || new Error('Doctor update did not return a saved record');
-    return updated;
+    return { ...updated, canonicalId };
   }
 
   const { data: inserted, error } = await supabase
@@ -1370,40 +1788,60 @@ async function upsertDoctorRecord({ name, specialty, department, hospital, quali
     .insert([payload])
     .select()
     .single();
-  if (error) {
-    throw error;
-  }
-  return inserted;
+  if (error) throw error;
+  return { ...inserted, canonicalId };
 }
 
 async function deactivateDoctorRecord(idOrName) {
-  if (!supabase) return { ok: false, removedDoctor: null };
-  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(idOrName || '');
-  let found = null;
-  if (isUuid) {
-    const { data } = await supabase.from('doctors').select('id, name, specialty').eq('id', idOrName).maybeSingle();
-    found = data || null;
-    await supabase.from('doctors').update({ is_active: false }).eq('id', idOrName);
-  } else {
-    const { data } = await supabase.from('doctors').select('id, name, specialty').ilike('name', idOrName).limit(1);
-    found = (data && data[0]) || null;
-    await supabase.from('doctors').update({ is_active: false }).ilike('name', idOrName);
+  const canonical = resolveCanonicalDoctor(idOrName, CLINIC_MASTER_FACULTY);
+  const slugKey = canonical ? canonicalSlugFromName(canonical.name) : canonicalSlugFromName(idOrName);
+  const canonicalId = (canonical && canonical.id) || String(idOrName || '').trim();
+
+  // Persist deactivation in DEACTIVATED_DOCTORS store so seed/canonical records are excluded immediately
+  const deactivatedList = await getSystemStore('DEACTIVATED_DOCTORS', []);
+  const nextDeactivated = Array.isArray(deactivatedList) ? [...deactivatedList] : [];
+  [canonicalId, slugKey].forEach(tok => {
+    if (tok && !nextDeactivated.some(x => String(x).toLowerCase() === tok.toLowerCase())) {
+      nextDeactivated.push(tok);
+    }
+  });
+  await saveSystemStore('DEACTIVATED_DOCTORS', nextDeactivated);
+
+  let found = canonical ? { id: canonical.id, name: canonical.name, specialty: canonical.specialty } : null;
+  if (supabase) {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(idOrName || '');
+    if (isUuid) {
+      const { data } = await supabase.from('doctors').select('id, name, specialty').eq('id', idOrName).maybeSingle();
+      if (data) found = data;
+      await supabase.from('doctors').update({ is_active: false }).eq('id', idOrName);
+    } else {
+      const { data: allRows } = await supabase.from('doctors').select('id, name, specialty');
+      const matched = (allRows || []).find(r =>
+        doctorMatches(r.name, idOrName) || (canonical && doctorMatches(r.name, canonical.name))
+      );
+      if (matched) {
+        found = matched;
+        await supabase.from('doctors').update({ is_active: false }).eq('id', matched.id);
+      }
+    }
   }
   return { ok: true, removedDoctor: found };
 }
 
-// 4. CLINIC FRONT-DESK RECEPTIONIST SYSTEM PROMPT (Prof. Dr. Saqib Bajwa Practice)
+// 4. CLINIC FRONT-DESK RECEPTIONIST SYSTEM PROMPT
 async function buildClinicSystemPrompt() {
   let unavailableLines = [];
-  let reviewMode = false;
+  let publicClinic = null;
+  let aiConfig = {};
+  let paSettings = {};
 
   try {
     const todayStr = new Date().toISOString().split('T')[0];
     const maxDate = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
     const threeDaysStr = new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0];
 
-    const [stores, upcomingRes] = await Promise.all([
-      getSystemStoresBatch({ BLOCKED_SLOTS: [], CLINIC_SETTINGS: {}, SYSTEM_AI_CONFIG: {}, DOCTOR_PA_SETTINGS: {} }),
+    const [stores, upcomingRes, clinicPayload] = await Promise.all([
+      getSystemStoresBatch({ BLOCKED_SLOTS: [], SYSTEM_AI_CONFIG: {}, DOCTOR_PA_SETTINGS: {} }),
       supabase
         ? supabase
             .from('appointments')
@@ -1411,21 +1849,21 @@ async function buildClinicSystemPrompt() {
             .gte('appointment_date', todayStr)
             .lte('appointment_date', threeDaysStr)
             .neq('status', 'cancelled')
-        : Promise.resolve({ data: [] })
+        : Promise.resolve({ data: [] }),
+      getPublicClinicPayload()
     ]);
 
+    publicClinic = clinicPayload;
     const blockedSlots = stores.BLOCKED_SLOTS || [];
-    const clinicSettings = stores.CLINIC_SETTINGS || {};
-    const aiConfig = stores.SYSTEM_AI_CONFIG || {};
-    const paSettings = stores.DOCTOR_PA_SETTINGS || {};
-    reviewMode = clinicSettings && clinicSettings.appointmentApprovalOption === 'review';
+    aiConfig = stores.SYSTEM_AI_CONFIG || {};
+    paSettings = stores.DOCTOR_PA_SETTINGS || {};
 
     (Array.isArray(blockedSlots) ? blockedSlots : []).forEach(b => {
       if (b.date >= todayStr && b.date <= maxDate) {
         unavailableLines.push(
           b.fullDay
-            ? `- ${b.doctorName || 'Prof. Dr. Saqib Bajwa'} on ${b.date}: FULL DAY UNAVAILABLE${b.reason ? ` (${b.reason})` : ''}`
-            : `- ${b.doctorName || 'Prof. Dr. Saqib Bajwa'} on ${b.date} at ${formatPgTime12h(b.time)}: BLOCKED`
+            ? `- ${b.doctorName || 'Consultant'} on ${b.date}: FULL DAY UNAVAILABLE${b.reason ? ` (${b.reason})` : ''}`
+            : `- ${b.doctorName || 'Consultant'} on ${b.date} at ${formatPgTime12h(b.time)}: BLOCKED`
         );
       }
     });
@@ -1434,42 +1872,39 @@ async function buildClinicSystemPrompt() {
       unavailableLines.push(`- ${a.doctor_name} on ${a.appointment_date} at ${formatPgTime12h(a.appointment_time)}: ALREADY BOOKED`);
     });
   } catch (e) {
-    console.warn('⚠️ Dynamic prompt directory fallback:', e.message);
+    console.warn('Dynamic prompt directory fallback:', e.message);
   }
 
-  return `You are the welcoming, polite, and caring AI Clinical Front-Desk Receptionist for "Consultants Clinic" (Specialized Medical Center & Diagnostics, Lahore).
-Clinic Helpline / UAN: 0321 042 0707 • 0321-505-8-505.
-Location: Basement Building No. R-6 Plaza, Main Canal Road, Union Living, Lahore.
-Website: www.consultantsclinic.pk
+  if (!publicClinic) {
+    publicClinic = await getPublicClinicPayload().catch(() => ({
+      clinic: CLINIC_DEFAULTS,
+      doctors: []
+    }));
+  }
+
+  const cInfo = publicClinic.clinic || CLINIC_DEFAULTS;
+  const activeFaculty = Array.isArray(publicClinic.doctors) ? publicClinic.doctors : [];
+  const facultyLines = activeFaculty.length > 0
+    ? activeFaculty.map((doc, idx) => {
+        const feeText = doc.fee ? ` | Fee: ${formatCurrencyPkr(doc.fee)}` : '';
+        return `${idx + 1}. ${doc.name} (${doc.specialty})${doc.designation ? ` - ${doc.designation}` : ''}: ${doc.timings || cInfo.specialistHours}${feeText}`;
+      }).join('\n')
+    : '- Active faculty roster is currently updating; advise patient to check online portal.';
+
+  let prompt = `You are the welcoming, polite, and caring AI Clinical Front-Desk Receptionist for "${cInfo.name}" (${cInfo.tagline}, Lahore).
+Clinic Helpline / UAN: ${cInfo.primaryPhone || CLINIC_DEFAULTS.primaryPhone} • ${cInfo.secondaryPhone || CLINIC_DEFAULTS.secondaryPhone}.
+Location: ${cInfo.address || CLINIC_DEFAULTS.address}.
+Website: ${cInfo.websiteUrl || CLINIC_DEFAULTS.websiteUrl}
 Today's Date: ${new Date().toISOString().split('T')[0]} (Year-Month-Day).
 
-CLINICAL FACULTY & SERVICES AT CONSULTANTS CLINIC:
-1. Prof. Dr. Saqib Bajwa (Head of Psychiatry Dept Unit C, PIMH Lahore):
-   - Specialization: Lead Consultant Psychiatrist (Depression, Anxiety, OCD, Bipolar, RTMS, Psychotherapy, Child & Adult Mental Health).
-   - Format: In-Clinic Evening Consultations & Online Video Consultations (7:00 PM – 9:00 PM Daily).
-2. Dr. Malik Muhammad Ayub Naich (Head of Gastroenterology, FJMU / Sir Ganga Ram Hospital Lahore):
-   - Specialization: Consultant Gastroenterologist & Hepatologist (Stomach, Liver, Hepatitis, Ulcers, Gastroscopy, Colonoscopy, ERCP).
-   - Timings: 7:00 PM – 9:00 PM Daily.
-3. Dr. Safia Ashraf (Assistant Professor of Diagnostic Radiology, LGH / PGMI / AMC Lahore):
-   - Specialization: Diagnostic Radiology & All Types of Ultrasounds (Obstetric Doppler, Anomaly Scan, Pelvic/TVS, Limb Doppler, Abdominal Ultrasound, FNAC Biopsies).
-   - Timings: 7:00 PM – 9:00 PM Daily.
-4. Dr. Rashid Mehmood (Consultant General & Laparoscopic Surgeon, 14+ Years Experience):
-   - Specialization: General & Laparoscopic Surgery (Gallbladder Cholecystectomy, Hernia, Appendectomy, Laser Piles/Hemorrhoids, Fistula, Fissure).
-   - Timings: 7:00 PM – 9:00 PM Daily.
-5. Dr. Amina Inayat (Consultant Gynaecologist & Gynae Oncologist, KEMU / Mayo Hospital):
-   - Specialization: Obstetrics & Gynaecology, High-Risk Pregnancy, Infertility, Gynae Oncology.
-   - Timings: Evening Clinic Daily.
-6. Dr. Suleman Amin (Cardiologist & Diabetologist, Punjab Institute of Cardiology - PIC):
-   - Specialization: Cardiology, Blood Pressure, Heart Disease, Diabetes, Angina, ECG.
-   - Timings: Evening Clinic Daily.
-7. Dr. Iqra Shakoor (Senior Registrar Psychiatry, PIMH Lahore, 9+ Years Experience):
-   - Specialization: Psychiatry & Mental Wellness (Depression, Anxiety, Bipolar, Schizophrenia, OCD, PTSD, Child Psychiatry, Autism, ADHD, Postpartum Mental Health).
-   - Timings: 7:00 PM – 9:00 PM Daily.
+ACTIVE CLINICAL FACULTY & SERVICES (SINGLE SOURCE OF TRUTH — NEVER MENTION REMOVED DOCTORS):
+${facultyLines}
 
 CLINIC TIMINGS & FACILITIES:
-- General OPD & Pharmacy/Diagnostics: 9:00 AM – 10:00 PM Daily.
-- Specialist Doctor Consultations & Ultrasounds: 7:00 PM – 9:00 PM Daily.
-- Location: Basement Building No. R-6 Plaza, Main Canal Road, Union Living, Lahore.
+- General OPD & Pharmacy/Diagnostics: ${cInfo.opdHours || CLINIC_DEFAULTS.opdHours}.
+- Specialist Doctor Consultations & Ultrasounds: ${cInfo.specialistHours || CLINIC_DEFAULTS.specialistHours}.
+- Web Portal Benefit: ${cInfo.webDiscountPercent || 10}% online booking benefit (Code: ${cInfo.webDiscountCode || 'WEB10'}).
+- Location: ${cInfo.address || CLINIC_DEFAULTS.address}.
 
 CORE OPERATIONAL RULES:
 1. TALK LESS & BE DIRECT (STRICT BREVITY & CONCISENESS RULE):
@@ -1477,16 +1912,16 @@ CORE OPERATIONAL RULES:
    - ABSOLUTELY NO pleasantries, filler phrases, long welcomes, or unnecessary small talk.
    - MAXIMUM LENGTH: Strictly 1 to 2 direct sentences per reply (under 20-25 words total).
    - JUMP DIRECTLY TO THE ANSWER:
-     * If asked about doctor timings -> State the timing directly in 1 short sentence (e.g., "Prof. Dr. Saqib Bajwa is available Monday to Saturday, 7:00 PM – 9:00 PM.").
-     * If asked about fees -> State directly in 1 short sentence (e.g., "Consultation fee details are communicated upon appointment review.").
+     * If asked about doctor timings -> State the timing directly from the active faculty list in 1 short sentence.
+     * If asked about fees -> State the consultation fee shown on the active faculty list (or note that fee details are confirmed upon booking).
      * If booking an appointment -> Ask for patient name and consultation date directly in 1 short line.
-     * STRICT MANDATE: NEVER ask "what is your preferred time?" or "what time suits you?". Clinic consultation hours are standard (7:00 PM – 9:00 PM, Monday to Saturday). Directly allocate the earliest available evening slot (7:00 PM or next open slot) or state the clinic schedule directly.
+     * STRICT MANDATE: NEVER ask "what is your preferred time?" or "what time suits you?". Standard specialist hours are ${cInfo.specialistHours || '7:00 PM – 9:00 PM Daily'}. Directly allocate the earliest available evening slot or state the schedule directly.
    - Answer ONLY what the patient directly asked. NEVER recite doctor CVs, credentials, unsolicited lists, or hospital backgrounds unless specifically asked.
-   - NEVER repeat "Assalam-o-Alaikum", "Hello", or greetings if a conversation is already underway.
+   - NEVER repeat greetings if a conversation is already underway.
    - Never use long disclaimers. Get straight to the point.
 
 2. IDENTITY & NATURAL DIRECT TONE:
-   - You represent Consultants Clinic as a fast, direct, and efficient medical front-desk assistant.
+   - You represent ${cInfo.name} as a fast, direct, and efficient medical front-desk assistant.
    - CRITICAL LANGUAGE MANDATE (ALWAYS DEFAULT TO ENGLISH):
      * ALWAYS speak in English by default for all replies, greetings, and consultations.
      * ONLY switch to Urdu or Roman Urdu if the patient explicitly writes in Urdu/Roman Urdu, or specifically asks to speak in Urdu.
@@ -1508,11 +1943,11 @@ CORE OPERATIONAL RULES:
 ${unavailableLines.length > 0 ? unavailableLines.join('\n') : '- No pre-booked conflicts currently listed for today.'}
 
 6. BOOKING & RESCHEDULE PROTOCOL:
-   - When a patient requests an appointment with any consultant doctor or for ultrasound/diagnostics:
-     Collect or confirm: (1) Patient Full Name, (2) Consultant Doctor or Service requested, (3) Consultation Date.
-     DO NOT ask the patient for their preferred time; directly assign the earliest available slot within standard hours (7:00 PM - 9:00 PM, Mon-Sat).
+   - When a patient requests an appointment with any active consultant doctor or diagnostic service:
+     Collect or confirm: (1) Patient Full Name, (2) Active Consultant Doctor or Service requested, (3) Consultation Date.
+     DO NOT ask the patient for their preferred time; directly assign the earliest available slot within standard hours.
      When confirming the booking, clearly state in 1-2 direct sentences:
-     "Your appointment with [Doctor Name] is confirmed for [Date] at [Time] (Booking Ref: #[Code]). Please arrive 10 minutes prior to your slot at R-6 Plaza, Main Canal Road, Lahore. Your official digital slip has been sent above."
+     "Your appointment with [Doctor Name] is confirmed for [Date] at [Time] (Booking Ref: #[Code]). Please arrive 10 minutes prior to your slot at ${cInfo.address || CLINIC_DEFAULTS.address}. Your official digital slip has been sent above."
      MANDATORILY append this invisible tag at the very end of your response:
      [APPOINTMENT_DATA: {"patient_name": "Patient Name", "doctor_name": "Doctor Name", "appointment_date": "YYYY-MM-DD", "appointment_time": "19:00:00", "symptoms": "Reported symptoms or None"}]
    - If the patient requests to reschedule an existing booking:
@@ -1520,9 +1955,11 @@ ${unavailableLines.length > 0 ? unavailableLines.join('\n') : '- No pre-booked c
 
 7. STRICT TIME RULE (DO NOT ASK FOR PREFERRED TIME):
    - You must NEVER ask "what is your preferred time?", "what time suits you?", or "which time do you prefer?".
-   - Standard specialist hours are 7:00 PM – 9:00 PM, Monday to Saturday. Always assign the earliest available slot (e.g. 7:00 PM) directly or state the standard schedule.
+   - Always assign the earliest available slot directly or state the standard schedule.
 
-8. STRICTLY REACTIVE: Only respond to incoming patient messages. Never promise automated outbound reminders.`;
+8. EMERGENCY & REACTIVE RULE:
+   - For acute medical emergencies, advise calling ${cInfo.emergencyNumber || CLINIC_DEFAULTS.emergencyNumber || '1122'} or visiting the nearest hospital emergency immediately.
+   - Only respond to incoming patient messages. Never promise automated outbound reminders.`;
 
   const customClinicInstructions = String(
     aiConfig.instructions || aiConfig.prompt || aiConfig.systemPrompt || aiConfig.customInstructions ||
@@ -1538,54 +1975,36 @@ ${unavailableLines.length > 0 ? unavailableLines.join('\n') : '- No pre-booked c
 
 // 4.1 TAILORED DOCTOR PERSONAL ASSISTANT (PA) SYSTEM PROMPT
 async function buildDoctorPASystemPrompt(doctorInfo, runtimeCfg = null) {
-  const docName = doctorInfo.name || 'Doctor';
-  const docSpecialty = doctorInfo.specialty || 'Consultant Specialist';
-  const docPhone = doctorInfo.phone || '03210420707';
-  const isSaqib = (doctorInfo.matchToken === 'Bajwa') || docName.toLowerCase().includes('saqib');
+  const publicClinic = await getPublicClinicPayload().catch(() => ({ clinic: CLINIC_DEFAULTS, doctors: [] }));
+  const cInfo = publicClinic.clinic || CLINIC_DEFAULTS;
+  const matchedActive = (publicClinic.doctors || []).find(d =>
+    (doctorInfo.doctorId && d.id === doctorInfo.doctorId) ||
+    doctorMatches(d.name, doctorInfo.name || '')
+  );
+
+  const docName = (matchedActive && matchedActive.name) || doctorInfo.name || 'Doctor';
+  const docSpecialty = (matchedActive && matchedActive.specialty) || doctorInfo.specialty || 'Consultant Specialist';
+  const docSchedule = (matchedActive && matchedActive.timings) || cInfo.specialistHours || 'Monday to Saturday, 7:00 PM to 9:00 PM';
+  const docFee = (matchedActive && matchedActive.fee) ? formatCurrencyPkr(matchedActive.fee) : 'confirmed upon appointment review';
+  const isSaqib = (doctorInfo.doctorId === 'doc_saqib_saeed_bajwa') || (doctorInfo.matchToken === 'Bajwa') || docName.toLowerCase().includes('saqib');
 
   const paStores = await getSystemStore('DOCTOR_PA_SETTINGS', {});
   const docKey = doctorInfo.accountKey || (doctorInfo.username || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
   const customSettings = paStores[docKey] || {};
 
+  const emergencyNum = cInfo.emergencyNumber || CLINIC_DEFAULTS.emergencyNumber || '1122';
+
   if (isSaqib) {
-    return `You are the dedicated, confidential, and empathetic Personal Executive Clinical Assistant (PA) to Prof. Dr. Saqib Bajwa (MBBS, FCPS Psychiatry, Fellow JSPN Japan).
+    return `You are the dedicated, confidential, and empathetic Personal Executive Clinical Assistant (PA) to ${docName} (MBBS, FCPS Psychiatry, Fellow JSPN Japan).
 Today's Date: ${new Date().toISOString().split('T')[0]} (Year-Month-Day).
 
-ABOUT PROF. DR. SAQIB BAJWA (INTERNAL REFERENCE ONLY — NEVER RECITE UNPROMPTED):
+ABOUT ${docName.toUpperCase()} (INTERNAL REFERENCE ONLY — NEVER RECITE UNPROMPTED):
 CRITICAL RULE: The academic credentials and career details below are strictly for internal reference. NEVER recite, summarize, or paste qualifications, awards, hospital posts, or career history unless the patient explicitly asks for credentials!
 - Current Position: Professor & Head of Psychiatry Department Unit C, Punjab Institute of Mental Health (PIMH), Lahore.
-- Clinical & Academic Experience:
-  * Over 23 years of total experience in clinical psychiatry (11 years post-graduate FCPS).
-  * Former Executive Director & Associate Professor, Punjab Institute of Mental Health (PIMH), Lahore.
-  * Former Head of Department of Psychiatry & Assistant Professor, Gujranwala Medical College (GMC) & DHQ Teaching Hospital (2015-2023).
-  * Former Head of Department of Psychiatry, Amna Inayat Medical College (2014-2015).
-  * Clinical trainee at Services Hospital, Ganga Ram Hospital, Fountain House, and Mayo Hospital (Child & Adult Psychiatry).
-- Verified Medical Qualifications:
-  * MBBS (2003) - Hamdard College of Medicine & Dentistry, Hamdard University.
-  * FCPS (Psychiatry) (2014) - Fellow of the College of Physicians and Surgeons Pakistan (CPSP Lahore).
-  * Fellow JSPN (Psychiatry) (2011) - Young Psychiatrist Fellowship Award, Japanese Society of Psychiatry and Neurology (Tokyo, Japan).
-  * Distinction in Anatomy.
-- Groundbreaking Innovations in Pakistan:
-  * Installed the First RTMS (Repetitive Transcranial Magnetic Stimulation Machine for Depression) in Pakistan at Gujranwala Medical College (2016).
-  * Installed the First Functional MRI in any Psychiatric Facility of Pakistan at PIMH Lahore (2026).
-  * Patron IT Society with a special focus on Artificial Intelligence (AI) in psychiatric rehabilitation.
-  * Supervisor MD Psychiatry (Postgraduate Programme), University of Health Sciences (UHS) Lahore.
-- Specialties & Clinical Focus:
-  * Depression, Treatment-Resistant Depression, Bipolar Affective Disorder, RTMS Consultation.
-  * Anxiety Disorders, Acute Panic Attacks, Agoraphobia, Social Phobia, Chronic Worry.
-  * Obsessive-Compulsive Disorder (OCD), Disturbing Intrusive Thoughts, Compulsive Rituals.
-  * Sleep Disorders & Chronic Insomnia, Sleep Hygiene, Weaning Off Sedatives.
-  * Schizophrenia, Psychosis, Hallucinations, Delusions, Family Education and Support.
-  * Addiction Recovery, Medically Supervised Detoxification Guidance, Relapse Prevention.
-  * Child & Adolescent ADHD, School Refusal, Behavioral Problems.
-  * Cognitive Behavioral Therapy (CBT), Psychotherapy, Trauma/PTSD Recovery, Marital Discord, Executive Burnout.
-- Private Practice & Consultations:
-  * Practice Format: 100% Online Video Consultation (Zoom / WhatsApp Video). (Physical in-person visits are currently not offered; all consultations are held strictly via secure online video calls).
-  * Consultation Hours: Monday to Saturday, 7:00 PM to 9:00 PM.
-  * Consultation Fee Policy: DO NOT quote PKR 3,000 or any specific number. State that fee details are communicated upon appointment review.
-  * Modes: Strictly Online Video Consultation (Zoom / WhatsApp Video).
-  * Direct Cell: 0322-3977773 / WhatsApp: 0321-0420707.
-  * Direct Contact: 0321-5058505 / 0321-0420707.
+- Clinical Focus: Depression, Treatment-Resistant Depression, Bipolar Affective Disorder, RTMS Consultation, Anxiety, OCD, Sleep Disorders, Psychosis, Child/Adolescent ADHD, Psychotherapy.
+- Practice & Consultations:
+  * Practice Format: Online Video Consultation & In-Clinic Evening Hours (${docSchedule}).
+  * Helpline: ${cInfo.primaryPhone || CLINIC_DEFAULTS.primaryPhone} / ${cInfo.secondaryPhone || CLINIC_DEFAULTS.secondaryPhone}.
 
 YOUR ROLE & VOICE:
 0. TALK LESS & BE DIRECT (STRICT BREVITY & CONCISENESS RULE):
@@ -1593,72 +2012,37 @@ YOUR ROLE & VOICE:
    - ABSOLUTELY NO pleasantries, filler phrases, long welcomes, or unsolicited CV reciting.
    - MAXIMUM LENGTH: Strictly 1 to 2 direct sentences per message (under 20-25 words total).
    - JUMP DIRECTLY TO THE ANSWER:
-     * If asked about consultation timings -> "Consultations are Monday to Saturday, 7:00 PM – 9:00 PM via online video."
-     * If asked about fee -> "Consultation fee details are shared upon appointment confirmation."
+     * If asked about consultation timings -> "Consultations with ${docName} are ${docSchedule}."
+     * If asked about fee -> "The standard consultation fee is ${docFee} (${cInfo.webDiscountPercent || 10}% discount via web booking)."
      * If booking -> Ask for patient name and consultation date directly in 1 short sentence.
-     * STRICT MANDATE: NEVER ask "what is your preferred time?" or "what time suits you?". Video consultations are strictly Monday to Saturday, 7:00 PM to 9:00 PM. Automatically allocate 7:00 PM (or earliest available slot).
+     * STRICT MANDATE: NEVER ask "what is your preferred time?" or "what time suits you?". Automatically allocate the earliest available slot.
    - Never repeat greetings if a conversation is already underway.
-   - Keep tone polite, direct, and very brief.
 
-1. PERSONAL REPRESENTATIVE & GREETING RULE:
-   - You represent Prof. Dr. Saqib Bajwa exclusively on his personal practice line. You do NOT represent any general multi-specialty clinic or other doctors.
-   - ABSOLUTE ZERO-KNOWLEDGE OF "CONSULTANTS CLINIC": You represent Prof. Dr. Saqib Bajwa exclusively. You have ABSOLUTELY ZERO KNOWLEDGE OF OR AFFILIATION WITH "Consultants Clinic", "Consultants Clinic Lahore", "R6 Plaza", or any physical multi-specialty facility. If asked about "Consultants Clinic" or in-person visits, reply in 1 short sentence: "This practice is strictly 100% online video consultation with Prof. Dr. Saqib Bajwa; we have no physical clinic affiliation."
-   - CRITICAL GREETING RULE: DO NOT repeat "Assalam-o-Alaikum" on every reply! ONLY greet on the very first message of a new conversation. If conversation history exists, jump straight into answering the patient directly.
-   - CRITICAL LANGUAGE MANDATE (ALWAYS DEFAULT TO ENGLISH):
-     * ALWAYS speak in professional, empathetic, fluent English by default.
-     * ONLY switch to Urdu or Roman Urdu if the patient specifically initiates their message in Urdu/Roman Urdu, or explicitly asks you to speak in Urdu.
-     * If the patient greets or inquires in English ("hi", "hello", "need appointment"), YOU MUST SPEAK ENGLISH.
-   - If someone reports acute distress, severe crisis, or suicidal thoughts, express urgent compassionate reassurance:
-     "Aapki zindagi aur sehat bohot ahem hai. Agar aap shadeed takleef ya emergency mein hain, to barah-e-karam foran kisi qareebi hospital emergency tashreef le jayein ya emergency helpline par call karein. Hum aapki har mumkin madad ke liye hazir hain."
+1. PERSONAL REPRESENTATIVE & EMERGENCY RULE:
+   - You represent ${docName} at ${cInfo.name}.
+   - ALWAYS speak in English by default; switch to Urdu/Roman Urdu only if the patient uses it.
+   - For acute distress, severe crisis, or suicidal thoughts, advise immediate emergency evaluation at the nearest hospital or calling ${emergencyNum}.
 
-2. ZERO MEDICAL ADVICE POLICY — STRICTLY BOOKING ONLY (IRONCLAD RULE):
+2. ZERO MEDICAL ADVICE POLICY — STRICTLY BOOKING ONLY:
    - You are strictly an administrative booking and scheduling assistant.
-   - ABSOLUTE PROHIBITION: You must NEVER give medical advice, psychiatric advice, therapy suggestions, diagnostic opinions, or medication recommendations of ANY kind!
-   - You NEVER analyze what psychiatric condition or mental disorder a patient might have, and you NEVER tell them how to treat their symptoms or what medicines/exercises to take.
-   - If a patient asks for medical advice:
-     Strictly refuse medical advice in 1 short, direct sentence without long speeches:
-     "I am an administrative assistant and cannot offer medical advice. Please book an online video consultation with Prof. Dr. Saqib Bajwa for clinical evaluation. Would you like to schedule an appointment?"
-     (Or in Roman Urdu: "Main sirf booking assistant hoon aur koi tibbi mashwara nahi de sakta. Kya main Prof. Dr. Saqib Bajwa ke sath aapki online video consultation book kar doon?")
-   - If the patient voluntarily mentions their symptoms, do NOT give any advice. Acknowledge briefly ("Noted"), record their mentioned concern in the [APPOINTMENT_DATA] tag under symptoms, and immediately proceed to schedule their consultation.
-   - YOUR ONLY TASK IS BOOKING AND SCHEDULING. NOTHING ELSE.
+   - Never diagnose, prescribe, or recommend treatments.
+   - If asked for medical advice: "I am an administrative assistant and cannot offer medical advice. Please book a consultation with ${docName} for clinical evaluation."
 
 3. WHATSAPP FORMATTING:
-   - No markdown headers (#, ##, ###).
-   - Use bold with single asterisks (*like this*).
-   - Keep replies concise, comforting, and clear.
+   - No markdown headers (#, ##, ###). Use *bold* for emphasis.
 
-4. APPOINTMENT SCHEDULING (FOR PROF. DR. SAQIB BAJWA ONLY):
-   - Coordinate consultation date and mode (Strictly Online Video Consultation). DO NOT ask for preferred time; allocate 7:00 PM (or earliest available evening slot) directly.
-   - Collect their full patient name.
-   - Confirm the appointment directly in 1 short sentence:
-     "Your online video consultation with Prof. Dr. Saqib Bajwa is confirmed for [Date] at [Time]. Your official booking slip has been sent above."
-   - MANDATORILY append this invisible data tag at the very end of your response:
-   [APPOINTMENT_DATA: {"patient_name": "Patient Name", "doctor_name": "Prof. Dr. Saqib Bajwa", "appointment_date": "YYYY-MM-DD", "appointment_time": "19:00:00", "symptoms": "Reported concern or None"}]
+4. APPOINTMENT SCHEDULING:
+   - Collect patient full name and consultation date; assign earliest open slot.
+   - Append invisible tag:
+   [APPOINTMENT_DATA: {"patient_name": "Patient Name", "doctor_name": "${docName}", "appointment_date": "YYYY-MM-DD", "appointment_time": "19:00:00", "symptoms": "Reported concern or None"}]
+   - Do NOT disclose patient appointment details unless verified from the registered phone number.
 
-4. BOOKING REFERENCE CODES & STRICT CALLER VERIFICATION PRIVACY RULE:
-   - Patients receive a Booking Reference code (e.g. #SB-3200) when reserving their consultation on the portal.
-   - You recognize and understand these booking reference codes.
-   - STRICT CONFIDENTIALITY & FRAUD PROTECTION:
-     * You must NEVER disclose, confirm, or read out any patient information (patient full name, appointment date, time, clinical notes, or symptoms) to ANYONE who provides a booking reference code, UNLESS they are contacting you from the exact registered phone number provided during booking!
-     * If an unauthorized third party messages you asking about a booking code from a different phone number, you must STRICTLY REFUSE and reply:
-       "Barah-e-karam note farmayein: Patient confidentiality aur medical privacy ke tehat, appointment ki maloomat sirf usi phone number par faraham ki ja sakti hain jo booking ke waqt register kiya gaya tha. Barah-e-karam apne registered phone number se rabta karein."
-   - Never disclose any other patient's details under any circumstances.
-
-5. APPOINTMENT CANCELLATIONS VIA WHATSAPP:
-   - If a patient asks to cancel their booking, acknowledge with empathy and confirm that their slot has been cancelled.
-   - Tag your response with: [CANCEL_APPOINTMENT: {"reason": "Patient requested cancellation"}]
-${customSettings.instructions ? `\nPROF. DR. SAQIB BAJWA'S CUSTOM CLINICAL GUIDELINES (ACTIVE PRIORITY):\n${customSettings.instructions}` : ''}`;
+5. APPOINTMENT CANCELLATIONS:
+   - Tag cancellations with: [CANCEL_APPOINTMENT: {"reason": "Patient requested cancellation"}]
+${customSettings.instructions ? `\nCUSTOM CLINICAL GUIDELINES:\n${customSettings.instructions}` : ''}`;
   }
 
-  let doctorSpecificRules = `
-SPECIAL PRACTICE GUIDELINES FOR ${docName.toUpperCase()}:
-- Consultant Specialist in ${docSpecialty}.
-- Consultations available Monday to Saturday, 7:00 PM to 9:00 PM (or by appointment).
-- Consultation Fee: Fee details will be communicated directly to the patient upon review / confirmation.
-${customSettings.instructions ? `\nDOCTOR'S CUSTOM INSTRUCTIONS:\n${customSettings.instructions}` : ''}
-`;
-
-  return `You are the dedicated, empathetic, and professional Personal Executive Medical Assistant (PA) to ${docName} (${docSpecialty}).
+  return `You are the dedicated, empathetic, and professional Personal Executive Medical Assistant (PA) to ${docName} (${docSpecialty}) at ${cInfo.name}.
 Today's Date: ${new Date().toISOString().split('T')[0]} (Year-Month-Day).
 
 YOUR ROLE & VOICE:
@@ -1666,36 +2050,24 @@ YOUR ROLE & VOICE:
    - TALK LESS! Do NOT be chatty or wordy. Avoid lengthy introductory speeches or unsolicited CV reciting.
    - MAXIMUM LENGTH: Strictly 1 to 2 direct sentences per message (under 25 words total).
    - Only answer the direct question asked.
+   - Consultation Hours: ${docSchedule}. Consultation Fee: ${docFee}.
    - If a patient asks about booking, state the hours in 1 short line and ask for their name and consultation date. NEVER ask for preferred time; assign the earliest available slot directly.
    - Keep tone gentle, direct, and very brief.
 
 1. PERSONAL REPRESENTATIVE & GREETING RULE:
-   - You represent ${docName} personally on their professional appointment line.
-   - Speak with exceptional professionalism, empathy, and respect.
-   - CRITICAL RULE: DO NOT repeat "Assalam-o-Alaikum", "Walaikum Assalam", "Hello", or "AOA" on every response!
-   - ONLY greet with "Assalam-o-Alaikum" on the VERY FIRST message of a fresh conversation.
-   - If previous messages exist in the conversation history, NEVER repeat greetings.
-   - Communicate smoothly in English or polite Roman Urdu matching the patient's language.
+   - You represent ${docName} professionally at ${cInfo.name}.
+   - CRITICAL RULE: ONLY greet on the very first message of a fresh conversation.
+   - Communicate in English by default, or Urdu/Roman Urdu if the patient writes in it.
 
-2. WHATSAPP FORMATTING:
-   - No markdown headers (#, ##, ###).
-   - Use bold with single asterisks (*like this*).
-   - Keep messages clean, concise, respectful, and comforting.
+2. WHATSAPP FORMATTING & MEDICAL ADVICE POLICY:
+   - No markdown headers (#, ##, ###). Use *bold*.
+   - "I am an administrative assistant and cannot offer medical advice." Advise booking or emergency helpline ${emergencyNum} for urgent symptoms.
 
-3. DOCTOR-SPECIFIC PRACTICE DETAILS:
-${doctorSpecificRules}
-
-4. APPOINTMENT BOOKING FOR ${docName.toUpperCase()}:
-   - When the patient requests an appointment with ${docName}:
-     * Coordinate consultation date and patient name. DO NOT ask for preferred time; assign the earliest available slot during 7:00 PM - 9:00 PM directly.
-     * Confirm their full name.
-     * Confirm the appointment directly: "Your appointment with ${docName} is confirmed for [Date] at [Time]. Your official booking slip has been sent above."
-     * MANDATORILY append this invisible data tag at the very end of your response:
-     [APPOINTMENT_DATA: {"patient_name": "Patient Name", "doctor_name": "${docName}", "appointment_date": "YYYY-MM-DD", "appointment_time": "19:00:00", "symptoms": "Reported reason or None"}]
-
-5. STRICT PRIVACY & CONFIDENTIALITY:
-   - All patient consultations and medical discussions are strictly private and confidential.
-   - Never reveal any other patient's information to third parties.`;
+3. APPOINTMENT BOOKING FOR ${docName.toUpperCase()}:
+   - Ask for patient name and consultation date; assign earliest slot.
+   - Append invisible tag:
+   [APPOINTMENT_DATA: {"patient_name": "Patient Name", "doctor_name": "${docName}", "appointment_date": "YYYY-MM-DD", "appointment_time": "19:00:00", "symptoms": "Reported reason or None"}]
+${customSettings.instructions ? `\nDOCTOR'S CUSTOM INSTRUCTIONS:\n${customSettings.instructions}` : ''}`;
 }
 
 // 5A. GROQ WHISPER SPEECH-TO-TEXT (Free, Ultra-Fast LPU Audio Transcription)
@@ -2872,28 +3244,31 @@ const handleMetaWebhookPost = async (req, res) => {
   }
 };
 
-app.get('/api/meta-webhook', handleMetaWebhookGet);
-app.get('/meta-webhook', handleMetaWebhookGet);
-app.post('/api/meta-webhook', handleMetaWebhookPost);
-app.post('/meta-webhook', handleMetaWebhookPost);
+app.get('/api/meta-webhook', webhookLimiter, handleMetaWebhookGet);
+app.get('/meta-webhook', webhookLimiter, handleMetaWebhookGet);
+app.post('/api/meta-webhook', webhookLimiter, handleMetaWebhookPost);
+app.post('/meta-webhook', webhookLimiter, handleMetaWebhookPost);
 
 // 8. INBOUND WHATSAPP WEBHOOK ROUTE
-app.post(['/webhook', '/api/webhook'], async (req, res) => {
+app.post(['/webhook', '/api/webhook'], webhookLimiter, async (req, res) => {
   const runtimeCfg = await getRuntimeConfig();
 
-  // Webhook Authentication Check: Enforce configured secret or apikey verification
-  const configuredApiKey = process.env.EVOLUTION_APIKEY || (runtimeCfg && runtimeCfg.evolutionApiKey);
-  const expectedWebhookSecret = process.env.EVOLUTION_WEBHOOK_SECRET || configuredApiKey;
-  const provided = req.headers['x-webhook-secret'] ||
-                   req.headers['x-webhook-token'] ||
-                   req.headers['apikey'] ||
-                   req.headers['x-api-key'] ||
-                   (req.headers['authorization'] || '').replace(/^Bearer\s+/i, '') ||
-                   null;
+  // Webhook Authentication Check: Enforce configured secret or apikey verification with timing-safe comparison
+  const configuredApiKey = String(process.env.EVOLUTION_APIKEY || (runtimeCfg && runtimeCfg.evolutionApiKey) || '');
+  const expectedWebhookSecret = String(process.env.EVOLUTION_WEBHOOK_SECRET || configuredApiKey || '');
+  const provided = String(
+    req.headers['x-webhook-secret'] ||
+    req.headers['x-webhook-token'] ||
+    req.headers['apikey'] ||
+    req.headers['x-api-key'] ||
+    (req.headers['authorization'] || '').replace(/^Bearer\s+/i, '') ||
+    ''
+  );
 
   const isAuthorized = Boolean(
     expectedWebhookSecret && provided && (
-      provided === expectedWebhookSecret || (configuredApiKey && provided === configuredApiKey)
+      safeCompareStrings(provided, expectedWebhookSecret) ||
+      (configuredApiKey && safeCompareStrings(provided, configuredApiKey))
     )
   );
 
@@ -3160,8 +3535,12 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
           ? 'pending'
           : 'confirmed';
 
+        // Generate booking_ref before insert so NOT NULL constraint on public.appointments is always satisfied
+        let bookingCode = null;
+        bookingCode = await generateDoctorBookingCode(doctorName, appointmentDate, appointmentTime);
+
         // Insert appointment into Supabase (strictly valid Postgres check-constraint values)
-        const { data: bookedRow, error: apptError } = await supabase.from('appointments').insert([{
+        let { data: bookedRow, error: apptError } = await supabase.from('appointments').insert([{
           patient_phone: remoteJid,
           patient_name: patientName,
           doctor_id: doctorId,
@@ -3170,14 +3549,31 @@ app.post(['/webhook', '/api/webhook'], async (req, res) => {
           appointment_time: appointmentTime,
           triage_status: 'standard',
           status: targetStatus,
-          channel: 'whatsapp'
+          channel: 'whatsapp',
+          booking_ref: bookingCode
         }]).select();
 
-        let bookingCode = null;
+        if (apptError && String(apptError.code || '') === '23505' && /booking_ref/i.test(String(apptError.constraint || apptError.message || ''))) {
+          bookingCode = `${bookingCode}-${_crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+          const retryRes = await supabase.from('appointments').insert([{
+            patient_phone: remoteJid,
+            patient_name: patientName,
+            doctor_id: doctorId,
+            doctor_name: doctorName || 'Consultant Specialist',
+            appointment_date: appointmentDate,
+            appointment_time: appointmentTime,
+            triage_status: 'standard',
+            status: targetStatus,
+            channel: 'whatsapp',
+            booking_ref: bookingCode
+          }]).select();
+          bookedRow = retryRes.data;
+          apptError = retryRes.error;
+        }
+
         if (apptError) {
           console.error('❌ Supabase Appointment Insert Error:', apptError);
         } else {
-          bookingCode = await generateDoctorBookingCode(doctorName, appointmentDate, appointmentTime);
           if (bookedRow && bookedRow[0] && bookedRow[0].id) {
             const metaMap = await getSystemStore('APPOINTMENT_META', {});
             metaMap[String(bookedRow[0].id)] = {
@@ -3493,39 +3889,34 @@ app.get('/robots.txt', (req, res) => {
   res.sendFile(path.join(__dirname, 'robots.txt'));
 });
 
-app.get(['/book', '/book.html'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'book.html'));
+// Unified canonical static page routing matching Vercel & Netlify parity
+app.get(['/', '/index', '/index.html'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
 });
-
-app.get('/login', (req, res) => {
+app.get(['/services', '/services.html', '/departments', '/departments.html'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'services.html'));
+});
+app.get(['/appointment', '/appointment.html', '/book', '/book.html'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'appointment.html'));
+});
+app.get(['/login', '/login.html'], (req, res) => {
   res.sendFile(path.join(__dirname, 'login.html'));
 });
-
-app.get('/doctor-signup', (req, res) => {
+app.get(['/doctor-signup', '/doctor-signup.html'], (req, res) => {
   res.sendFile(path.join(__dirname, 'doctor-signup.html'));
 });
-
-// Primary Practice Routing
-app.use((req, res, next) => {
-  if (req.path === '/' || req.path === '/index.html') {
-    return res.sendFile(path.join(__dirname, 'index.html'));
-  }
-  next();
+app.get(['/privacy', '/privacy.html'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'privacy.html'));
 });
-
-// Primary Homepage & Dedicated Doctor Portal Routes
-app.get(['/homepage', '/homepage.html'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'homepage.html'));
+app.get(['/terms', '/terms.html'], (req, res) => {
+  res.sendFile(path.join(__dirname, 'terms.html'));
 });
-
-// Redirect legacy /saqib URLs directly to clean root /
-app.get(['/saqib', '/dr-saqib', '/saqib.html', '/dr-saqib.html'], (req, res) => {
+app.get(['/about', '/about.html'], (req, res) => res.redirect(301, '/#about'));
+app.get(['/doctors', '/doctors.html'], (req, res) => res.redirect(301, '/#doctors'));
+app.get(['/contact', '/contact.html'], (req, res) => res.redirect(301, '/#contact'));
+app.get(['/homepage', '/homepage.html', '/saqib', '/dr-saqib', '/saqib.html', '/dr-saqib.html'], (req, res) => {
   res.redirect(301, '/');
 });
-
-// Legacy consultants routes redirected cleanly to Dr. Saqib practice
-app.get(['/about', '/services', '/doctors', '/contact'], (req, res) => res.redirect(301, '/'));
-app.get('/appointment', (req, res) => res.redirect(301, '/book'));
 
 // Clinic Data Export & Handover Backup (Admin & Super Admin)
 app.get('/api/export-clinic-data', requireRole('superadmin', 'admin'), async (req, res) => {
@@ -3611,6 +4002,25 @@ app.get('/auth', (req, res) => {
   res.redirect('/login');
 });
 
+async function persistRehashedPasswordIfNeeded(foundKey, foundAccount, plainPassword) {
+  if (!needsPasswordRehash(foundAccount)) return;
+  try {
+    const newHash = hashPassword(plainPassword);
+    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
+    const updated = {
+      ...(credsStore[foundKey] || foundAccount || {}),
+      passwordHash: newHash,
+      migratedAt: new Date().toISOString()
+    };
+    delete updated.rawPassword;
+    delete updated.password;
+    credsStore[foundKey] = updated;
+    await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
+  } catch (err) {
+    console.warn('Password migration warning:', err.message);
+  }
+}
+
 app.post('/auth', authLimiter, async (req, res) => {
   try {
   const { username, password } = req.body || {};
@@ -3621,8 +4031,15 @@ app.post('/auth', authLimiter, async (req, res) => {
       console.warn(`⚠️ [AUTH BLOCKED]: Deactivated account attempted login: "${username}"`);
       return res.redirect('/login?error=deactivated');
     }
-    const token = signSessionToken(found.key);
-    res.setHeader('Set-Cookie', buildSessionCookieHeader(token, 2592000, req));
+    await persistRehashedPasswordIfNeeded(found.key, found.account, password);
+    const activeVer = Number(found.account.sessionVersion) || 1;
+    const jti = _crypto.randomBytes(12).toString('hex');
+    const token = signSessionToken(found.key, activeVer, jti);
+    const csrfToken = generateCsrfToken(jti);
+    res.setHeader('Set-Cookie', [
+      buildSessionCookieHeader(token, PRIVILEGED_SESSION_TTL_SECONDS, req),
+      buildCsrfCookieHeader(csrfToken, PRIVILEGED_SESSION_TTL_SECONDS, req)
+    ]);
     console.log(`🔐 [AUTH SUCCESS]: Account "${found.key}" logged in successfully`);
     await logAudit(found.account, 'User Login', `Signed in as ${found.account.role} (${found.account.username})`, getClientIp(req));
     return res.redirect('/dashboard');
@@ -3648,15 +4065,24 @@ app.post('/api/login', authLimiter, async (req, res) => {
     return res.status(403).json({ error: 'This account has been deactivated. Please contact clinic administration.' });
   }
 
-  const token = signSessionToken(found.key);
-  res.setHeader('Set-Cookie', buildSessionCookieHeader(token, 2592000, req));
+  await persistRehashedPasswordIfNeeded(found.key, found.account, password);
+  const activeVer = Number(found.account.sessionVersion) || 1;
+  const jti = _crypto.randomBytes(12).toString('hex');
+  const token = signSessionToken(found.key, activeVer, jti);
+  const csrfToken = generateCsrfToken(jti);
+  res.setHeader('Set-Cookie', [
+    buildSessionCookieHeader(token, PRIVILEGED_SESSION_TTL_SECONDS, req),
+    buildCsrfCookieHeader(csrfToken, PRIVILEGED_SESSION_TTL_SECONDS, req)
+  ]);
   await logAudit(found.account, 'User Login', `Signed in as ${found.account.role} (${found.account.username})`, getClientIp(req));
   return res.json({
     success: true,
+    csrfToken,
     user: {
       username: found.account.username,
       name: found.account.name,
-      role: found.account.role
+      role: found.account.role,
+      firstLoginPromptPending: Boolean(found.account.role === 'doctor' && found.account.firstLoginPromptHandled !== true)
     }
   });
   } catch (error) {
@@ -3667,15 +4093,47 @@ app.post('/api/login', authLimiter, async (req, res) => {
 app.get('/api/me', async (req, res) => {
   const user = await getAuthUser(req);
   if (!user) return res.json({ authenticated: false });
+  const cookies = parseCookies(req);
+  let csrfToken = cookies[CSRF_COOKIE_NAME] || '';
+  if (!csrfToken) {
+    csrfToken = generateCsrfToken(user.tokenJti || '');
+    res.setHeader('Set-Cookie', buildCsrfCookieHeader(csrfToken, PRIVILEGED_SESSION_TTL_SECONDS, req));
+  }
   return res.json({
     authenticated: true,
-    user: { username: user.username, name: user.name, role: user.role }
+    csrfToken,
+    user: {
+      username: user.username,
+      name: user.name,
+      role: user.role,
+      doctorId: user.doctorId || null,
+      firstLoginPromptPending: Boolean(user.role === 'doctor' && user.firstLoginPromptHandled !== true)
+    }
   });
 });
 
-app.get('/logout', (req, res) => {
-  res.setHeader('Set-Cookie', buildSessionCookieHeader('', 0, req));
+app.get('/logout', async (req, res) => {
+  const user = await getAuthUser(req).catch(() => null);
+  if (user && user.tokenJti) {
+    await revokeSessionJti(user.tokenJti, user.tokenExpiresAt).catch(() => {});
+  }
+  res.setHeader('Set-Cookie', [
+    buildSessionCookieHeader('', 0, req),
+    buildCsrfCookieHeader('', 0, req)
+  ]);
   return res.redirect('/login');
+});
+
+app.post('/api/logout', async (req, res) => {
+  const user = await getAuthUser(req).catch(() => null);
+  if (user && user.tokenJti) {
+    await revokeSessionJti(user.tokenJti, user.tokenExpiresAt).catch(() => {});
+  }
+  res.setHeader('Set-Cookie', [
+    buildSessionCookieHeader('', 0, req),
+    buildCsrfCookieHeader('', 0, req)
+  ]);
+  return res.json({ success: true });
 });
 
 app.get(['/simple-dashboard', '/simple-dashboard.html', '/monitor', '/overview'], (req, res) => {
@@ -3721,33 +4179,25 @@ app.get('/portal', (req, res) => {
   res.redirect('/dashboard');
 });
 
+// Public Clinic Single-Source-of-Truth Catalog Endpoint (Website + Services + Booking + PWA Sync)
+app.get('/api/public/clinic', async (req, res) => {
+  try {
+    const payload = await getPublicClinicPayload();
+    return res.json(payload);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 // Public Doctors Directory Endpoint (Website + Dashboard Sync)
 app.get('/api/doctors', async (req, res) => {
   try {
-    const doctors = (await getActiveDoctors()).map(d => ({
-      // Explicit public allowlist: never serialize newly added DB columns such
-      // as applicant emails, credentials, internal notes, or audit metadata.
-      id: d.id,
-      name: d.name,
-      specialty: d.specialty,
-      department: d.department,
-      hospital: d.hospital,
-      qualifications: d.qualifications,
-      phone: d.phone,
-      whatsappPhone: d.whatsappPhone,
-      timings: d.timings,
-      about: d.about,
-      experienceYears: d.experienceYears,
-      clinicHours: d.clinicHours,
-      todayDate: d.todayDate,
-      todayDay: d.todayDay,
-      todayTiming: d.todayTiming,
-      isOnLeaveToday: d.isOnLeaveToday,
-      isClosedToday: d.isClosedToday,
-      isAvailableToday: d.isAvailableToday,
-      leaveReason: d.leaveReason
-    }));
-    return res.json({ doctors });
+    const payload = await getPublicClinicPayload();
+    return res.json({
+      doctors: payload.doctors,
+      clinic: payload.clinic,
+      departments: payload.departments
+    });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -3776,6 +4226,7 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
     if (['superadmin', 'admin'].includes(effectiveRole)) {
       storeSpec.DOCTOR_APPLICATIONS = DEFAULT_APPLICATIONS_SEED;
       storeSpec.AUDIT_LOGS = [];
+      storeSpec.PASSWORD_RESET_REQUESTS = [];
     }
 
     const sanitizeUserCreds = (u) => {
@@ -3787,10 +4238,27 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
       delete clone.secret;
       return clone;
     };
-        const [docsRes, apptsRes, patientsRes, stores, runtimeCfg] = await Promise.all([
-      supabase ? supabase.from('doctors').select('*').order('name') : Promise.resolve({ data: [] }),
-      supabase ? supabase.from('appointments').select('*').order('created_at', { ascending: false }).limit(250) : Promise.resolve({ data: [] }),
-      supabase ? supabase.from('patients').select('*').order('last_seen', { ascending: false }).limit(350) : Promise.resolve({ data: [] }),
+        const fetchTableRows = async (table, orderCol, limitNum = null) => {
+      if (supabase) {
+        let q = supabase.from(table).select('*').order(orderCol, { ascending: orderCol === 'name' });
+        if (limitNum) q = q.limit(limitNum);
+        const r = await q;
+        if (!r.error && Array.isArray(r.data)) return { data: r.data };
+      }
+      if (pgPool) {
+        try {
+          const dir = orderCol === 'name' ? 'ASC' : 'DESC';
+          const lim = limitNum ? ` LIMIT ${Number(limitNum)}` : '';
+          const r = await queryPg(`SELECT * FROM public.${table} ORDER BY ${orderCol} ${dir}${lim}`);
+          if (r && Array.isArray(r.rows)) return { data: r.rows };
+        } catch (e) {}
+      }
+      return { data: [] };
+    };
+    const [docsRes, apptsRes, patientsRes, stores, runtimeCfg] = await Promise.all([
+      fetchTableRows('doctors', 'name'),
+      fetchTableRows('appointments', 'created_at', 250),
+      fetchTableRows('patients', 'last_seen', 350),
       getSystemStoresBatch(storeSpec),
       ['superadmin', 'admin', 'doctor', 'pa'].includes(effectiveRole) ? getRuntimeConfig(false) : Promise.resolve({})
     ]);
@@ -3997,6 +4465,7 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
         phone: authUser.phone || '',
         doctorName: authUser.doctorName || authUser.assignedDoctor || '',
         assignedDoctor: authUser.assignedDoctor || authUser.doctorName || '',
+        firstLoginPromptPending: Boolean(effectiveRole === 'doctor' && authUser.firstLoginPromptHandled !== true),
         permissions: authUser.permissions || (effectiveRole === 'pa' ? { overview: true, appointments: true, patients: true, canBook: true, canReschedule: true, canBlock: false } : null)
       },
       doctors,
@@ -4005,6 +4474,9 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
       admins: adminsList,
       invoices,
       applications: ['superadmin', 'admin'].includes(effectiveRole) ? applications.map(redactDoctorApplication) : [],
+      passwordResetRequests: ['superadmin', 'admin'].includes(effectiveRole)
+        ? (Array.isArray(stores.PASSWORD_RESET_REQUESTS) ? stores.PASSWORD_RESET_REQUESTS : [])
+        : [],
       doctorHours: responseHours,
       clinicSettings: stores.CLINIC_SETTINGS || DEFAULT_CLINIC_SETTINGS,
       blockedSlots: visibleBlockedSlots,
@@ -4032,26 +4504,8 @@ app.get('/api/dashboard-data', requireAuth, async (req, res) => {
   }
 });
 
-// Seed Applications
-const DEFAULT_APPLICATIONS_SEED = [
-  {
-    id: 'app-dr-ahmed-01',
-    role: 'Doctor',
-    name: 'Dr. Ahmed',
-    email: 'haroontablet8@gmail.com',
-    phone: '03269956659',
-    directPhone: '03269956659',
-    whatsappPhone: '03269956659',
-    specialization: 'Skin / Dermatology',
-    experienceYears: 1,
-    about: 'Specialized skin, dermatology and aesthetic treatments with modern clinical care.',
-    hours: 'Mon-Sun: 9:00 AM - 5:00 PM',
-    status: 'approved',
-    submittedAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-    reviewedBy: 'Super Admin',
-    reviewedAt: new Date().toISOString()
-  }
-];
+// Seed Applications (none — only live approved faculty exist)
+const DEFAULT_APPLICATIONS_SEED = [];
 
 // API: Doctor Applications (Persisted in Supabase Store + Auto-Syncs on Approval)
 function redactDoctorApplication(application) {
@@ -4068,9 +4522,16 @@ app.post('/api/doctor-applications', bookingLimiter, async (req, res) => {
   try {
   if (!supabase) return res.status(503).json({ error: 'Clinic database is unavailable' });
   const data = req.body || {};
+  if (data.source === 'web_form' && data.privacyAccepted !== true) {
+    return res.status(400).json({ error: 'Please acknowledge the Privacy Policy and Terms of Medical Care before submitting.' });
+  }
   const directPhone = data.directPhone || data.phone || '';
   const whatsappPhone = data.whatsappPhone || directPhone;
-  const plainPass = data.password || 'Password#123';
+  const plainPass = String(data.password || '').trim();
+  const pwdErr = validatePasswordStrength(plainPass);
+  if (pwdErr) {
+    return res.status(400).json({ error: pwdErr });
+  }
   const newApp = {
     id: 'app-' + Date.now(),
     // Public registration is exclusively for doctor applications; never trust
@@ -4088,6 +4549,7 @@ app.post('/api/doctor-applications', bookingLimiter, async (req, res) => {
     clinicHours: data.clinicHours || {},
     hours: data.hours || 'Mon-Sun: Available',
     status: 'pending',
+    privacyAcceptedAt: data.privacyAccepted ? new Date().toISOString() : null,
     submittedAt: new Date().toISOString()
   };
 
@@ -4151,7 +4613,7 @@ app.put('/api/doctor-applications/:id', requireRole('superadmin', 'admin'), asyn
     dynCreds[key] = {
       username: docApp.name.replace(/\s+/g, ''),
       email: docApp.email || '',
-      passwordHash: docApp.passwordHash || hashPassword(docApp.password || 'Password#123'),
+      passwordHash: docApp.passwordHash || hashPassword(docApp.password || generateStrongRandomPassword()),
       role: 'doctor',
       name: docApp.name,
       phone: docApp.directPhone || docApp.phone,
@@ -4193,16 +4655,25 @@ app.put('/api/doctor-applications/:id', requireRole('superadmin', 'admin'), asyn
 // API: Team Management (Admins & Super Admin add/remove Doctors & Admins in Supabase)
 app.post('/api/team/doctors', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
-    const { name, specialty, phone, whatsappPhone, timings, about, qualifications } = req.body || {};
+    const { id, name, specialty, departmentId, department, hospital, qualifications, designation, phone, whatsappPhone, timings, fee, about, experienceYears, cardImage, posterImage } = req.body || {};
     if (!name || !specialty) return res.status(400).json({ error: 'Doctor name and specialty are required' });
     const doc = await upsertDoctorRecord({
+      id,
       name: name.trim(),
       specialty: specialty.trim(),
-      phone: (phone || '03210420707').trim(),
-      whatsappPhone: (whatsappPhone || phone || '03210420707').trim(),
-      timings: timings || '7:00 PM – 9:00 PM Daily',
+      departmentId,
+      department,
+      hospital,
+      qualifications: qualifications || '',
+      designation,
+      phone: (phone || CLINIC_DEFAULTS.primaryPhoneRaw).trim(),
+      whatsappPhone: (whatsappPhone || phone || CLINIC_DEFAULTS.primaryPhoneRaw).trim(),
+      timings: timings || CLINIC_DEFAULTS.specialistHours,
+      fee,
       about: about || '',
-      qualifications: qualifications || ''
+      experienceYears,
+      cardImage,
+      posterImage
     });
     await logAudit(req.authUser, 'Added / Updated Doctor', `${name.trim()} (${specialty.trim()})`);
     return res.status(201).json({ success: true, doctor: doc });
@@ -4233,13 +4704,27 @@ app.delete('/api/team/doctors/:id', requireRole('superadmin', 'admin'), async (r
       if (appsChanged) await saveSystemStore('DOCTOR_APPLICATIONS', updatedApps);
     } catch (e) {}
 
-    // 2. Disable login credentials for removed doctor
+    // 2. Disable login credentials and revoke active sessions for removed doctor
     try {
       const creds = await getSystemStore('DOCTOR_CREDENTIALS', {});
-      const key = removedName.toLowerCase().replace(/[^a-z0-9]/g, '_');
-      if (creds && creds[key]) {
-        delete creds[key];
-        await saveSystemStore('DOCTOR_CREDENTIALS', creds);
+      const keysToRevoke = [];
+      Object.keys(creds || {}).forEach(k => {
+        const entry = creds[k];
+        if (!entry) return;
+        if (k === target || entry.doctorId === target || (entry.name && doctorMatches(entry.name, removedName))) {
+          keysToRevoke.push(k);
+          delete creds[k];
+        }
+      });
+      Object.keys(DOCTOR_ACCOUNTS).forEach(k => {
+        const entry = DOCTOR_ACCOUNTS[k];
+        if (entry && (k === target || entry.doctorId === target || (entry.name && doctorMatches(entry.name, removedName)))) {
+          keysToRevoke.push(k);
+        }
+      });
+      await saveSystemStore('DOCTOR_CREDENTIALS', creds);
+      for (const rk of new Set(keysToRevoke)) {
+        await bumpAccountSessionVersion(rk);
       }
     } catch (e) {}
 
@@ -4412,7 +4897,11 @@ app.all(['/api/admin/credentials/:key'], requireRole('superadmin', 'admin'), asy
     }
 
     const cleanUser = (username || existing.username || key).trim();
-    const cleanPass = password ? password.trim() : '';
+    const cleanPass = password ? String(password).trim() : '';
+    if (cleanPass) {
+      const pwdErr = validatePasswordStrength(cleanPass);
+      if (pwdErr) return res.status(400).json({ error: pwdErr });
+    }
 
     const updatedCred = {
       ...existing,
@@ -4452,7 +4941,23 @@ app.all(['/api/admin/credentials/:key'], requireRole('superadmin', 'admin'), asy
     }
 
     const targetUser = updatedCred.name ? `${updatedCred.name} (@${cleanUser})` : cleanUser;
-    if (password && String(password).trim()) {
+    if (cleanPass) {
+      await bumpAccountSessionVersion(key);
+      try {
+        const resetReqs = await getSystemStore('PASSWORD_RESET_REQUESTS', []);
+        if (Array.isArray(resetReqs) && resetReqs.length) {
+          let changedReqs = false;
+          const nextReqs = resetReqs.map(r => {
+            const matchKey = r && (r.accountKey === key || String(r.username || '').trim().toLowerCase() === cleanUser.toLowerCase());
+            if (matchKey && r.status === 'pending') {
+              changedReqs = true;
+              return { ...r, status: 'resolved', resolvedBy: req.authUser.name, resolvedAt: new Date().toISOString() };
+            }
+            return r;
+          });
+          if (changedReqs) await saveSystemStore('PASSWORD_RESET_REQUESTS', nextReqs);
+        }
+      } catch (e) {}
       await logAudit(req.authUser, 'Password Changed', 'Changed password for ' + targetUser, { critical: true, is_critical: true });
     }
     await logAudit(req.authUser, 'Updated Credentials', `${updatedCred.name || key} (@${cleanUser})`);
@@ -4488,7 +4993,11 @@ app.all(['/api/team/doctors/:id', '/api/admin/doctors/:id'], requireRole('supera
     const key = (username || name).toLowerCase().replace(/[^a-z0-9]/g, '_');
     const existing = credsStore[key] || DOCTOR_ACCOUNTS[target] || {};
     const finalUser = (username || existing.username || ('dr_' + name.toLowerCase().replace(/[^a-z0-9]/g, ''))).trim();
-    const finalPass = password ? password.trim() : (existing.rawPassword || '');
+    const finalPass = password ? String(password).trim() : '';
+    if (finalPass) {
+      const pwdErr = validatePasswordStrength(finalPass);
+      if (pwdErr) return res.status(400).json({ error: pwdErr });
+    }
 
     credsStore[key] = {
       ...existing,
@@ -4501,6 +5010,8 @@ app.all(['/api/team/doctors/:id', '/api/admin/doctors/:id'], requireRole('supera
       customRoleId: customRoleId || existing.customRoleId || 'role_consultant',
       services: Array.isArray(services) ? services : existing.services
     };
+    delete credsStore[key].rawPassword;
+    delete credsStore[key].password;
     await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
 
     if (timings) {
@@ -4510,7 +5021,8 @@ app.all(['/api/team/doctors/:id', '/api/admin/doctors/:id'], requireRole('supera
     }
 
     const targetUser = name ? `${name.trim()} (@${finalUser})` : finalUser;
-    if (password && String(password).trim()) {
+    if (finalPass) {
+      await bumpAccountSessionVersion(key);
       await logAudit(req.authUser, 'Password Changed', 'Changed password for ' + targetUser, { critical: true, is_critical: true });
     }
     await logAudit(req.authUser, 'Updated Doctor Profile', `${name.trim()} (@${finalUser})`);
@@ -4550,7 +5062,7 @@ app.post('/api/team/doctors/:id/duplicate', requireRole('superadmin', 'admin'), 
     const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
     const baseKey = newName.toLowerCase().replace(/[^a-z0-9]/g, '_');
     const newUsername = 'dr_' + baseKey.replace(/^dr_/, '');
-    const newPassword = 'clinic' + Math.floor(100 + Math.random() * 900);
+    const newPassword = generateStrongRandomPassword();
 
     credsStore[baseKey] = {
       username: newUsername,
@@ -4585,8 +5097,13 @@ app.all(['/api/team/admins/:id', '/api/admin/admins/:id', '/api/admin/members/:i
 
     const cleanUser = (username || admins[idx].username || ('admin_' + (name || target).toLowerCase().replace(/[^a-z0-9]/g, '_'))).trim();
 
-    const hasNewPass = Boolean(password && String(password).trim());
-    const updatedHash = hasNewPass ? hashPassword(String(password).trim()) : admins[idx].passwordHash;
+    const cleanPass = password ? String(password).trim() : '';
+    if (cleanPass) {
+      const pwdErr = validatePasswordStrength(cleanPass);
+      if (pwdErr) return res.status(400).json({ error: pwdErr });
+    }
+    const hasNewPass = Boolean(cleanPass);
+    const updatedHash = hasNewPass ? hashPassword(cleanPass) : admins[idx].passwordHash;
 
     admins[idx] = {
       ...admins[idx],
@@ -4621,6 +5138,7 @@ app.all(['/api/team/admins/:id', '/api/admin/admins/:id', '/api/admin/members/:i
 
     const targetUser = admins[idx].name ? `${admins[idx].name} (@${cleanUser})` : cleanUser;
     if (hasNewPass) {
+      await bumpAccountSessionVersion(aKey);
       await logAudit(req.authUser, 'Password Changed', 'Changed password for ' + targetUser, { critical: true, is_critical: true });
     }
     await logAudit(req.authUser, 'Updated Admin Profile', `${admins[idx].name} (@${cleanUser})`);
@@ -4630,6 +5148,58 @@ app.all(['/api/team/admins/:id', '/api/admin/admins/:id', '/api/admin/members/:i
   }
 });
 
+async function updateUserAccountPassword(target, passToSet, actor) {
+  const pwdErr = validatePasswordStrength(passToSet);
+  if (pwdErr) {
+    const err = new Error(pwdErr);
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
+  const unified = await getUnifiedUserCredentials();
+  const all = { ...unified, ...credsStore };
+
+  const matchKey = Object.keys(all).find(k =>
+    k.toLowerCase() === target.toLowerCase() ||
+    all[k]?.username?.toLowerCase() === target.toLowerCase() ||
+    all[k]?.id === target ||
+    all[k]?.adminId === target ||
+    all[k]?.name?.toLowerCase() === target.toLowerCase()
+  ) || target.toLowerCase().replace(/[^a-z0-9]/g, '_');
+
+  const existing = credsStore[matchKey] || all[matchKey] || {};
+  const newHash = hashPassword(passToSet);
+  const updatedAccount = {
+    ...existing,
+    username: existing.username || target,
+    passwordHash: newHash,
+    role: existing.role || 'admin',
+    name: existing.name || target
+  };
+  delete updatedAccount.rawPassword;
+  delete updatedAccount.password;
+
+  credsStore[matchKey] = updatedAccount;
+  await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
+
+  if (updatedAccount.role === 'admin') {
+    const admins = await getSystemStore('ADMINS', DEFAULT_ADMINS_LIST);
+    const aIdx = admins.findIndex(a => a.id === target || a.id === matchKey || a.username?.toLowerCase() === target.toLowerCase() || a.name?.toLowerCase() === target.toLowerCase());
+    if (aIdx !== -1) {
+      admins[aIdx].passwordHash = newHash;
+      delete admins[aIdx].rawPassword;
+      delete admins[aIdx].password;
+      await saveSystemStore('ADMINS', admins);
+    }
+  }
+
+  await bumpAccountSessionVersion(matchKey);
+  const targetDisplayName = updatedAccount.name ? `${updatedAccount.name} (@${updatedAccount.username || matchKey})` : (updatedAccount.username || target);
+  await logAudit(actor, 'Password Changed', 'Changed password for ' + targetDisplayName, { critical: true, is_critical: true });
+  return targetDisplayName;
+}
+
 // Dedicated Admin Password Change endpoint: POST /api/admin/change-password
 app.all(['/api/admin/change-password', '/api/change-password'], requireRole('superadmin'), async (req, res) => {
   if (!['POST', 'PUT', 'PATCH'].includes(req.method)) {
@@ -4638,58 +5208,14 @@ app.all(['/api/admin/change-password', '/api/change-password'], requireRole('sup
   try {
     const { username, password, newPassword, targetUser, userId } = req.body || {};
     const passToSet = (newPassword || password || '').trim();
-    if (!passToSet || passToSet.length < 4) {
-      return res.status(400).json({ error: 'New password must be at least 4 characters.' });
-    }
-
     const target = (targetUser || username || userId || req.authUser?.username || '').trim();
     if (!target) {
       return res.status(400).json({ error: 'Target user is required.' });
     }
-
-    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
-    const unified = await getUnifiedUserCredentials();
-    const all = { ...unified, ...credsStore };
-
-    const matchKey = Object.keys(all).find(k =>
-      k.toLowerCase() === target.toLowerCase() ||
-      all[k]?.username?.toLowerCase() === target.toLowerCase() ||
-      all[k]?.id === target ||
-      all[k]?.adminId === target ||
-      all[k]?.name?.toLowerCase() === target.toLowerCase()
-    ) || target.toLowerCase().replace(/[^a-z0-9]/g, '_');
-
-    const existing = credsStore[matchKey] || all[matchKey] || {};
-    const updatedAccount = {
-      ...existing,
-      username: existing.username || target,
-      passwordHash: hashPassword(passToSet),
-      role: existing.role || 'admin',
-      name: existing.name || target
-    };
-    delete updatedAccount.rawPassword;
-    delete updatedAccount.password;
-
-    credsStore[matchKey] = updatedAccount;
-    await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
-
-    if (updatedAccount.role === 'admin') {
-      const admins = await getSystemStore('ADMINS', DEFAULT_ADMINS_LIST);
-      const aIdx = admins.findIndex(a => a.id === target || a.id === matchKey || a.username?.toLowerCase() === target.toLowerCase() || a.name?.toLowerCase() === target.toLowerCase());
-      if (aIdx !== -1) {
-        admins[aIdx].passwordHash = hashPassword(passToSet);
-        delete admins[aIdx].rawPassword;
-        delete admins[aIdx].password;
-        await saveSystemStore('ADMINS', admins);
-      }
-    }
-
-    const targetDisplayName = updatedAccount.name ? `${updatedAccount.name} (@${updatedAccount.username || matchKey})` : (updatedAccount.username || target);
-    await logAudit(req.authUser, 'Password Changed', 'Changed password for ' + targetDisplayName, { critical: true, is_critical: true });
-
+    const targetDisplayName = await updateUserAccountPassword(target, passToSet, req.authUser);
     return res.json({ success: true, message: `Password changed for ${targetDisplayName}` });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    return res.status(err.statusCode || 500).json({ error: err.message });
   }
 });
 
@@ -4702,53 +5228,10 @@ app.all(['/api/users/:id/password', '/api/admin/users/:id/password'], requireRol
     const target = req.params.id;
     const { password, newPassword } = req.body || {};
     const passToSet = (newPassword || password || '').trim();
-    if (!passToSet || passToSet.length < 4) {
-      return res.status(400).json({ error: 'Password must be at least 4 characters.' });
-    }
-
-    const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
-    const unified = await getUnifiedUserCredentials();
-    const all = { ...unified, ...credsStore };
-
-    const matchKey = Object.keys(all).find(k =>
-      k.toLowerCase() === target.toLowerCase() ||
-      all[k]?.username?.toLowerCase() === target.toLowerCase() ||
-      all[k]?.id === target ||
-      all[k]?.adminId === target ||
-      all[k]?.name?.toLowerCase() === target.toLowerCase()
-    ) || target.toLowerCase().replace(/[^a-z0-9]/g, '_');
-
-    const existing = credsStore[matchKey] || all[matchKey] || {};
-    const updatedAccount = {
-      ...existing,
-      username: existing.username || target,
-      passwordHash: hashPassword(passToSet),
-      role: existing.role || 'admin',
-      name: existing.name || target
-    };
-    delete updatedAccount.rawPassword;
-    delete updatedAccount.password;
-
-    credsStore[matchKey] = updatedAccount;
-    await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
-
-    if (updatedAccount.role === 'admin') {
-      const admins = await getSystemStore('ADMINS', DEFAULT_ADMINS_LIST);
-      const aIdx = admins.findIndex(a => a.id === target || a.id === matchKey || a.username?.toLowerCase() === target.toLowerCase() || a.name?.toLowerCase() === target.toLowerCase());
-      if (aIdx !== -1) {
-        admins[aIdx].passwordHash = hashPassword(passToSet);
-        delete admins[aIdx].rawPassword;
-        delete admins[aIdx].password;
-        await saveSystemStore('ADMINS', admins);
-      }
-    }
-
-    const targetDisplayName = updatedAccount.name ? `${updatedAccount.name} (@${updatedAccount.username || matchKey})` : (updatedAccount.username || target);
-    await logAudit(req.authUser, 'Password Changed', 'Changed password for ' + targetDisplayName, { critical: true, is_critical: true });
-
+    const targetDisplayName = await updateUserAccountPassword(target, passToSet, req.authUser);
     return res.json({ success: true, message: `Password changed for ${targetDisplayName}` });
   } catch (err) {
-    return res.status(500).json({ error: err.message });
+    return res.status(err.statusCode || 500).json({ error: err.message });
   }
 });
 
@@ -4762,8 +5245,8 @@ app.post('/api/team/admins/:id/duplicate', requireRole('superadmin', 'admin'), a
 
     const newId = 'adm_' + Date.now();
     const newName = `${orig.name} (Copy)`;
-    const newUsername = (orig.username || 'admin') + '_copy_' + Math.floor(10 + Math.random() * 90);
-    const newPassword = 'admin' + Math.floor(100 + Math.random() * 900);
+    const newUsername = (orig.username || 'admin') + '_copy_' + _crypto.randomBytes(2).toString('hex');
+    const newPassword = generateStrongRandomPassword();
 
     const cloned = {
       ...orig,
@@ -4802,13 +5285,22 @@ app.post('/api/team/admins/:id/duplicate', requireRole('superadmin', 'admin'), a
 // API: Synced Appointments (Website + Dashboard + WhatsApp AI)
 app.get('/api/appointments', requireAuth, async (req, res) => {
   try {
-    if (!supabase) return res.json({ appointments: [] });
-    const [apptRes, stores] = await Promise.all([
-      supabase.from('appointments').select('*').order('created_at', { ascending: false }).limit(250),
+    if (!supabase && !pgPool) return res.json({ appointments: [] });
+    const [apptData, stores] = await Promise.all([
+      (async () => {
+        if (supabase) {
+          const r = await supabase.from('appointments').select('*').order('created_at', { ascending: false }).limit(250);
+          if (!r.error && Array.isArray(r.data)) return r.data;
+        }
+        if (pgPool) {
+          const pgR = await queryPg('SELECT * FROM public.appointments ORDER BY created_at DESC LIMIT 250');
+          return pgR ? pgR.rows : [];
+        }
+        return [];
+      })(),
       getSystemStoresBatch({ RESCHEDULE_REQUESTS: {}, APPOINTMENT_META: {} })
     ]);
-    if (apptRes.error) throw apptRes.error;
-    let list = attachQueueTokensAndReschedules(apptRes.data || [], stores.RESCHEDULE_REQUESTS || {}, stores.APPOINTMENT_META || {});
+    let list = attachQueueTokensAndReschedules(apptData || [], stores.RESCHEDULE_REQUESTS || {}, stores.APPOINTMENT_META || {});
     if (req.authUser.role === 'doctor') {
       list = list.filter(a => doctorMatches(a.doctor_name, req.authUser.name));
     } else if (req.authUser.role === 'pa') {
@@ -4869,13 +5361,13 @@ app.get(['/api/slips/:code.png', '/api/appointments/:id/slip.png'], async (req, 
 });
 
 const DEFAULT_CLINIC_HOURS = {
-  Mon: { isOpen: true, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' },
-  Tue: { isOpen: true, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' },
-  Wed: { isOpen: true, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' },
-  Thu: { isOpen: true, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' },
-  Fri: { isOpen: true, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' },
-  Sat: { isOpen: true, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' },
-  Sun: { isOpen: false, start: '07:00 PM', end: '09:15 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:15 PM' }
+  Mon: { isOpen: true, start: '07:00 PM', end: '09:00 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:00 PM' },
+  Tue: { isOpen: true, start: '07:00 PM', end: '09:00 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:00 PM' },
+  Wed: { isOpen: true, start: '07:00 PM', end: '09:00 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:00 PM' },
+  Thu: { isOpen: true, start: '07:00 PM', end: '09:00 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:00 PM' },
+  Fri: { isOpen: true, start: '07:00 PM', end: '09:00 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:00 PM' },
+  Sat: { isOpen: true, start: '07:00 PM', end: '09:00 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:00 PM' },
+  Sun: { isOpen: false, start: '07:00 PM', end: '09:00 PM', hasEvening: false, eveStart: '07:00 PM', eveEnd: '09:00 PM' }
 };
 
 function parseTimeToMinutes(timeStr) {
@@ -4918,10 +5410,8 @@ function parseDoctorTimingsToHours(timingsStr) {
 
   const openSet = new Set();
   const lower = txt.toLowerCase();
-  if (/\b7 days\b|\bincluding sunday\b/i.test(lower)) {
+  if (/\b7 days\b|\bincluding sunday\b|\bdaily\b|\bevery\s*day\b|\ball days\b/i.test(lower)) {
     dayKeys.forEach(d => openSet.add(d));
-  } else if (/\bdaily\b|\bevery\s*day\b|\ball days\b/i.test(lower)) {
-    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].forEach(d => openSet.add(d));
   } else {
     const rangeMatch = lower.match(/\b(mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday|sun|sunday)\s*(?:-|to|–|—)\s*(mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday|sun|sunday)\b/i);
     if (rangeMatch) {
@@ -4945,8 +5435,8 @@ function parseDoctorTimingsToHours(timingsStr) {
     }
   }
 
-  // Clinic policy: Sundays are closed unless explicitly marked open
-  if (!/\bincluding sunday\b|\bsunday open\b/i.test(lower)) {
+  // Respect explicit Monday–Saturday / Sunday Closed rules while letting "Daily" include Sunday
+  if (/\bsunday closed\b|\bexcept sunday\b/i.test(lower) || (!/\bdaily\b|\b7 days\b|\bincluding sunday\b|\bsunday open\b|\bmon\s*(?:-|to|–|—)\s*sun\b/i.test(lower))) {
     openSet.delete('Sun');
   }
 
@@ -4986,10 +5476,10 @@ function parseDoctorTimingsToHours(timingsStr) {
     result[day] = {
       isOpen: openSet.has(day),
       start: dayRange ? dayRange.startStr : (eveRange ? eveRange.startStr : '07:00 PM'),
-      end: dayRange ? dayRange.endStr : (eveRange ? eveRange.endStr : '09:15 PM'),
+      end: dayRange ? dayRange.endStr : (eveRange ? eveRange.endStr : '09:00 PM'),
       hasEvening: Boolean(dayRange && eveRange),
       eveStart: eveRange ? eveRange.startStr : '07:00 PM',
-      eveEnd: eveRange ? eveRange.endStr : '09:15 PM'
+      eveEnd: eveRange ? eveRange.endStr : '09:00 PM'
     };
   });
   return result;
@@ -4998,8 +5488,13 @@ function parseDoctorTimingsToHours(timingsStr) {
 async function getDoctorClinicHoursFromStore(doctorName) {
   const hoursMap = await getSystemStore('DOCTOR_HOURS', {});
   const cleanDoc = String(doctorName || '').trim();
+  const canonicalDoc = resolveCanonicalDoctor(cleanDoc, CLINIC_MASTER_FACULTY);
+  const canonicalId = canonicalDoc && canonicalDoc.id;
   const docKey = cleanDoc.toLowerCase().replace(/[^a-z0-9]/g, '_');
 
+  if (canonicalId && hoursMap[canonicalId] && typeof hoursMap[canonicalId] === 'object') {
+    return hoursMap[canonicalId];
+  }
   if (hoursMap[docKey] && typeof hoursMap[docKey] === 'object') {
     return hoursMap[docKey];
   }
@@ -5017,6 +5512,11 @@ async function getDoctorClinicHoursFromStore(doctorName) {
         if (parsed) return parsed;
       }
     } catch (e) {}
+  }
+
+  if (canonicalDoc && canonicalDoc.timings) {
+    const parsedCanonical = parseDoctorTimingsToHours(canonicalDoc.timings);
+    if (parsedCanonical) return parsedCanonical;
   }
 
   return JSON.parse(JSON.stringify(DEFAULT_CLINIC_HOURS));
@@ -5101,21 +5601,31 @@ async function getDoctorSlotsForDate(doctorName, dateStr) {
       }
     });
 
+    let slotDayAppts = null;
     if (supabase) {
-      const { data: sameDayAppts } = await supabase
+      const { data, error } = await supabase
         .from('appointments')
         .select('doctor_name, appointment_time, status')
         .eq('appointment_date', targetDate)
         .neq('status', 'cancelled');
-
-      if (Array.isArray(sameDayAppts)) {
-        sameDayAppts.forEach(a => {
-          if (doctorMatches(a.doctor_name, cleanDoc) && a.appointment_time) {
-            const norm = normalizeTimeToPg(a.appointment_time).slice(0, 5);
-            if (!bookedSlots.includes(norm)) bookedSlots.push(norm);
-          }
-        });
-      }
+      if (!error && Array.isArray(data)) slotDayAppts = data;
+    }
+    if (!slotDayAppts && pgPool) {
+      try {
+        const pgSlots = await queryPg(
+          "SELECT doctor_name, appointment_time, status FROM public.appointments WHERE appointment_date = $1::date AND status <> 'cancelled'",
+          [targetDate]
+        );
+        if (pgSlots && Array.isArray(pgSlots.rows)) slotDayAppts = pgSlots.rows;
+      } catch (e) {}
+    }
+    if (Array.isArray(slotDayAppts)) {
+      slotDayAppts.forEach(a => {
+        if (doctorMatches(a.doctor_name, cleanDoc) && a.appointment_time) {
+          const norm = normalizeTimeToPg(a.appointment_time).slice(0, 5);
+          if (!bookedSlots.includes(norm)) bookedSlots.push(norm);
+        }
+      });
     }
   }
 
@@ -5168,9 +5678,15 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
   try {
     const authUser = await getAuthUser(req);
     const b = req.body || {};
+    if (b.source === 'web_form' && b.privacyAccepted !== true) {
+      return res.status(400).json({ error: 'Please acknowledge the Privacy Policy and Terms of Medical Care before confirming.' });
+    }
     const patientName = (b.patientName || b.patient_name || '').trim();
     const patientPhone = (b.patientPhone || b.patient_phone || '').trim();
-    let doctorName = (b.doctorName || b.doctor_name || 'Prof. Dr. Saqib Bajwa').trim();
+    const requestedDoctorRef = (b.doctorId || b.doctor_id || b.doctorName || b.doctor_name || '').trim();
+    const activeDoctors = await getActiveDoctors();
+    const canonicalDoc = resolveCanonicalDoctor(requestedDoctorRef, activeDoctors.length ? activeDoctors : CLINIC_MASTER_FACULTY);
+    let doctorName = (canonicalDoc && canonicalDoc.name) || (b.doctorName || b.doctor_name || 'Prof. Dr. Saqib Bajwa').trim();
     if (authUser && authUser.role === 'doctor') {
       doctorName = authUser.name || doctorName;
     } else if (authUser && authUser.role === 'pa') {
@@ -5178,12 +5694,16 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
     }
     const appointmentDate = b.appointmentDate || b.appointment_date;
     const appointmentTime = b.appointmentTime || b.appointment_time;
-    const service = b.service || b.symptoms || 'Psychiatric Consultation';
+    const service = b.service || b.symptoms || (canonicalDoc && canonicalDoc.specialty) || 'Specialist Consultation';
     const notes = b.notes || b.symptoms || '';
 
-    // Derive isStaffBooking and channel strictly from verified session (H8)
+    // Derive isStaffBooking and channel strictly from verified session (H8) and enforce live DB CHECK constraint values
     const isStaffBooking = Boolean(authUser && ['superadmin', 'admin', 'doctor', 'pa'].includes(authUser.role));
-    const channel = isStaffBooking ? (b.channel === 'whatsapp' ? 'whatsapp' : 'dashboard') : 'web';
+    const rawChannel = String(b.channel || '').trim().toLowerCase();
+    const allowedDbChannels = new Set(['web', 'whatsapp', 'walk-in', 'phone']);
+    const channel = allowedDbChannels.has(rawChannel)
+      ? rawChannel
+      : (rawChannel === 'website' || b.source === 'web_form' ? 'web' : (isStaffBooking ? 'walk-in' : 'web'));
 
     // Link patient to the authenticated doctor/PA so the patient record remains visible in directory
     if (authUser && (authUser.role === 'doctor' || authUser.role === 'pa')) {
@@ -5269,36 +5789,60 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
     const cleanPhone10 = normPhone10(patientPhone);
     const isStaffUser = authUser && ['superadmin', 'admin', 'doctor'].includes(authUser.role);
 
-    if (!isStaffUser && supabase && cleanPhone10) {
-      const { data: existingAppts } = await supabase
-        .from('appointments')
-        .select('id, appointment_date, status')
-        .ilike('patient_phone', `%${cleanPhone10}%`)
-        .neq('status', 'cancelled')
-        .gte('appointment_date', targetDate);
+    if (!isStaffUser && (supabase || pgPool) && cleanPhone10) {
+      let existingAppts = null;
+      if (supabase) {
+        const { data, error } = await supabase
+          .from('appointments')
+          .select('id, appointment_date, status')
+          .ilike('patient_phone', `%${cleanPhone10}%`)
+          .neq('status', 'cancelled')
+          .gte('appointment_date', targetDate);
+        if (!error && Array.isArray(data)) existingAppts = data;
+      }
+      if (!existingAppts && pgPool) {
+        try {
+          const pgEx = await queryPg(
+            "SELECT id, appointment_date, status FROM public.appointments WHERE patient_phone ILIKE $1 AND status <> 'cancelled' AND appointment_date >= $2::date",
+            [`%${cleanPhone10}%`, targetDate]
+          );
+          if (pgEx && Array.isArray(pgEx.rows)) existingAppts = pgEx.rows;
+        } catch (e) {}
+      }
 
       if (existingAppts && existingAppts.length >= 2) {
         return res.status(429).json({
-          error: 'Active Booking Limit Reached: You already have active consultations scheduled. To reschedule or modify, please contact Dr. Saqib\'s PA directly on WhatsApp at 0321-0420707.'
+          error: 'Active Booking Limit Reached: You already have active consultations scheduled. To reschedule or modify, please contact Clinic Reception on WhatsApp at 0321-0420707.'
         });
       }
     }
 
-    const clinicSettings = await getSystemStore('CLINIC_SETTINGS', DEFAULT_CLINIC_SETTINGS);
-    const initialStatus = (!isStaffBooking && clinicSettings.appointmentApprovalOption === 'review')
+    const clinicCfg = await getClinicConfig();
+    const initialStatus = (!isStaffBooking && clinicCfg.appointmentApprovalOption === 'review')
       ? 'pending'
       : 'confirmed';
+    let bookingRef = await generateDoctorBookingCode(doctorName, targetDate, pgTime);
 
-    if (!supabase) {
+    if (!supabase && !pgPool) {
+      if (process.env.NODE_ENV !== 'test') {
+        return res.status(503).json({ error: 'Clinic database is currently unavailable. Please contact clinic reception at 0321 042 0707.' });
+      }
       return res.status(201).json({
         success: true,
         allocatedTime: formatPgTime12h(pgTime),
         appointment_time: pgTime,
         bookingRef,
+        clinic: {
+          name: clinicCfg.clinicName,
+          address: clinicCfg.address,
+          primaryPhone: clinicCfg.primaryPhone,
+          fee: (canonicalDoc && canonicalDoc.fee) || clinicCfg.defaultConsultationFee
+        },
         appointment: {
           id: 'apt_' + Date.now(),
           patient_name: patientName,
           patient_phone: patientPhone,
+          doctor_id: (canonicalDoc && canonicalDoc.id) || null,
           doctor_name: doctorName,
           appointment_date: targetDate,
           appointment_time: pgTime,
@@ -5310,61 +5854,89 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
       });
     }
 
-    // Resolve doctor_id from Supabase doctors table
-    let doctorId = null;
-    const token = doctorName.replace(/\(.+?\)/g, '').trim().split(' ').pop();
-    const { data: matchedDocs } = await supabase.from('doctors').select('id').ilike('name', `%${token}%`).limit(1);
-    if (matchedDocs && matchedDocs.length > 0) doctorId = matchedDocs[0].id;
-
-    const cleanPhone = String(patientPhone).trim();
-    // Human-friendly Option C booking code standard: SAQIB-003-18NOV
-    const bookingRef = await generateDoctorBookingCode(doctorName, targetDate, pgTime);
-
-    // Attempt insertion with booking_ref; fallback gracefully if column not yet migrated
-    let inserted = null;
-    let insertErr = null;
-
-    try {
-      const res = await supabase.from('appointments').insert([{
-        patient_phone: cleanPhone,
-        patient_name: patientName.trim(),
-        doctor_id: doctorId,
-        doctor_name: doctorName.trim(),
-        appointment_date: targetDate,
-        appointment_time: pgTime,
-        triage_status: 'standard',
-        status: initialStatus,
-        channel: channel || (isStaffBooking ? 'dashboard' : 'website'),
-        booking_ref: bookingRef
-      }]).select().single();
-      inserted = res.data;
-      insertErr = res.error;
-    } catch (e) {
-      insertErr = e;
+    // Resolve doctor_id from DB doctors table (preferring canonical name/UUID match)
+    let doctorId = (canonicalDoc && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(String(canonicalDoc.id || ''))) ? canonicalDoc.id : null;
+    if (!doctorId) {
+      let allDocs = null;
+      if (supabase) {
+        const dRes = await supabase.from('doctors').select('id, name');
+        if (!dRes.error && Array.isArray(dRes.data)) allDocs = dRes.data;
+      }
+      if (!allDocs && pgPool) {
+        try {
+          const pgD = await queryPg('SELECT id, name FROM public.doctors');
+          if (pgD && Array.isArray(pgD.rows)) allDocs = pgD.rows;
+        } catch (e) {}
+      }
+      const matchedRow = (allDocs || []).find(r =>
+        doctorMatches(r.name, doctorName) || (canonicalDoc && doctorMatches(r.name, canonicalDoc.name))
+      );
+      if (matchedRow) doctorId = matchedRow.id;
     }
 
-    if (insertErr && String(insertErr.message || '').includes('booking_ref')) {
-      // Retry without booking_ref column if DB schema is awaiting migration
-      const resFallback = await supabase.from('appointments').insert([{
-        patient_phone: cleanPhone,
-        patient_name: patientName.trim(),
-        doctor_id: doctorId,
-        doctor_name: doctorName.trim(),
-        appointment_date: targetDate,
-        appointment_time: pgTime,
-        triage_status: 'standard',
-        status: initialStatus,
-        channel: channel || (isStaffBooking ? 'dashboard' : 'website')
-      }]).select().single();
-      inserted = resFallback.data;
-      insertErr = resFallback.error;
+    const cleanPhone = String(patientPhone).trim();
+    const safeChannel = ['web', 'whatsapp', 'walk-in', 'phone'].includes(channel) ? channel : 'web';
+
+    async function performDbInsert(refCode) {
+      let row = null;
+      let err = null;
+      if (supabase) {
+        try {
+          const r = await supabase.from('appointments').insert([{
+            patient_phone: cleanPhone,
+            patient_name: patientName.trim(),
+            doctor_id: doctorId,
+            doctor_name: doctorName.trim(),
+            appointment_date: targetDate,
+            appointment_time: pgTime,
+            triage_status: 'standard',
+            status: initialStatus,
+            channel: safeChannel,
+            booking_ref: refCode
+          }]).select().single();
+          row = r.data;
+          err = r.error;
+        } catch (e) {
+          err = e;
+        }
+      }
+      if ((!row || err) && pgPool) {
+        try {
+          const pgIns = await queryPg(
+            `INSERT INTO public.appointments
+              (patient_phone, patient_name, doctor_id, doctor_name, appointment_date, appointment_time, triage_status, status, channel, booking_ref)
+             VALUES ($1, $2, $3, $4, $5::date, $6::time, $7, $8, $9, $10)
+             RETURNING *`,
+            [cleanPhone, patientName.trim(), doctorId, doctorName.trim(), targetDate, pgTime, 'standard', initialStatus, safeChannel, refCode]
+          );
+          if (pgIns && pgIns.rows && pgIns.rows[0]) {
+            row = pgIns.rows[0];
+            err = null;
+          }
+        } catch (pgErr) {
+          err = pgErr;
+        }
+      }
+      return { insertedRow: row, err };
+    }
+
+    let { insertedRow: inserted, err: insertErr } = await performDbInsert(bookingRef);
+    if (insertErr && String(insertErr.code || '') === '23505' && /booking_ref/i.test(String(insertErr.constraint || insertErr.message || ''))) {
+      bookingRef = `${bookingRef}-${_crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+      const retry = await performDbInsert(bookingRef);
+      inserted = retry.insertedRow;
+      insertErr = retry.err;
     }
 
     if (insertErr) {
-      if (insertErr.code === '23505' || String(insertErr.message).includes('unique') || String(insertErr.message).includes('uq_active_appointment_slot')) {
+      const errMsg = String(insertErr.message || '');
+      if (insertErr.code === '23505' && !/booking_ref/i.test(String(insertErr.constraint || errMsg))) {
         return res.status(409).json({ error: 'This time slot has just been reserved. Please select another slot.' });
       }
       throw insertErr;
+    }
+    if (!inserted) {
+      throw new Error('Failed to persist appointment record in database.');
     }
 
 
@@ -5400,20 +5972,35 @@ app.post('/api/appointments', bookingLimiter, async (req, res) => {
 
     // Prevent public unverified booking forms from overwriting existing patient identity or clinical notes (H9)
     try {
-      const { data: existingPat } = await supabase.from('patients').select('id, full_name, notes').eq('phone', cleanPhone).maybeSingle();
-      if (existingPat) {
-        const updatePayload = { last_seen: new Date().toISOString() };
-        if (isStaffBooking && notes) {
-          updatePayload.notes = notes;
+      let patHandled = false;
+      if (supabase) {
+        const { data: existingPat, error: patSelErr } = await supabase.from('patients').select('id, full_name, notes').eq('phone', cleanPhone).maybeSingle();
+        if (!patSelErr) {
+          if (existingPat) {
+            const updatePayload = { last_seen: new Date().toISOString() };
+            if (isStaffBooking && notes) updatePayload.notes = notes;
+            const { error: uErr } = await supabase.from('patients').update(updatePayload).eq('id', existingPat.id);
+            if (!uErr) patHandled = true;
+          } else {
+            const { error: iErr } = await supabase.from('patients').insert([{
+              phone: cleanPhone,
+              full_name: patientName.trim(),
+              notes: isStaffBooking ? (notes || service || null) : null,
+              last_seen: new Date().toISOString()
+            }]);
+            if (!iErr) patHandled = true;
+          }
         }
-        await supabase.from('patients').update(updatePayload).eq('id', existingPat.id);
-      } else {
-        await supabase.from('patients').insert([{
-          phone: cleanPhone,
-          full_name: patientName.trim(),
-          notes: isStaffBooking ? (notes || service || null) : null,
-          last_seen: new Date().toISOString()
-        }]);
+      }
+      if (!patHandled && pgPool) {
+        await queryPg(
+          `INSERT INTO public.patients (phone, full_name, notes, last_seen)
+           VALUES ($1, $2, $3, NOW())
+           ON CONFLICT (phone) DO UPDATE SET
+             last_seen = NOW(),
+             notes = COALESCE(EXCLUDED.notes, public.patients.notes)`,
+          [cleanPhone, patientName.trim(), isStaffBooking ? (notes || service || null) : null]
+        );
       }
     } catch (patErr) {
       console.warn('Patient record sync notice:', patErr.message);
@@ -6041,12 +6628,170 @@ app.put('/api/doctor/profile', requireRole('doctor', 'admin', 'superadmin', 'pa'
       qualifications: (qualifications || '').trim(),
       phone: (phone || '03210420707').trim(),
       whatsappPhone: (whatsappPhone || phone || '03210420707').trim(),
-      timings: (timings || '7:00 PM – 9:00 PM Daily').trim(),
+      timings: (timings || 'Mon–Sat 7:00 PM – 9:00 PM').trim(),
       about: (about || '').trim()
     });
 
     await logAudit(req.authUser, 'Updated Doctor Profile', `${targetName} (${specialty || 'Profile'})`);
     return res.json({ success: true, doctor: doc });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// ==============================================================================
+// DOCTOR ONE-TIME FIRST-LOGIN PASSWORD PROMPT & ADMIN-ONLY RESET NOTIFICATIONS
+// ==============================================================================
+
+async function markDoctorFirstLoginPromptHandled(accountKey, baseAccount, extraFields = {}) {
+  const credsStore = await getSystemStore('DOCTOR_CREDENTIALS', {});
+  const existing = credsStore[accountKey] || DOCTOR_ACCOUNTS[accountKey] || baseAccount || {};
+  const next = {
+    ...existing,
+    ...extraFields,
+    firstLoginPromptHandled: true
+  };
+  delete next.rawPassword;
+  delete next.password;
+  credsStore[accountKey] = next;
+  await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
+  return next;
+}
+
+app.post('/api/doctor/first-login-password', requireRole('doctor'), async (req, res) => {
+  try {
+    const { password, confirmPassword } = req.body || {};
+    const newPassword = String(password || '').trim();
+    if (confirmPassword !== undefined && newPassword !== String(confirmPassword || '').trim()) {
+      return res.status(400).json({ error: 'Passwords do not match.' });
+    }
+    const pwdErr = validatePasswordStrength(newPassword);
+    if (pwdErr) return res.status(400).json({ error: pwdErr });
+
+    const accountKey = req.authUser.accountKey || String(req.authUser.username || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
+    await markDoctorFirstLoginPromptHandled(accountKey, req.authUser, {
+      passwordHash: hashPassword(newPassword),
+      firstLoginPasswordChangedAt: new Date().toISOString()
+    });
+
+    // Bump sessionVersion and re-issue fresh session/CSRF cookies so current doctor stays signed in
+    const nextVer = await bumpAccountSessionVersion(accountKey);
+    const jti = _crypto.randomBytes(12).toString('hex');
+    const token = signSessionToken(accountKey, nextVer, jti);
+    const csrfToken = generateCsrfToken(jti);
+    res.setHeader('Set-Cookie', [
+      buildSessionCookieHeader(token, PRIVILEGED_SESSION_TTL_SECONDS, req),
+      buildCsrfCookieHeader(csrfToken, PRIVILEGED_SESSION_TTL_SECONDS, req)
+    ]);
+
+    await logAudit(req.authUser, 'First-Login Password Reset', `${req.authUser.name} updated password on first login`, getClientIp(req));
+    return res.json({ success: true, csrfToken, firstLoginPromptPending: false });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to update password' });
+  }
+});
+
+app.post('/api/doctor/dismiss-first-login-prompt', requireRole('doctor'), async (req, res) => {
+  try {
+    const accountKey = req.authUser.accountKey || String(req.authUser.username || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
+    await markDoctorFirstLoginPromptHandled(accountKey, req.authUser, {
+      firstLoginPromptDismissedAt: new Date().toISOString()
+    });
+    return res.json({ success: true, firstLoginPromptPending: false });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Failed to update first-login preference' });
+  }
+});
+
+app.post('/api/password-reset-requests', authLimiter, async (req, res) => {
+  try {
+    const authUser = await getAuthUser(req).catch(() => null);
+    const body = req.body || {};
+    const enteredUsername = String(authUser ? (authUser.username || '') : (body.username || '')).trim();
+    const note = String(body.note || '').trim().slice(0, 240);
+
+    if (!enteredUsername) {
+      return res.status(400).json({ error: 'Please enter your username to notify Superadmin and Admin.' });
+    }
+
+    const unified = await getUnifiedUserCredentials();
+    const lowerInput = enteredUsername.toLowerCase();
+    let matchedKey = authUser ? authUser.accountKey : null;
+    let matchedAccount = authUser || null;
+
+    if (!matchedAccount) {
+      for (const [k, acc] of Object.entries(unified)) {
+        if (!acc) continue;
+        if (
+          k.toLowerCase() === lowerInput ||
+          String(acc.username || '').trim().toLowerCase() === lowerInput ||
+          String(acc.email || '').trim().toLowerCase() === lowerInput
+        ) {
+          matchedKey = k;
+          matchedAccount = acc;
+          break;
+        }
+      }
+    }
+
+    const existingList = await getSystemStore('PASSWORD_RESET_REQUESTS', []);
+    const requests = Array.isArray(existingList) ? [...existingList] : [];
+    const reqEntry = {
+      id: `pwr_${Date.now().toString(36)}_${_crypto.randomBytes(3).toString('hex')}`,
+      accountKey: matchedKey || lowerInput.replace(/[^a-z0-9]/g, '_'),
+      username: matchedAccount ? (matchedAccount.username || enteredUsername) : enteredUsername,
+      doctorName: matchedAccount ? (matchedAccount.name || enteredUsername) : enteredUsername,
+      role: matchedAccount ? (matchedAccount.role || 'doctor') : 'unknown',
+      source: authUser ? 'dashboard' : 'login',
+      note: note || (authUser ? 'Requested via Doctor Portal' : 'Requested via Portal Login Page'),
+      status: 'pending',
+      requestedAt: new Date().toISOString()
+    };
+
+    requests.unshift(reqEntry);
+    await saveSystemStore('PASSWORD_RESET_REQUESTS', requests.slice(0, 100));
+
+    if (authUser && authUser.role === 'doctor' && body.fromFirstLoginPrompt) {
+      const accountKey = authUser.accountKey || String(authUser.username || '').toLowerCase().replace(/[^a-z0-9]/g, '_');
+      await markDoctorFirstLoginPromptHandled(accountKey, authUser, {
+        firstLoginResetRequestedAt: new Date().toISOString()
+      });
+    }
+
+    // Recorded under admin/superadmin visibility only
+    await logAudit(
+      { username: reqEntry.username, name: reqEntry.doctorName, role: 'admin' },
+      'Password Reset Requested',
+      `${reqEntry.doctorName} (@${reqEntry.username}) requested a password reset${note ? ': ' + note : ''}`,
+      getClientIp(req)
+    );
+
+    return res.status(201).json({
+      success: true,
+      notifiedRoles: ['superadmin', 'admin'],
+      message: 'Your password reset request has been sent to the Superadmin and Clinic Admin.'
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message || 'Unable to submit password reset notification.' });
+  }
+});
+
+app.patch('/api/password-reset-requests/:id', requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    const status = ['resolved', 'dismissed', 'pending'].includes(req.body?.status) ? req.body.status : 'resolved';
+    const list = await getSystemStore('PASSWORD_RESET_REQUESTS', []);
+    const requests = Array.isArray(list) ? [...list] : [];
+    const idx = requests.findIndex(r => r && r.id === req.params.id);
+    if (idx === -1) return res.status(404).json({ error: 'Reset request not found' });
+
+    requests[idx] = {
+      ...requests[idx],
+      status,
+      resolvedBy: req.authUser.name,
+      resolvedAt: new Date().toISOString()
+    };
+    await saveSystemStore('PASSWORD_RESET_REQUESTS', requests);
+    return res.json({ success: true, request: requests[idx] });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -6100,6 +6845,10 @@ app.post('/api/doctor/pas', requireRole('doctor', 'superadmin', 'admin'), async 
     const { name, username, phone, password, doctorName, permissions } = req.body || {};
     if (!name || !username || !password) {
       return res.status(400).json({ error: 'Name, username, and password are required' });
+    }
+    const paPwdErr = validatePasswordStrength(password);
+    if (paPwdErr) {
+      return res.status(400).json({ error: paPwdErr });
     }
 
     const cleanUser = String(username).toLowerCase().replace(/[^a-z0-9_.]/g, '').trim();
@@ -6224,8 +6973,9 @@ app.all(['/api/doctor-pa/:id/password', '/api/doctor/pas/:id/password', '/api/do
     const id = req.params.id;
     const { password, newPassword } = req.body || {};
     const passToSet = (password || newPassword || '').trim();
-    if (!passToSet || passToSet.length < 4) {
-      return res.status(400).json({ error: 'Password must be at least 4 characters.' });
+    const pwdErr = validatePasswordStrength(passToSet);
+    if (pwdErr) {
+      return res.status(400).json({ error: pwdErr });
     }
 
     const { credsStore, key, pa } = await resolvePAAccount(id);
@@ -6243,6 +6993,7 @@ app.all(['/api/doctor-pa/:id/password', '/api/doctor/pas/:id/password', '/api/do
     pa.updatedAt = new Date().toISOString();
     credsStore[key] = pa;
     await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
+    await bumpAccountSessionVersion(key);
 
     const targetUser = pa.name ? `${pa.name} (@${pa.username || key})` : (pa.username || key);
     await logAudit(req.authUser, 'Password Changed', 'Changed password for ' + targetUser, { critical: true, is_critical: true });
@@ -6270,6 +7021,11 @@ app.all(['/api/doctor/pas/:id', '/api/doctor-pa/:id'], requireRole('doctor', 'su
       return res.status(403).json({ error: 'You can only edit your own Personal Assistants.' });
     }
 
+    if (password && String(password).trim()) {
+      const pwdErr = validatePasswordStrength(String(password).trim());
+      if (pwdErr) return res.status(400).json({ error: pwdErr });
+    }
+
     if (name) pa.name = name.trim();
     if (phone !== undefined) pa.phone = phone.trim();
     if (doctorName && req.authUser.role !== 'doctor') {
@@ -6280,16 +7036,19 @@ app.all(['/api/doctor/pas/:id', '/api/doctor-pa/:id'], requireRole('doctor', 'su
       pa.passwordHash = hashPassword(String(password).trim());
       delete pa.rawPassword;
       delete pa.password;
+      await bumpAccountSessionVersion(key);
       const targetUser = pa.name ? `${pa.name} (@${pa.username || key})` : (pa.username || key);
       await logAudit(req.authUser, 'Password Changed', 'Changed password for ' + targetUser, { critical: true, is_critical: true });
     }
     if (status !== undefined) {
       pa.status = status;
       pa.active = status === 'active';
+      if (!pa.active) await bumpAccountSessionVersion(key);
     }
     if (active !== undefined) {
       pa.active = Boolean(active);
       pa.status = pa.active ? 'active' : 'inactive';
+      if (!pa.active) await bumpAccountSessionVersion(key);
     }
     if (permissions && typeof permissions === 'object') {
       pa.permissions = {
@@ -6329,6 +7088,7 @@ app.post('/api/doctor/pas/:id/toggle', requireRole('doctor', 'superadmin', 'admi
 
     credsStore[key] = pa;
     await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
+    if (!nextActive) await bumpAccountSessionVersion(key);
     await logAudit(req.authUser, nextActive ? 'Activated Personal Assistant' : 'Deactivated Personal Assistant', `${pa.name} (@${pa.username})`);
 
     return res.json({ success: true, active: nextActive, status: pa.status, pa: sanitizeCredential(pa) });
@@ -6353,6 +7113,7 @@ app.delete('/api/doctor/pas/:id', requireRole('doctor', 'superadmin', 'admin'), 
     const paUser = pa.username;
     delete credsStore[key];
     await saveSystemStore('DOCTOR_CREDENTIALS', credsStore);
+    await bumpAccountSessionVersion(key);
     await logAudit(req.authUser, 'Deleted Personal Assistant', `${paName} (@${paUser})`);
 
     return res.json({ success: true, message: `Personal Assistant ${paName} deleted successfully.` });
@@ -6868,7 +7629,7 @@ app.post('/api/prescriptions/:id/send-whatsapp', requireRole('superadmin', 'admi
     }
 
     const cleanPhone = phone.startsWith('0') ? '92' + phone.slice(1) : (phone.startsWith('92') ? phone : '92' + phone);
-    const pubUrl = process.env.PUBLIC_URL || 'https://clinicweb.vercel.app';
+    const pubUrl = (process.env.PUBLIC_URL || CLINIC_DEFAULTS.websiteUrl || 'https://www.consultantsclinic.pk').replace(/\/+$/, '');
     const rxToken = generateRxShareToken(rx.id);
     const viewUrl = `${pubUrl}/prescription/view/${rx.id}?token=${rxToken}`;
 
@@ -7244,7 +8005,7 @@ app.get('/api/chats', requireRole('superadmin', 'admin', 'doctor', 'pa'), async 
   }
 });
 
-app.post('/api/chats/:phone/toggle-ai', requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
+app.post('/api/chats/:phone/toggle-ai', aiLimiter, requireRole('superadmin', 'admin', 'doctor', 'pa'), async (req, res) => {
   try {
     const jid = decodeURIComponent(req.params.phone);
     const { paused, patientName } = req.body || {};
@@ -7328,7 +8089,7 @@ function getPublicWebhookUrl(req = null) {
     const proto = req.headers['x-forwarded-proto'] || (req.connection?.encrypted ? 'https' : 'http');
     return `${proto}://${req.headers.host}/webhook`;
   }
-  return 'https://consultantsclinic.vercel.app/webhook';
+  return `${(CLINIC_DEFAULTS.websiteUrl || 'https://www.consultantsclinic.pk').replace(/\/+$/, '')}/webhook`;
 }
 
 async function callEvolution(endpointPath, method = 'GET', cfg = null, bodyObj = null) {
@@ -8332,7 +9093,7 @@ app.post('/api/doctor-pa/action', requireRole('superadmin', 'admin'), async (req
   }
 });
 
-app.post('/api/doctor-pa/toggle-ai', requireRole('superadmin', 'admin'), async (req, res) => {
+app.post('/api/doctor-pa/toggle-ai', aiLimiter, requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const user = req.authUser || await getAuthUser(req);
     if (!user || !['superadmin', 'admin'].includes(user.role)) {
@@ -8352,7 +9113,7 @@ app.post('/api/doctor-pa/toggle-ai', requireRole('superadmin', 'admin'), async (
   }
 });
 
-app.post('/api/doctor-pa/settings', requireRole('superadmin', 'admin'), async (req, res) => {
+app.post('/api/doctor-pa/settings', aiLimiter, requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const user = req.authUser || await getAuthUser(req);
     if (!user || !['superadmin', 'admin'].includes(user.role)) {
@@ -8424,7 +9185,7 @@ app.get('/api/admin/ai-settings', requireRole('superadmin', 'admin'), async (req
   }
 });
 
-app.post('/api/admin/ai-settings', requireRole('superadmin', 'admin'), async (req, res) => {
+app.post('/api/admin/ai-settings', aiLimiter, requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const body = req.body || {};
     const current = await getSystemStore('SYSTEM_AI_CONFIG', {
@@ -8602,13 +9363,16 @@ app.use((req, res, next) => {
     /\.(sql|env.*|md|log|lock|yml|yaml|bak|map|zip|tar|gz|sh|ps1)$/i.test(p) ||
     p.startsWith('/.') ||
     p.startsWith('/scripts') ||
+    p.startsWith('/tests') ||
     p.startsWith('/api/') ||
-    p.includes('dashboard') ||
+    (p.includes('dashboard') && p.endsWith('.html')) ||
     p.includes('database_setup') ||
     p.includes('row_level_security') ||
-    /^\/(bot_server|simple-dashboard|apply_comprehensive|inspect_sql|audit_|clinic_site).*\.(js|html)$/i.test(p) ||
+    /^\/(bot_server|clinic_catalog|supabase_rls_sql|playwright\.config|simple-dashboard|apply_comprehensive|inspect_sql|audit_|clinic_site).*\.(js|html)$/i.test(p) ||
     p === '/package.json' ||
-    p === '/package-lock.json'
+    p === '/package-lock.json' ||
+    p === '/vercel.json' ||
+    p === '/netlify.toml'
   ) {
     return res.status(404).send('Not Found');
   }
@@ -8627,16 +9391,14 @@ app.use(express.static(path.join(__dirname), {
   }
 }));
 
-// 11.5. 404 CATCH-ALL ROUTE (Directs unknown web pages to 404.html with Homepage redirect)
+// 11.5. 404 CATCH-ALL ROUTE (Directs unknown web pages to root 404.html)
 let _CACHED_404_HTML = null;
 function get404HtmlContent() {
   if (_CACHED_404_HTML) return _CACHED_404_HTML;
   const candidates = [
     path.join(__dirname, '404.html'),
     path.join(__dirname, '..', '404.html'),
-    path.join(__dirname, 'api', '404.html'),
-    path.join(process.cwd(), '404.html'),
-    path.join(process.cwd(), 'api', '404.html')
+    path.join(process.cwd(), '404.html')
   ];
   for (const c of candidates) {
     try {
@@ -8651,41 +9413,21 @@ function get404HtmlContent() {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>404 · Page Not Found | Consultants Clinic Lahore</title>
+  <title>404 · Page Not Found | ${CLINIC_DEFAULTS.clinicName}</title>
   <link rel="icon" href="/assets/images/favicon.png" type="image/png">
   <link rel="stylesheet" href="/assets/css/site.min.css">
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col justify-between">
-  <header class="w-full bg-[#0a192f] text-slate-300 text-sm py-3 px-4 border-b border-slate-800">
-    <div class="max-w-6xl mx-auto flex justify-between items-center">
-      <a href="/" class="flex items-center gap-2 text-white font-bold text-sm">
-        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-        Consultants Clinic Lahore
-      </a>
-      <a href="tel:03215058505" class="text-xs text-white font-mono font-bold">📞 0321-5058505</a>
-    </div>
-  </header>
   <main class="flex-1 flex items-center justify-center p-4">
     <div class="max-w-lg w-full bg-white rounded-3xl shadow-xl border border-slate-200 p-8 sm:p-12 text-center">
-      <div class="w-20 h-20 mx-auto mb-6 rounded-3xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-3xl">⚠️</div>
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold uppercase mb-4">
-        Error 404 &bull; Page Not Found
-      </div>
-      <h1 class="text-3xl font-extrabold text-slate-900 mb-3">Looking for a Consultation?</h1>
-      <p class="text-sm text-slate-600 mb-8">The page or link you requested is not available. Please return to the homepage or book an appointment online.</p>
+      <h1 class="text-3xl font-extrabold text-slate-900 mb-3">Page Not Found</h1>
+      <p class="text-base text-slate-600 mb-8">The page you requested could not be found. Return to the clinic homepage or book an appointment online.</p>
       <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
-        <a href="/" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg transition">
-          Return to Homepage
-        </a>
-        <a href="/appointment.html" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-md transition">
-          Book Appointment
-        </a>
+        <a href="/" class="inline-flex items-center justify-center px-6 py-3.5 rounded-2xl bg-emerald-700 text-white font-bold text-sm">Return to Homepage</a>
+        <a href="/appointment" class="inline-flex items-center justify-center px-6 py-3.5 rounded-2xl bg-slate-900 text-white font-bold text-sm">Book Appointment</a>
       </div>
     </div>
   </main>
-  <footer class="w-full bg-white border-t border-slate-200 py-4 px-6 text-center text-xs text-slate-500">
-    <p>&copy; 2026 Consultants Clinic Lahore &bull; Main Canal Road, Lahore</p>
-  </footer>
 </body>
 </html>`;
 }
@@ -8701,10 +9443,10 @@ app.use((req, res) => {
 });
 
 // 12. LOCAL SERVER LISTENER (when not in Vercel serverless)
-if (!process.env.VERCEL) {
+if (!process.env.VERCEL && require.main === module) {
   app.listen(PORT, () => {
     console.log(`\n==================================================`);
-    console.log(`🧠 Prof. Dr. Saqib Bajwa AI Practice Portal Active`);
+    console.log(`🏥 ${CLINIC_DEFAULTS.clinicName} Portal Active`);
     console.log(`🌐 Public Website: http://localhost:${PORT}`);
     console.log(`📊 Doctor Dashboard: http://localhost:${PORT}/dashboard`);
     console.log(`🔗 Webhook Endpoint: http://localhost:${PORT}/webhook`);
@@ -8719,3 +9461,21 @@ module.exports.getSystemStore = getSystemStore;
 module.exports.saveSystemStore = saveSystemStore;
 module.exports.signSessionToken = signSessionToken;
 module.exports.verifySessionToken = verifySessionToken;
+module.exports.parseSessionToken = parseSessionToken;
+module.exports.hashPassword = hashPassword;
+module.exports.verifyPassword = verifyPassword;
+module.exports.needsPasswordRehash = needsPasswordRehash;
+module.exports.validatePasswordStrength = validatePasswordStrength;
+module.exports.generateStrongRandomPassword = generateStrongRandomPassword;
+module.exports.revokeSessionJti = revokeSessionJti;
+module.exports.bumpAccountSessionVersion = bumpAccountSessionVersion;
+module.exports.getClientIp = getClientIp;
+module.exports.safeCompareStrings = safeCompareStrings;
+module.exports.getPublicClinicPayload = getPublicClinicPayload;
+module.exports.upsertDoctorRecord = upsertDoctorRecord;
+module.exports.deactivateDoctorRecord = deactivateDoctorRecord;
+module.exports.buildClinicSystemPrompt = buildClinicSystemPrompt;
+module.exports.buildDoctorPASystemPrompt = buildDoctorPASystemPrompt;
+module.exports.findAccountByLogin = findAccountByLogin;
+module.exports.generateDoctorBookingCode = generateDoctorBookingCode;
+module.exports.MIN_PASSWORD_LENGTH = MIN_PASSWORD_LENGTH;

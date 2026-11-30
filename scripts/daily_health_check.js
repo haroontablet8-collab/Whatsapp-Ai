@@ -99,8 +99,9 @@ async function runDailyHealthCheck() {
     if (res.ok) {
       const hook = await res.json();
       const validTargets = [
-        'https://consultantsclinic.vercel.app/webhook',
-        'https://consultants-clinic.vercel.app/webhook'
+        'https://www.consultantsclinic.pk/webhook',
+        'https://consultantsclinic.pk/webhook',
+        'https://consultantsclinic.vercel.app/webhook'
       ];
       if (hook && hook.enabled && validTargets.includes(hook.url)) {
         // Also ping the webhook endpoint directly to verify live response

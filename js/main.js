@@ -50,62 +50,127 @@ document.addEventListener('DOMContentLoaded', () => {
   const modalCallBtn = document.getElementById('modal-call-btn');
   const closeModalBtn = document.getElementById('close-doctor-modal');
 
-  // Trigger buttons
-  document.querySelectorAll('[data-doctor-poster]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const posterSrc = btn.getAttribute('data-doctor-poster');
-      const name = btn.getAttribute('data-doctor-name') || '';
-      const title = btn.getAttribute('data-doctor-title') || '';
-      const hospital = btn.getAttribute('data-doctor-hospital') || '';
-      const details = btn.getAttribute('data-doctor-details') || '';
-      const phone = btn.getAttribute('data-doctor-phone') || '03210420707';
-      const timings = btn.getAttribute('data-doctor-timings') || '7:00 PM – 9:00 PM Daily';
+  let lastPosterTrigger = null;
+  let lastScheduleTrigger = null;
 
-      if (modalImg) modalImg.src = posterSrc;
-      if (modalName) modalName.textContent = name;
-      if (modalTitle) modalTitle.textContent = title;
-      if (modalHospital) modalHospital.textContent = hospital;
-      if (modalDetails) modalDetails.textContent = details;
-      if (modalTimings) modalTimings.textContent = timings;
+  function openDoctorPosterModalFromButton(btn) {
+    if (!btn || !doctorModal) return;
+    lastPosterTrigger = btn;
+    const posterSrc = btn.getAttribute('data-doctor-poster');
+    const name = btn.getAttribute('data-doctor-name') || '';
+    const title = btn.getAttribute('data-doctor-title') || '';
+    const hospital = btn.getAttribute('data-doctor-hospital') || '';
+    const details = btn.getAttribute('data-doctor-details') || '';
+    const phone = btn.getAttribute('data-doctor-phone') || '03210420707';
+    const timings = btn.getAttribute('data-doctor-timings') || '7:00 PM – 9:00 PM Daily';
+    const doctorId = btn.getAttribute('data-doctor-id') || '';
 
-      if (modalWhatsAppBtn) {
-        const text = encodeURIComponent(`Hello, I would like to get info regarding ${name} at Consultants Clinic. My query: `);
-        modalWhatsAppBtn.href = `https://wa.me/92${phone.replace(/^0+/, '').replace(/\s+/g, '')}?text=${text}`;
-        modalWhatsAppBtn.innerHTML = `
-          <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981zm11.387-5.464c-.074-.124-.272-.198-.57-.347-.297-.149-1.758-.868-2.031-.967-.272-.099-.47-.149-.669.149-.198.297-.768.967-.941 1.165-.173.198-.347.223-.644.074-.297-.149-1.255-.462-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.297-.347.446-.521.151-.172.2-.296.3-.495.099-.198.05-.372-.025-.521-.075-.148-.669-1.611-.916-2.206-.242-.579-.487-.501-.669-.51l-.57-.01c-.198 0-.52.074-.792.372s-1.04 1.016-1.04 2.479 1.065 2.876 1.213 3.074c.149.198 2.095 3.2 5.076 4.487.709.306 1.263.489 1.694.626.712.226 1.36.194 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.695.248-1.29.173-1.414z"/></svg>
-          Talk with ${name}
-        `;
-      }
+    if (modalImg && posterSrc) modalImg.src = posterSrc;
+    if (modalName) modalName.textContent = name;
+    if (modalTitle) modalTitle.textContent = title;
+    if (modalHospital) modalHospital.textContent = hospital;
+    if (modalDetails) modalDetails.textContent = details;
+    if (modalTimings) modalTimings.textContent = timings;
 
-      if (modalAppointmentBtn) {
-        let docName = name;
-        if (docName.includes('Ayub')) docName = 'Dr. M. Ayub Naich';
-        else if (docName.includes('Saqib')) docName = 'Prof. Dr. Saqib Bajwa';
-        else if (docName.includes('Safia')) docName = 'Dr. Safia Ashraf';
-        else if (docName.includes('Rashid')) docName = 'Dr. Rashid Mehmood';
-        else if (docName.includes('Amina')) docName = 'Dr. Amina Inayat';
-        else if (docName.includes('Suleman')) docName = 'Dr. Suleman Amin';
-        else if (docName.includes('Arooj')) docName = 'Dr. Arooj Anam';
-        else if (docName.includes('Iqra')) docName = 'Dr. Iqra Shakoor';
-        else if (!docName.startsWith('Dr.') && !docName.startsWith('Prof.')) docName = 'Dr. ' + docName;
+    if (modalWhatsAppBtn) {
+      const text = encodeURIComponent(`Hello, I would like to get info regarding ${name} at Consultants Clinic. My query: `);
+      modalWhatsAppBtn.href = `https://wa.me/92${phone.replace(/^0+/, '').replace(/\s+/g, '')}?text=${text}`;
+      modalWhatsAppBtn.textContent = `Talk with ${name}`;
+    }
 
-        const cleanPhone = `92${phone.replace(/^0+/, '').replace(/\s+/g, '')}`;
-        const isUltrasound = docName.includes('Safia');
-        const bookingPrompt = encodeURIComponent(`Hello Consultants Clinic, I would like to book ${isUltrasound ? 'an ultrasound slot' : 'a consultation'} with ${docName}. Please share the available appointment slots.`);
-        modalAppointmentBtn.href = `https://wa.me/${cleanPhone}?text=${bookingPrompt}`;
-        modalAppointmentBtn.target = '_blank';
-        modalAppointmentBtn.rel = 'noopener noreferrer';
-      }
+    if (modalAppointmentBtn) {
+      const qs = new URLSearchParams();
+      if (doctorId) qs.set('doctorId', doctorId);
+      if (name) qs.set('doctor', name);
+      modalAppointmentBtn.href = `appointment.html?${qs.toString()}`;
+    }
 
-      if (modalCallBtn) {
-        modalCallBtn.href = `tel:${phone.replace(/\s+/g, '')}`;
-        modalCallBtn.textContent = `Call ${phone}`;
-      }
+    if (modalCallBtn) {
+      modalCallBtn.href = `tel:${phone.replace(/\s+/g, '')}`;
+      modalCallBtn.textContent = `Call ${phone}`;
+    }
 
-      if (doctorModal) {
-        doctorModal.showModal();
+    if (typeof doctorModal.showModal === 'function') {
+      doctorModal.showModal();
+    } else {
+      doctorModal.setAttribute('open', '');
+      doctorModal.style.display = 'block';
+    }
+  }
+  window.openDoctorPosterModal = openDoctorPosterModalFromButton;
+
+  doctorModal?.addEventListener('close', () => {
+    if (lastPosterTrigger && typeof lastPosterTrigger.focus === 'function') {
+      lastPosterTrigger.focus();
+      lastPosterTrigger = null;
+    }
+  });
+
+  // Trigger buttons & image fallbacks (CSP-safe: zero inline handlers)
+  document.querySelectorAll('img[data-fallback-src]').forEach((imgEl) => {
+    imgEl.addEventListener('error', () => {
+      const fallback = imgEl.getAttribute('data-fallback-src');
+      if (fallback && !imgEl.dataset.fallbackApplied) {
+        imgEl.dataset.fallbackApplied = '1';
+        imgEl.src = fallback;
       }
     });
+  });
+
+  document.addEventListener('click', (event) => {
+    const posterBtn = event.target.closest('[data-doctor-poster], [data-action="open-poster"]');
+    if (posterBtn && !posterBtn.closest('#doctor-modal')) {
+      event.preventDefault();
+      openDoctorPosterModalFromButton(posterBtn);
+      return;
+    }
+
+    const timingBtn = event.target.closest('[data-action="toggle-timing-dropdown"]');
+    if (timingBtn) {
+      window.toggleDoctorTimingDropdown(event, timingBtn, timingBtn.getAttribute('data-doctor-name') || '');
+      return;
+    }
+
+    const schedBtn = event.target.closest('[data-action="open-weekly-schedule"]');
+    if (schedBtn) {
+      event.stopPropagation();
+      lastScheduleTrigger = schedBtn;
+      window.openDoctorWeeklySchedule(schedBtn.getAttribute('data-doctor-name') || '');
+      return;
+    }
+
+    const closeSchedBtn = event.target.closest('[data-action="close-weekly-schedule"]');
+    if (closeSchedBtn) {
+      window.closeDoctorWeeklySchedule(lastScheduleTrigger);
+      return;
+    }
+
+    const schedOverlay = document.getElementById('doctorWeeklyScheduleModal');
+    if (schedOverlay && event.target === schedOverlay) {
+      window.closeDoctorWeeklySchedule(lastScheduleTrigger);
+      return;
+    }
+
+    const printBtn = event.target.closest('[data-action="print-slip"]');
+    if (printBtn) {
+      window.print();
+      return;
+    }
+
+    const deptBtn = event.target.closest('[data-dept-tab]');
+    if (deptBtn && typeof window.selectDept === 'function') {
+      event.preventDefault();
+      window.selectDept(deptBtn.getAttribute('data-dept-tab'));
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      const schedModal = document.getElementById('doctorWeeklyScheduleModal');
+      if (schedModal && !schedModal.classList.contains('hidden')) {
+        window.closeDoctorWeeklySchedule(lastScheduleTrigger);
+      }
+    }
   });
 
   // Close modal via close button
@@ -384,9 +449,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const dateVal = dateInput.value;
       const doctorVal = doctorSelect ? doctorSelect.value : '';
 
-      // Check Sunday (OPD closed)
+      // Check Sunday (Mon-Sat doctors closed on Sunday; Dr. Safia Ashraf operates 4-7 PM Daily)
       const parts = dateVal.split('-').map(Number);
-      if (parts.length === 3) {
+      if (parts.length === 3 && !/safia/i.test(doctorVal)) {
         const dayOfWeek = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
         if (dayOfWeek === 0) {
           isFullyBookedDay = true;
@@ -498,10 +563,31 @@ document.addEventListener('DOMContentLoaded', () => {
       const name = (formData.get('patient_name') || '').toString().trim();
       const phone = (formData.get('patient_phone') || '').toString().trim();
       const doctor = (formData.get('selected_doctor') || '').toString().trim();
+      const selectedOpt = doctorSelect && doctorSelect.selectedOptions ? doctorSelect.selectedOptions[0] : null;
+      const doctorId = (selectedOpt && selectedOpt.getAttribute('data-doctor-id')) || '';
+      const privacyCheckbox = document.getElementById('bookingPrivacyConsent');
+      const statusBanner = document.getElementById('booking-status-banner');
+      if (statusBanner) statusBanner.classList.add('hidden');
       const service = 'Consultation';
       const date = (formData.get('appointment_date') || '').toString().trim();
       const notes = (formData.get('notes') || '').toString().trim() || 'None';
       const chosenSlot = latestAvailableSlots.length > 0 ? formatTime12h(latestAvailableSlots[0]) : '07:00 PM';
+
+      function showBookingError(msg) {
+        if (statusBanner) {
+          statusBanner.textContent = msg;
+          statusBanner.classList.remove('hidden');
+          statusBanner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else {
+          alert(msg);
+        }
+      }
+
+      if (privacyCheckbox && !privacyCheckbox.checked) {
+        isSubmitting = false;
+        showBookingError('Please acknowledge the Privacy Policy and Terms of Medical Care before confirming your appointment.');
+        return;
+      }
 
       function resetButtonState() {
         isSubmitting = false;
@@ -523,12 +609,15 @@ document.addEventListener('DOMContentLoaded', () => {
           body: JSON.stringify({
             patientName: name,
             patientPhone: phone,
+            doctorId: doctorId || undefined,
             doctorName: doctor.replace(/\s*\(.+?\)\s*$/, ''),
             appointmentDate: date,
             appointment_time: chosenSlot,
             appointmentTime: chosenSlot,
             service,
             notes,
+            privacyAccepted: Boolean(privacyCheckbox ? privacyCheckbox.checked : true),
+            source: 'web_form',
             channel: 'website'
           })
         });
@@ -536,12 +625,12 @@ document.addEventListener('DOMContentLoaded', () => {
         bookingResult = await apiRes.json().catch(() => ({}));
         if (!apiRes.ok || !bookingResult.success) {
           resetButtonState();
-          alert(bookingResult.error || 'Unable to reserve appointment slot. Please try another date or contact reception.');
+          showBookingError(bookingResult.error || 'Unable to reserve appointment slot. Please try another date or contact reception.');
           return;
         }
       } catch (err) {
         resetButtonState();
-        alert('Network or connection error. Please contact clinic reception directly: 0321 042 0707');
+        showBookingError('Network or connection error. Please contact clinic reception directly: 0321 042 0707');
         return;
       }
 
@@ -680,78 +769,71 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // 7. Initialize Lenis Smooth Scrolling (darkroomengineering/lenis)
+  // 7. Respect reduced-motion preferences with native smooth scroll (zero external unpinned scripts)
   initLenisSmoothScroll();
 
-  // 8. Initialize Lucide Modern Icons (lucide-icons/lucide)
+  // 8. Icons already inline SVG; keep zero external script injection for strict CSP
   initLucideIcons();
-});
 
-/**
- * Lenis Smooth Inertial Momentum Scrolling
- * https://github.com/darkroomengineering/lenis
- */
-function initLenisSmoothScroll() {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-  function startLenis() {
-    if (typeof Lenis === 'undefined') return;
-    try {
-      const lenis = new Lenis({
-        duration: 1.1,
-        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-        orientation: 'vertical',
-        gestureOrientation: 'vertical',
-        smoothWheel: true,
-        wheelMultiplier: 1.05,
-        smoothTouch: false,
-        touchMultiplier: 2
-      });
-
-      function raf(time) {
-        lenis.raf(time);
-        requestAnimationFrame(raf);
+  // 9. Departments Page Tab & Deep Link Controller (replaces inline scripts in services.html)
+  if (document.querySelectorAll('.dept-tab-btn').length > 0 && document.querySelectorAll('.dept-section').length > 0) {
+    const params = new URLSearchParams(window.location.search);
+    let deptParam = params.get('dept');
+    if (!deptParam && window.location.hash) {
+      deptParam = window.location.hash.replace('#dept-', '').replace('#', '');
+    }
+    if (deptParam) {
+      const cleanDept = deptParam.toLowerCase().trim();
+      if (['gastroenterology', 'surgery', 'radiology', 'gynaecology', 'cardiology', 'psychiatry'].includes(cleanDept)) {
+        window.selectDept(cleanDept);
       }
-      requestAnimationFrame(raf);
-      window.__lenis = lenis;
-    } catch (e) {
-      console.warn('Lenis scroll error:', e);
     }
   }
+});
 
-  if (typeof Lenis !== 'undefined') {
-    startLenis();
+window.selectDept = function(deptId) {
+  const allTabs = document.querySelectorAll('.dept-tab-btn');
+  const allSections = document.querySelectorAll('.dept-section');
+
+  allTabs.forEach((btn) => {
+    const id = btn.getAttribute('data-dept-tab');
+    const isActive = id === deptId;
+    btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    if (isActive) {
+      btn.className = 'dept-tab-btn px-4 py-2 rounded-full text-xs font-bold transition-all whitespace-nowrap bg-primary text-white shadow-xs';
+    } else {
+      btn.className = 'dept-tab-btn px-4 py-2 rounded-full text-xs font-bold transition-all whitespace-nowrap bg-secondary/30 text-primary hover:bg-secondary/60';
+    }
+  });
+
+  if (deptId === 'all') {
+    allSections.forEach((sec) => { sec.style.display = 'block'; });
+    if (window.location.pathname.includes('services')) {
+      window.history.replaceState(null, '', 'services.html');
+    }
   } else {
-    const script = document.createElement('script');
-    script.src = 'https://unpkg.com/lenis@1.1.18/dist/lenis.min.js';
-    script.async = true;
-    script.onload = startLenis;
-    document.head.appendChild(script);
+    allSections.forEach((sec) => {
+      if (sec.id === 'dept-' + deptId) {
+        sec.style.display = 'block';
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        sec.style.display = 'none';
+      }
+    });
+    if (window.location.pathname.includes('services')) {
+      window.history.replaceState(null, '', 'services.html?dept=' + encodeURIComponent(deptId));
+    }
+  }
+};
+
+function initLenisSmoothScroll() {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.documentElement.style.scrollBehavior = 'auto';
   }
 }
 
-/**
- * Lucide Pixel-Perfect Modern Icons
- * https://github.com/lucide-icons/lucide
- */
 function initLucideIcons() {
-  function renderIcons() {
-    if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
-      try {
-        lucide.createIcons();
-      } catch (e) {}
-    }
-  }
-
-  if (typeof lucide !== 'undefined') {
-    renderIcons();
-  } else {
-    const script = document.createElement('script');
-    script.src = 'https://unpkg.com/lucide@latest';
-    script.async = true;
-    script.onload = renderIcons;
-    document.head.appendChild(script);
-  }
+  // No-op: inline accessible SVGs are used throughout to guarantee strict script-src 'self' CSP compliance.
 }
 
 /* ========================================================================== */
@@ -788,7 +870,7 @@ window.openDoctorWeeklySchedule = function(docName) {
 
   const doc = window.__DOCTOR_SCHEDULES[docName] ||
     Object.values(window.__DOCTOR_SCHEDULES).find(d => doctorMatchesPublic(d.name, docName)) ||
-    { name: docName, specialty: 'Consultant Specialist', timings: '7:00 PM – 9:00 PM' };
+    { name: docName, specialty: 'Consultant Specialist', timings: /safia/i.test(docName) ? '4:00 PM – 7:00 PM Daily' : 'Mon–Sat 7:00 PM – 9:00 PM' };
 
   const nameEl = document.getElementById('schedDocName');
   const specEl = document.getElementById('schedDocSpecialty');
@@ -802,16 +884,26 @@ window.openDoctorWeeklySchedule = function(docName) {
   if (rowsContainer) {
     const hours = doc.clinicHours || {};
     
-    // Default timings for week: Mon-Sat 7-9 PM, Sun Closed
-    const defaultHours = {
-      'Mon': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
-      'Tue': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
-      'Wed': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
-      'Thu': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
-      'Fri': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
-      'Sat': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
-      'Sun': { isOpen: false, start: '', end: '' }
-    };
+  const isSafia = /safia/i.test(doc.name || docName);
+  const defaultHours = isSafia
+    ? {
+        'Mon': { isOpen: true, start: '4:00 PM', end: '7:00 PM' },
+        'Tue': { isOpen: true, start: '4:00 PM', end: '7:00 PM' },
+        'Wed': { isOpen: true, start: '4:00 PM', end: '7:00 PM' },
+        'Thu': { isOpen: true, start: '4:00 PM', end: '7:00 PM' },
+        'Fri': { isOpen: true, start: '4:00 PM', end: '7:00 PM' },
+        'Sat': { isOpen: true, start: '4:00 PM', end: '7:00 PM' },
+        'Sun': { isOpen: true, start: '4:00 PM', end: '7:00 PM' }
+      }
+    : {
+        'Mon': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+        'Tue': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+        'Wed': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+        'Thu': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+        'Fri': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+        'Sat': { isOpen: true, start: '7:00 PM', end: '9:00 PM' },
+        'Sun': { isOpen: false, start: '', end: '' }
+      };
 
     rowsContainer.innerHTML = DAYS_ORDER.map(dayKey => {
       const dayData = hours[dayKey] || defaultHours[dayKey];
@@ -855,11 +947,14 @@ window.openDoctorWeeklySchedule = function(docName) {
   modal.style.display = 'flex';
 };
 
-window.closeDoctorWeeklySchedule = function() {
+window.closeDoctorWeeklySchedule = function(restoreFocusTarget) {
   const modal = document.getElementById('doctorWeeklyScheduleModal');
   if (modal) {
     modal.classList.add('hidden');
     modal.style.display = 'none';
+  }
+  if (restoreFocusTarget && typeof restoreFocusTarget.focus === 'function') {
+    restoreFocusTarget.focus();
   }
 };
 
@@ -895,24 +990,117 @@ document.addEventListener('click', (e) => {
 
 async function syncPublicDoctorsDirectory() {
   try {
-    const res = await fetch('/api/doctors');
+    let res = await fetch('/api/public/clinic');
+    if (!res.ok) res = await fetch('/api/doctors');
     if (!res.ok) return;
     const data = await res.json();
     if (!data || !Array.isArray(data.doctors)) return;
+    window.__PUBLIC_CLINIC_DATA = data;
+
+    // 1. Hydrate shared clinic details, contact numbers, fees, and discounts
+    const cInfo = data.clinic || null;
+    if (cInfo) {
+      document.querySelectorAll('[data-clinic-name]').forEach(el => { el.textContent = cInfo.name || el.textContent; });
+      document.querySelectorAll('[data-clinic-address]').forEach(el => { el.textContent = cInfo.address || el.textContent; });
+      document.querySelectorAll('[data-clinic-opd-hours]').forEach(el => { el.textContent = cInfo.opdHours || el.textContent; });
+      document.querySelectorAll('[data-clinic-specialist-hours]').forEach(el => { el.textContent = cInfo.specialistHours || el.textContent; });
+      document.querySelectorAll('[data-clinic-tel]').forEach(el => {
+        if (cInfo.primaryPhone) el.textContent = cInfo.primaryPhone;
+        if (cInfo.primaryPhoneRaw) el.setAttribute('href', `tel:${cInfo.primaryPhoneRaw}`);
+      });
+      document.querySelectorAll('[data-clinic-fee]').forEach(el => {
+        if (cInfo.formattedFee) el.textContent = cInfo.formattedFee;
+      });
+      document.querySelectorAll('[data-clinic-net-fee]').forEach(el => {
+        if (cInfo.formattedNetWebFee) el.textContent = cInfo.formattedNetWebFee;
+      });
+      document.querySelectorAll('[data-clinic-discount]').forEach(el => {
+        if (cInfo.webDiscountPercent && cInfo.webDiscountCode) {
+          el.textContent = `${cInfo.webDiscountPercent}% online booking discount (Code: ${cInfo.webDiscountCode})`;
+        }
+      });
+    }
+
+    const activeDoctors = data.doctors.filter(d => d && d.name);
+
+    // 2. Rebuild booking <select name="selected_doctor"> strictly from active catalog
     const doctorSelect = document.querySelector('select[name="selected_doctor"]');
+    if (doctorSelect && activeDoctors.length > 0) {
+      const urlParams = new URLSearchParams(window.location.search);
+      const paramDoc = urlParams.get('doctor') || urlParams.get('doctorId') || doctorSelect.value;
+
+      doctorSelect.innerHTML = '';
+      const defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = '-- Choose Consultant --';
+      doctorSelect.appendChild(defaultOpt);
+
+      activeDoctors.forEach(doc => {
+        const option = document.createElement('option');
+        option.value = doc.name;
+        option.setAttribute('data-doctor-id', doc.id || doc.canonicalId || '');
+        const feeNote = doc.formattedFee ? ` (${doc.formattedFee})` : '';
+        option.textContent = `${doc.name} – ${doc.specialty || 'Consultant'}${feeNote}`;
+        if (paramDoc && (
+          paramDoc === doc.id ||
+          paramDoc === doc.canonicalId ||
+          doctorMatchesPublic(paramDoc, doc.name)
+        )) {
+          option.selected = true;
+        }
+        doctorSelect.appendChild(option);
+      });
+    }
+
+    // 3. Synchronize index.html cards (update active details, hide removed/disabled doctors)
+    const publicArticles = document.querySelectorAll('#doctors-grid article');
+    publicArticles.forEach(art => {
+      const h3 = art.querySelector('h3');
+      const cardId = art.getAttribute('data-doctor-id') || '';
+      const artDocName = h3 ? h3.textContent.trim() : '';
+      const matched = activeDoctors.find(d =>
+        (cardId && (d.id === cardId || d.canonicalId === cardId)) ||
+        doctorMatchesPublic(artDocName, d.name)
+      );
+      if (!matched) {
+        art.style.display = 'none';
+        art.setAttribute('aria-hidden', 'true');
+      } else {
+        art.style.display = '';
+        art.removeAttribute('aria-hidden');
+        if (h3 && matched.name && h3.textContent.trim() !== matched.name) {
+          h3.textContent = matched.name;
+        }
+        const specP = art.querySelector('[data-doctor-specialty]');
+        if (specP && matched.specialty) specP.textContent = matched.specialty;
+      }
+    });
+
+    // 4. Synchronize services.html faculty cards (update details, hide removed/disabled doctors)
+    document.querySelectorAll('[data-service-doctor-card]').forEach(card => {
+      const cardRef = card.getAttribute('data-doctor-id') || card.getAttribute('data-doctor-name') || '';
+      const matched = activeDoctors.find(d =>
+        d.id === cardRef || d.canonicalId === cardRef || doctorMatchesPublic(cardRef, d.name)
+      );
+      if (!matched) {
+        card.style.display = 'none';
+        card.setAttribute('aria-hidden', 'true');
+      } else {
+        card.style.display = '';
+        card.removeAttribute('aria-hidden');
+        const heading = card.querySelector('h4');
+        if (heading && matched.name) heading.textContent = matched.name;
+      }
+    });
+
+    // Ensure zero time text remains anywhere inside any visible .doctor-timing-badge
+    document.querySelectorAll('.doctor-timing-badge').forEach(btn => {
+      btn.querySelectorAll('.doc-badge-sep, .doc-badge-time').forEach(el => el.remove());
+    });
 
     data.doctors.forEach(doc => {
       if (!doc || !doc.name) return;
       window.__DOCTOR_SCHEDULES[doc.name] = doc;
-
-      if (doctorSelect && !Array.from(doctorSelect.options).some(option =>
-        doctorMatchesPublic(option.value, doc.name) || doctorMatchesPublic(option.textContent, doc.name)
-      )) {
-        const option = document.createElement('option');
-        option.value = doc.name;
-        option.textContent = `${doc.name} – ${doc.specialty || 'Consultant'}`;
-        doctorSelect.appendChild(option);
-      }
 
       // Find cards on public website matching doctor
       const articles = document.querySelectorAll('#doctors-grid article');
@@ -926,6 +1114,8 @@ async function syncPublicDoctorsDirectory() {
           const sepText = art.querySelector('.doc-badge-sep');
           const timeBadgeText = art.querySelector('.doc-badge-time');
           const chevron = art.querySelector('.doc-chevron');
+          if (sepText) sepText.remove();
+          if (timeBadgeText) timeBadgeText.remove();
 
           const dropBanner = art.querySelector('.doc-dropdown-status-banner');
           const dropDot = art.querySelector('.doc-dropdown-dot');
@@ -948,11 +1138,6 @@ async function syncPublicDoctorsDirectory() {
                 statusText.textContent = 'Off Today';
                 statusText.className = 'doc-badge-status text-rose-700 font-bold text-[11px]';
               }
-              if (sepText) sepText.className = 'doc-badge-sep text-rose-300';
-              if (timeBadgeText) {
-                timeBadgeText.textContent = 'On Leave';
-                timeBadgeText.className = 'doc-badge-time font-semibold text-rose-700 text-[11px]';
-              }
               if (chevron) chevron.setAttribute('class', 'doc-chevron w-3 h-3 text-rose-600 transition-transform duration-200');
 
               if (dropBanner) dropBanner.className = 'doc-dropdown-status-banner flex items-center justify-between p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-bold mb-2';
@@ -972,11 +1157,6 @@ async function syncPublicDoctorsDirectory() {
                 statusText.textContent = 'Closed';
                 statusText.className = 'doc-badge-status text-slate-600 font-bold text-[11px]';
               }
-              if (sepText) sepText.className = 'doc-badge-sep text-slate-300';
-              if (timeBadgeText) {
-                timeBadgeText.textContent = 'Sunday Off';
-                timeBadgeText.className = 'doc-badge-time font-medium text-slate-500 text-[11px]';
-              }
               if (chevron) chevron.setAttribute('class', 'doc-chevron w-3 h-3 text-slate-500 transition-transform duration-200');
 
               if (dropBanner) dropBanner.className = 'doc-dropdown-status-banner flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-bold mb-2';
@@ -992,11 +1172,6 @@ async function syncPublicDoctorsDirectory() {
               if (statusText) {
                 statusText.textContent = 'Available';
                 statusText.className = 'doc-badge-status text-emerald-700 font-bold text-[11px]';
-              }
-              if (sepText) sepText.className = 'doc-badge-sep text-slate-300';
-              if (timeBadgeText) {
-                timeBadgeText.textContent = timingStr;
-                timeBadgeText.className = 'doc-badge-time font-bold text-slate-800 text-[11px]';
               }
               if (chevron) chevron.setAttribute('class', 'doc-chevron w-3 h-3 text-emerald-700 transition-transform duration-200');
 
@@ -1031,7 +1206,12 @@ async function syncPublicDoctorsDirectory() {
 
     const publicGrid = document.getElementById('doctors-grid');
     if (publicGrid) {
-      data.doctors.forEach(doc => {
+      // Ensure zero time text remains anywhere inside any visible .doctor-timing-badge
+    document.querySelectorAll('.doctor-timing-badge').forEach(btn => {
+      btn.querySelectorAll('.doc-badge-sep, .doc-badge-time').forEach(el => el.remove());
+    });
+
+    data.doctors.forEach(doc => {
         if (!doc || !doc.name) return;
         const alreadyRendered = Array.from(publicGrid.querySelectorAll('article h3'))
           .some(heading => doctorMatchesPublic(heading.textContent, doc.name));
@@ -1062,7 +1242,7 @@ async function syncPublicDoctorsDirectory() {
 
         const status = document.createElement('p');
         status.className = 'mt-4 text-xs font-semibold text-slate-600';
-        status.textContent = doc.isOnLeaveToday ? 'On leave today' : (doc.isClosedToday ? 'Closed today' : `Today: ${doc.todayTiming || doc.timings || 'By appointment'}`);
+        status.textContent = doc.isOnLeaveToday ? 'On leave today' : (doc.isClosedToday ? 'Closed today' : 'Available today');
 
         const actions = document.createElement('div');
         actions.className = 'mt-auto flex flex-col gap-2 pt-5 sm:flex-row';

@@ -11,8 +11,7 @@
   <!-- Fonts & Tailwind -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" /></noscript>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/css/site.min.css" />
   <link rel="stylesheet" href="css/style.css" />
   <script src="js/main.js" defer></script>
@@ -134,14 +133,13 @@
               <label for="selected-doctor" class="block text-sm font-bold text-primary mb-2">Consultant *</label>
               <select id="selected-doctor" name="selected_doctor" required class="w-full px-4 py-3.5 rounded-xl bg-background border border-secondary text-sm focus:outline-none focus:ring-2 focus:ring-accent font-medium">
                 <option value="">-- Choose Consultant --</option>
-                <option value="Dr. Rashid Mehmood (General Surgeon)">Dr. Rashid Mehmood – Consultant General Surgeon (14+ Yrs Exp)</option>
-                <option value="Dr. Malik Muhammad Ayub Naich (Gastroenterologist)">Dr. M. Ayub Naich – Gastroenterologist &amp; Hepatologist (Head FJMU / Ganga Ram)</option>
-                <option value="Dr. Safia Ashraf (Radiologist)">Dr. Safia Ashraf – Diagnostic Radiology &amp; Ultrasounds (Asst. Prof LGH / PGMI)</option>
-                <option value="Dr. Amina Inayat (Gynaecologist)">Dr. Amina Inayat – Gynaecologist &amp; Gynae Oncologist (KEMU)</option>
-                <option value="Prof. Dr. Saqib Bajwa (Psychiatrist)">Prof. Dr. Saqib Bajwa – Professor of Psychiatry (Head Unit C PIMH)</option>
-                <option value="Dr. Suleman Amin (Cardiologist)">Dr. Suleman Amin – Cardiologist &amp; Diabetologist (PIC)</option>
-                <option value="Dr. Arooj Anam (Gynaecologist)">Dr. Arooj Anam – Consultant Gynaecologist (Asst. Prof LGH)</option>
-                <option value="Dr. Iqra Shakoor (Psychiatrist)">Dr. Iqra Shakoor – Senior Registrar Psychiatry (PIMH)</option>
+                <option value="Dr. Rashid Mehmood" data-doctor-id="doc_rashid_mehmood">Dr. Rashid Mehmood – Consultant General Surgeon (14+ Yrs Exp)</option>
+                <option value="Dr. Malik Muhammad Ayub Naich" data-doctor-id="doc_ayub_naich">Dr. Malik Muhammad Ayub Naich – Gastroenterologist &amp; Hepatologist</option>
+                <option value="Dr. Safia Ashraf" data-doctor-id="doc_safia_ashraf">Dr. Safia Ashraf – Diagnostic Radiology &amp; Ultrasounds</option>
+                <option value="Dr. Amina Inayat" data-doctor-id="doc_amina_inayat">Dr. Amina Inayat – Gynaecologist &amp; Gynae Oncologist</option>
+                <option value="Prof. Dr. Saqib Bajwa" data-doctor-id="doc_saqib_saeed_bajwa">Prof. Dr. Saqib Bajwa – Professor of Psychiatry</option>
+                <option value="Dr. Suleman Amin" data-doctor-id="doc_suleman_amin">Dr. Suleman Amin – Cardiologist &amp; Diabetologist</option>
+                <option value="Dr. Iqra Shakoor" data-doctor-id="doc_iqra_shakoor">Dr. Iqra Shakoor – Senior Registrar Psychiatry</option>
               </select>
             </div>
 
@@ -176,10 +174,10 @@
             </div>
             <div>
               <div class="flex items-center gap-2">
-                <span class="text-xs font-black uppercase tracking-wider text-emerald-900">10% Online Booking Discount</span>
-                <span class="px-2 py-0.5 bg-emerald-200 text-emerald-950 font-mono font-bold text-[10px] rounded-full">CODE: WEB10</span>
+                <span class="text-xs font-black uppercase tracking-wider text-emerald-900" data-clinic-discount>10% Online Booking Discount</span>
+                <span class="px-2 py-0.5 bg-emerald-200 text-emerald-950 font-mono font-bold text-xs rounded-full">CODE: WEB10</span>
               </div>
-              <p class="text-xs text-emerald-800 mt-0.5">Instant discount applied automatically for patients booking online. Regular fee: Rs. 3,000 &rarr; <strong>Net Fee: Rs. 2,700</strong> payable at clinic.</p>
+              <p class="text-xs text-emerald-800 mt-0.5">Instant discount applied automatically for patients booking online. Regular fee: <span data-clinic-fee>Rs. 3,000</span> &rarr; <strong data-clinic-net-fee>Rs. 2,700</strong> payable at clinic.</p>
             </div>
           </div>
           <a href="https://wa.me/923210420707?text=Hello%20Consultants%20Clinic,%20I%20would%20like%20to%20book%20an%20appointment%20via%20WhatsApp%20AI." target="_blank" rel="noopener noreferrer" class="shrink-0 px-4 py-2 bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
@@ -187,6 +185,15 @@
             Book via WhatsApp Instead
           </a>
         </div>
+
+          <!-- Privacy & Terms Acknowledgement -->
+          <div id="booking-status-banner" role="alert" aria-live="polite" class="hidden p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-medium"></div>
+          <label for="bookingPrivacyConsent" class="flex items-start gap-3 p-4 rounded-xl bg-background border border-secondary/70 cursor-pointer text-sm text-primary/90">
+            <input type="checkbox" id="bookingPrivacyConsent" name="privacy_accepted" required checked class="mt-0.5 w-5 h-5 rounded border-secondary text-primary shrink-0" />
+            <span>
+              I agree to the <a href="/privacy" target="_blank" rel="noopener noreferrer" class="font-bold underline text-primary hover:text-accent">Privacy Policy</a> and <a href="/terms" target="_blank" rel="noopener noreferrer" class="font-bold underline text-primary hover:text-accent">Terms of Medical Care</a>, understand WhatsApp/AI scheduling notices, and acknowledge this portal is not for medical emergencies (dial Rescue 1122 for emergencies).
+            </span>
+          </label>
 
           <!-- Submit Button with Improved Visual Feedback & Double-Click Defense -->
           <div class="pt-4">
@@ -369,11 +376,11 @@
           <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.664-.698c.969.584 1.961.949 3.018.949 3.203 0 5.768-2.587 5.768-5.767 0-3.18-2.565-5.767-5.768-5.767zm7.534 5.766c0 4.159-3.384 7.542-7.534 7.542-1.288 0-2.496-.327-3.568-.9l-4.463 1.171 1.191-4.354c-.66-1.127-1.042-2.439-1.042-3.834 0-4.159 3.384-7.542 7.534-7.542 4.15 0 7.534 3.383 7.534 7.542z"/></svg>
           <span>WhatsApp</span>
         </a>
-        <button type="button" onclick="window.print()" class="flex-1 py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
+        <button type="button" data-action="print-slip" class="flex-1 py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
           <span>Print Slip</span>
         </button>
-        <button type="button" onclick="window.print()" class="flex-1 py-2 px-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
+        <button type="button" data-action="print-slip" class="flex-1 py-2 px-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
           <span>Save PDF</span>
         </button>
@@ -419,8 +426,12 @@
           <a href="https://wa.me/923210420707" target="_blank" rel="noopener noreferrer" class="block text-center bg-emerald-600 text-white px-6 py-3 rounded-full font-bold hover:bg-emerald-700 transition-all text-sm">WhatsApp Assistance</a>
         </div>
       </div>
-      <div class="border-t border-secondary/20 pt-6 text-center text-xs text-secondary/60">
-        &copy; 2026 Consultants Clinic (www.consultantsclinic.pk). All rights reserved.
+      <div class="border-t border-secondary/20 pt-6 flex flex-col sm:flex-row justify-between items-center text-xs text-secondary/75 gap-3">
+        <span>&copy; 2026 <span data-clinic-name>Consultants Clinic Lahore</span>. All rights reserved.</span>
+        <div class="flex gap-5">
+          <a href="/privacy" class="hover:text-accent underline">Privacy Policy</a>
+          <a href="/terms" class="hover:text-accent underline">Terms of Medical Care</a>
+        </div>
       </div>
     </div>
   </footer>

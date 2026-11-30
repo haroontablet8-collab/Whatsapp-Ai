@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <title>Consultants Clinic Medical Emblem</title>
+  <desc>Official circular medical emblem for Consultants Clinic Lahore</desc>
+
+  <!-- Solid Master Roundel Background -->
+  <circle cx="256" cy="256" r="236" fill="#0A2F25" />
+
+  <!-- Outer Ring Accent -->
+  <circle cx="256" cy="256" r="216" fill="none" stroke="#E07A5F" stroke-width="6" />
+
+  <!-- Stylized Geometric Medical Cross -->
+  <!-- Vertical Stave -->
+  <rect x="232" y="128" width="48" height="256" rx="24" fill="#FFFFFF" />
+
+  <!-- Horizontal Beam -->
+  <rect x="128" y="232" width="256" height="48" rx="24" fill="#FFFFFF" />
+
+  <!-- Central Focus Node -->
+  <circle cx="256" cy="256" r="28" fill="#E07A5F" />
+
+  <!-- Twin Caduceus CC Crescents (Solid Filled Paths) -->
+  <!-- Left Crescent (Consultants) -->
+  <path d="M 212 176 C 160 200 160 312 212 336 C 196 312 196 200 212 176 Z" fill="#E07A5F" />
+
+  <!-- Right Crescent (Clinic) -->
+  <path d="M 300 176 C 352 200 352 312 300 336 C 316 312 316 200 300 176 Z" fill="#E07A5F" />
+</svg>

@@ -1,10 +1,93 @@
 [build]
-  publish = "."
+  command = "npm run build"
+  publish = "dist"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Strict-Transport-Security = "max-age=63072000; includeSubDomains; preload"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https://*.supabase.co https://consultantsclinic.pk https://www.consultantsclinic.pk https://*.vercel.app; frame-src 'self' https://maps.google.com https://www.google.com https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
+
+# Explicit 404 blocks for internal, secret, script, and backend source paths
+[[redirects]]
+  from = "/*.sql"
+  to = "/404.html"
+  status = 404
+  force = true
 
 [[redirects]]
+  from = "/*.md"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/.env*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/bot_server.js"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/clinic_catalog.js"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/package.json"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/package-lock.json"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/scripts/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/tests/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/dashboard.html"
+  to = "/404.html"
+  status = 404
+  force = true
+
+# Canonical route parity with Vercel
+[[redirects]]
   from = "/about"
-  to = "/about.html"
-  status = 200
+  to = "/#about"
+  status = 301
+
+[[redirects]]
+  from = "/doctors"
+  to = "/#doctors"
+  status = 301
+
+[[redirects]]
+  from = "/contact"
+  to = "/#contact"
+  status = 301
 
 [[redirects]]
   from = "/services"
@@ -12,13 +95,8 @@
   status = 200
 
 [[redirects]]
-  from = "/doctors"
-  to = "/doctors.html"
-  status = 200
-
-[[redirects]]
-  from = "/contact"
-  to = "/contact.html"
+  from = "/departments"
+  to = "/services.html"
   status = 200
 
 [[redirects]]
@@ -27,14 +105,19 @@
   status = 200
 
 [[redirects]]
-  from = "/dashboard"
-  to = "/login.html"
-  status = 302
+  from = "/book"
+  to = "/appointment.html"
+  status = 200
 
 [[redirects]]
-  from = "/portal"
-  to = "/login.html"
-  status = 302
+  from = "/privacy"
+  to = "/privacy.html"
+  status = 200
+
+[[redirects]]
+  from = "/terms"
+  to = "/terms.html"
+  status = 200
 
 [[redirects]]
   from = "/doctor-signup"
@@ -45,3 +128,24 @@
   from = "/login"
   to = "/login.html"
   status = 200
+
+[[redirects]]
+  from = "/dashboard"
+  to = "/login"
+  status = 302
+
+[[redirects]]
+  from = "/portal"
+  to = "/dashboard"
+  status = 302
+
+[[redirects]]
+  from = "/api/*"
+  to = "https://www.consultantsclinic.pk/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/404.html"
+  status = 404

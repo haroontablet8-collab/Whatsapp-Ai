@@ -384,3 +384,77 @@ html.lenis, html.lenis body {
 .medical-card {
   box-shadow: 0 4px 20px -2px rgba(10, 47, 37, 0.05), inset 0 1px 0 0 rgba(255, 255, 255, 0.7);
 }
+
+/* ==========================================================================
+   Accessibility, Keyboard Focus, Apple HIG Touch Targets & Motion Safety
+   ========================================================================== */
+html, body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+body {
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.skip-to-content {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 9999;
+  padding: 0.75rem 1.25rem;
+  background: #0a2f25;
+  color: #ffffff;
+  font-weight: 700;
+  border-radius: 0 0 0.75rem 0;
+  text-decoration: none;
+}
+
+.skip-to-content:focus {
+  left: 0.75rem;
+  top: 0.75rem;
+  outline: 3px solid #e07a5f;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid #0a2f25;
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  a, button, select, input[type="submit"], input[type="button"], input[type="checkbox"] {
+    min-height: 44px;
+  }
+  input[type="checkbox"] {
+    min-width: 24px;
+    min-height: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .btn-shiny::after {
+    animation: none !important;
+    display: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .text-secondary\/80, .text-primary\/70, .text-primary\/75, .text-slate-500 {
+    color: #1e293b !important;
+  }
+  .border-secondary, .border-secondary\/40, .border-secondary\/60 {
+    border-color: #475569 !important;
+  }
+}

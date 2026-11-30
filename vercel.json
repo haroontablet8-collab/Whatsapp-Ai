@@ -3,7 +3,7 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 60,
-      "includeFiles": "{dashboard.html,404.html,api/**}"
+      "includeFiles": "{dashboard.html,404.html,privacy.html,terms.html,api/**}"
     }
   },
   "routes": [
@@ -15,12 +15,12 @@
         "X-Frame-Options": "DENY",
         "Referrer-Policy": "strict-origin-when-cross-origin",
         "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-        "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https://*.supabase.co https://*.vercel.app https://consultantsclinic.vercel.app https://clinicweb.vercel.app; frame-src 'self' https://maps.google.com https://www.google.com https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
+        "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https://*.supabase.co https://consultantsclinic.pk https://www.consultantsclinic.pk https://*.vercel.app; frame-src 'self' https://maps.google.com https://www.google.com https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
       },
       "continue": true
     },
     {
-      "src": "^/(?:.*\\.(?:sql|md|env.*|log|lock|bak|zip|tar|gz|ps1|sh)|(?:bot_server|apply_comprehensive|inspect_sql|audit_|clinic_site).*\\.(?:js|html)|(?:scripts|api)/(?:.*\\.(?:js|html|json|sql))|(?:dashboard|simple-dashboard|portal)\\.html)$",
+      "src": "^/(?:.*\\.(?:sql|md|env.*|log|lock|bak|zip|tar|gz|ps1|sh|yml|yaml)|package(?:-lock)?\\.json|vercel\\.json|netlify\\.toml|playwright\\.config\\.js|bot_server\\.js|clinic_catalog\\.js|supabase_rls_sql\\.js|(?:apply_|inspect_|audit_|clinic_site).*\\.(?:js|html)|(?:scripts|tests|docs|api)/(?:.*\\.(?:js|html|json|sql))|(?:dashboard|simple-dashboard|portal)\\.html)$",
       "status": 404
     },
     {
@@ -33,10 +33,6 @@
       "headers": { "Location": "/#about" }
     },
     {
-      "src": "^/(?:(?:services|departments)(?:\\.html)?)$",
-      "dest": "/services.html"
-    },
-    {
       "src": "^/(?:doctors(?:\\.html)?)$",
       "status": 301,
       "headers": { "Location": "/#doctors" }
@@ -47,12 +43,32 @@
       "headers": { "Location": "/#contact" }
     },
     {
-      "src": "^/(?:index(?:\\.html)?)?$",
-      "dest": "/index.html"
+      "src": "^/(?:(?:services|departments)(?:\\.html)?)$",
+      "dest": "/services.html"
     },
     {
-      "src": "^/(?:book(?:\\.html)?)$",
+      "src": "^/(?:(?:appointment|book)(?:\\.html)?)$",
       "dest": "/appointment.html"
+    },
+    {
+      "src": "^/(?:privacy(?:\\.html)?)$",
+      "dest": "/privacy.html"
+    },
+    {
+      "src": "^/(?:terms(?:\\.html)?)$",
+      "dest": "/terms.html"
+    },
+    {
+      "src": "^/(?:login(?:\\.html)?)$",
+      "dest": "/login.html"
+    },
+    {
+      "src": "^/(?:doctor-signup(?:\\.html)?)$",
+      "dest": "/doctor-signup.html"
+    },
+    {
+      "src": "^/(?:index(?:\\.html)?)?$",
+      "dest": "/index.html"
     },
     {
       "src": "^/(?:dashboard|simple-dashboard|portal)(?:\\.html)?$",
