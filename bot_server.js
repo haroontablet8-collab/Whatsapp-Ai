@@ -4801,7 +4801,7 @@ app.post('/api/departments', requireRole('superadmin', 'admin'), async (req, res
     };
     list.push(newDept);
     await saveSystemStore('CLINIC_DEPARTMENTS', list);
-    await logAuditEvent(req.authUser, 'DEPARTMENT_CREATE', `Added department ${name}`);
+    await logAudit(req.authUser, 'DEPARTMENT_CREATE', `Added department ${name}`);
     return res.status(201).json({ success: true, department: newDept, departments: list });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -4829,7 +4829,7 @@ app.put('/api/departments/:id', requireRole('superadmin', 'admin'), async (req, 
       description: description || list[idx].description || ''
     };
     await saveSystemStore('CLINIC_DEPARTMENTS', list);
-    await logAuditEvent(req.authUser, 'DEPARTMENT_UPDATE', `Updated department ${name}`);
+    await logAudit(req.authUser, 'DEPARTMENT_UPDATE', `Updated department ${name}`);
     return res.json({ success: true, department: list[idx], departments: list });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -4847,7 +4847,7 @@ app.patch('/api/departments/:id/toggle', requireRole('superadmin', 'admin'), asy
     const nextActive = list[idx].is_active === false;
     list[idx] = { ...list[idx], is_active: nextActive };
     await saveSystemStore('CLINIC_DEPARTMENTS', list);
-    await logAuditEvent(req.authUser, 'DEPARTMENT_TOGGLE', `${nextActive ? 'Activated' : 'Deactivated'} department ${list[idx].name}`);
+    await logAudit(req.authUser, 'DEPARTMENT_TOGGLE', `${nextActive ? 'Activated' : 'Deactivated'} department ${list[idx].name}`);
     return res.json({ success: true, department: list[idx], departments: list });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -4863,7 +4863,7 @@ app.delete('/api/departments/:id', requireRole('superadmin', 'admin'), async (re
     if (filtered.length === list.length) return res.status(404).json({ error: 'Department not found.' });
 
     await saveSystemStore('CLINIC_DEPARTMENTS', filtered);
-    await logAuditEvent(req.authUser, 'DEPARTMENT_DELETE', `Deleted department ${deptId}`);
+    await logAudit(req.authUser, 'DEPARTMENT_DELETE', `Deleted department ${deptId}`);
     return res.json({ success: true, departments: filtered });
   } catch (err) {
     return res.status(500).json({ error: err.message });
