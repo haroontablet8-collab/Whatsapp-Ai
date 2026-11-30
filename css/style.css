@@ -600,3 +600,9 @@ textarea:focus-visible,
   }
 }
 
+.doctor-dropdown-menu {
+  width: 260px !important;
+  min-width: 260px !important;
+  max-width: calc(100vw - 3rem) !important;
+}
+
