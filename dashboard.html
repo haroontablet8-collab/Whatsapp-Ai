@@ -877,17 +877,19 @@
 
       <!-- VIEW: TEAM DIRECTORY (3-COLUMN LAYOUT) / DOCTOR PA MANAGEMENT -->
       <section id="section-departments" class="p-6 sm:p-8 space-y-6 hidden">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 class="text-xl font-bold text-slate-900">Clinical Departments</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Manage clinic departments. Syncs to Add Doctor form, database, and public website.</p>
+        <div class="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div class="flex items-center gap-3">
+              <h2 class="text-xl font-bold text-slate-900">Clinical Departments</h2>
+              <span id="departmentsCountBadge" class="w-7 h-7 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-xs font-bold inline-flex items-center justify-center">0</span>
+            </div>
+            <button type="button" data-onclick="openDepartmentModal()" class="px-4 py-2 rounded-full bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-sm transition inline-flex items-center gap-1.5">
+              <span>+ Add Department</span>
+            </button>
           </div>
-          <button type="button" data-onclick="openDepartmentModal()" class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-sm transition flex items-center gap-1.5">
-            <span>+ Add Department</span>
-          </button>
-        </div>
-        <div id="departmentsListContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <!-- Populated dynamically -->
+          <div id="departmentsListContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- Populated dynamically -->
+          </div>
         </div>
       </section>
 

@@ -4432,6 +4432,8 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
         await loadClinicDepartments();
       }
       const depts = STATE.departments || [];
+      const countBadge = document.getElementById('departmentsCountBadge');
+      if (countBadge) countBadge.textContent = String(depts.length);
       if (!depts.length) {
         container.innerHTML = '<div class="col-span-full py-10 text-center text-slate-400 text-xs bg-white rounded-2xl border border-slate-200">No departments configured.</div>';
         return;
@@ -4440,15 +4442,22 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
         const safeId = escapeHtml(d.id);
         const safeName = escapeHtml(d.name);
         const safeDesc = escapeHtml(d.description || 'Specialized clinical care.');
+        const initial = escapeHtml((d.name || 'D').charAt(0).toUpperCase());
         return `
-          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between gap-3">
-            <div>
-              <h3 class="font-bold text-slate-900 text-sm">${safeName}</h3>
-              <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">${safeDesc}</p>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between gap-4">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-full bg-teal-50 text-teal-700 font-bold text-sm flex items-center justify-center shrink-0">${initial}</div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="font-bold text-slate-900 text-sm truncate">${safeName}</h3>
+                  <span class="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200 text-[10px] font-bold shrink-0">Dept</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-1.5 leading-relaxed line-clamp-3">${safeDesc}</p>
+              </div>
             </div>
-            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-              <button type="button" data-onclick="openDepartmentModal('${safeId}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">Edit</button>
-              <button type="button" data-onclick="deleteDepartment('${safeId}', '${safeName.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs transition">Delete</button>
+            <div class="flex items-center gap-2 pt-3 border-t border-slate-100">
+              <button type="button" data-onclick="openDepartmentModal('${safeId}')" class="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-semibold text-xs transition inline-flex items-center gap-1">Edit</button>
+              <button type="button" data-onclick="deleteDepartment('${safeId}', '${safeName.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs transition inline-flex items-center gap-1">Delete</button>
             </div>
           </div>
         `;
