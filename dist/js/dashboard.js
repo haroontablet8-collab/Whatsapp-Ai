@@ -999,9 +999,12 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
       }
       const isSuperOrAdmin = STATE.role === 'superadmin' || STATE.role === 'admin';
       const isDoctorRole = STATE.role === 'doctor';
-      if (['applications', 'whatsapp-logs', 'error-logs'].includes(sectionId) && !isSuperOrAdmin) {
+      if (['applications', 'whatsapp-logs', 'error-logs', 'departments'].includes(sectionId) && !isSuperOrAdmin) {
         showToast('Restricted to Clinic Administrators', '');
         sectionId = 'schedule';
+      }
+      if (sectionId === 'departments') {
+        renderDepartmentsSection();
       }
       if (sectionId === 'audit' && !isSuperOrAdmin && !isDoctorRole) {
         showToast('Restricted to Clinic Administrators and Doctors', '');
@@ -4353,6 +4356,105 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
       }
     }
 
+    function closeDepartmentModal() {
+      document.getElementById('departmentModal')?.classList.add('hidden');
+    }
+
+    function openDepartmentModal(deptId) {
+      const idEl = document.getElementById('departmentModalId');
+      const nameEl = document.getElementById('departmentModalName');
+      const descEl = document.getElementById('departmentModalDesc');
+      const titleEl = document.getElementById('departmentModalTitle');
+      if (deptId) {
+        const dept = (STATE.departments || []).find(d => d.id === deptId);
+        if (idEl) idEl.value = deptId;
+        if (nameEl) nameEl.value = dept ? dept.name : '';
+        if (descEl) descEl.value = dept ? (dept.description || '') : '';
+        if (titleEl) titleEl.textContent = 'Edit Department';
+      } else {
+        if (idEl) idEl.value = '';
+        if (nameEl) nameEl.value = '';
+        if (descEl) descEl.value = '';
+        if (titleEl) titleEl.textContent = 'Add Department';
+      }
+      document.getElementById('departmentModal')?.classList.remove('hidden');
+    }
+
+    async function handleSaveDepartmentSubmit(e) {
+      e.preventDefault();
+      const id = (document.getElementById('departmentModalId')?.value || '').trim();
+      const name = (document.getElementById('departmentModalName')?.value || '').trim();
+      const description = (document.getElementById('departmentModalDesc')?.value || '').trim();
+      if (!name) return;
+      try {
+        const url = id ? `/api/departments/${encodeURIComponent(id)}` : '/api/departments';
+        const method = id ? 'PUT' : 'POST';
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, description }),
+          credentials: 'same-origin'
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to save department');
+        if (Array.isArray(data.departments)) STATE.departments = data.departments;
+        closeDepartmentModal();
+        renderDepartmentsSection();
+        populateDoctorDepartmentSelect();
+        showToast('Saved', '✓');
+      } catch (err) {
+        showToast(err.message || 'Failed to save department', 'error');
+      }
+    }
+
+    async function deleteDepartment(deptId, deptName) {
+      if (!confirm(`Delete department "${deptName}"?`)) return;
+      try {
+        const res = await fetch(`/api/departments/${encodeURIComponent(deptId)}`, {
+          method: 'DELETE',
+          credentials: 'same-origin'
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed to delete department');
+        if (Array.isArray(data.departments)) STATE.departments = data.departments;
+        renderDepartmentsSection();
+        populateDoctorDepartmentSelect();
+        showToast('Deleted', '✓');
+      } catch (err) {
+        showToast(err.message || 'Failed to delete department', 'error');
+      }
+    }
+
+    async function renderDepartmentsSection() {
+      const container = document.getElementById('departmentsListContainer');
+      if (!container) return;
+      if (!STATE.departments || !STATE.departments.length) {
+        await loadClinicDepartments();
+      }
+      const depts = STATE.departments || [];
+      if (!depts.length) {
+        container.innerHTML = '<div class="col-span-full py-10 text-center text-slate-400 text-xs bg-white rounded-2xl border border-slate-200">No departments configured.</div>';
+        return;
+      }
+      container.innerHTML = depts.map(d => {
+        const safeId = escapeHtml(d.id);
+        const safeName = escapeHtml(d.name);
+        const safeDesc = escapeHtml(d.description || 'Specialized clinical care.');
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm">${safeName}</h3>
+              <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">${safeDesc}</p>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button type="button" data-onclick="openDepartmentModal('${safeId}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">Edit</button>
+              <button type="button" data-onclick="deleteDepartment('${safeId}', '${safeName.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs transition">Delete</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function openAddAdminModal() {
       document.getElementById('newAdminName').value = '';
       document.getElementById('newAdminPhone').value = '';
@@ -4362,10 +4464,35 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
       document.getElementById('addAdminModal')?.classList.add('hidden');
     }
 
-    function openAddDoctorModal() {
+    async function loadClinicDepartments() {
+      try {
+        const res = await fetch('/api/departments', { credentials: 'same-origin' });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.departments)) {
+            STATE.departments = data.departments;
+          }
+        }
+      } catch (e) {}
+      return STATE.departments || [];
+    }
+
+    function populateDoctorDepartmentSelect() {
+      const sel = document.getElementById('newDoctorDepartment');
+      if (!sel) return;
+      const depts = STATE.departments || [];
+      sel.innerHTML = '<option value="">-- Select Department --</option>' +
+        depts.map(d => `<option value="${escapeHtml(d.name)}" data-dept-id="${escapeHtml(d.id)}">${escapeHtml(d.name)}</option>`).join('');
+    }
+
+    async function openAddDoctorModal() {
       document.getElementById('newDoctorName').value = '';
       document.getElementById('newDoctorSpecialty').value = '';
       document.getElementById('newDoctorPhone').value = '';
+      if (!STATE.departments || !STATE.departments.length) {
+        await loadClinicDepartments();
+      }
+      populateDoctorDepartmentSelect();
       document.getElementById('addDoctorModal')?.classList.remove('hidden');
     }
     function closeAddDoctorModal() {
@@ -4963,6 +5090,9 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
           const rawName = document.getElementById('newDoctorName').value.trim();
           const name = /^(prof\.?\s*)?dr\.?\s+/i.test(rawName) ? rawName : 'Dr. ' + rawName;
           const specialty = document.getElementById('newDoctorSpecialty').value.trim();
+          const deptSel = document.getElementById('newDoctorDepartment');
+          const department = (deptSel?.value || '').trim();
+          const departmentId = deptSel?.selectedOptions?.[0]?.getAttribute('data-dept-id') || '';
           const phone = document.getElementById('newDoctorPhone').value.trim();
           const qualifications = (document.getElementById('newDoctorQualifications')?.value || '').trim();
           const hospital = (document.getElementById('newDoctorHospital')?.value || '').trim();
@@ -4989,7 +5119,7 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
           const res = await fetch('/api/team/doctors', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name, specialty, phone, qualifications, hospital, timings, fee, cardImage, about })
+            body: JSON.stringify({ name, specialty, department, departmentId, phone, qualifications, hospital, timings, fee, cardImage, about })
           });
           if (!res.ok) throw new Error('Failed to add doctor');
           document.getElementById('addDoctorForm').reset();
@@ -6888,6 +7018,10 @@ function openResetTargetCredentials(reqId, accountKeyOrUsername) {
     selectAllRoleServices,
     closeAddAdminModal,
     handleAddTeamMember,
+    openDepartmentModal,
+    closeDepartmentModal,
+    handleSaveDepartmentSubmit,
+    deleteDepartment,
     closeAddDoctorModal,
     closePAModal,
     handleSavePASubmit,

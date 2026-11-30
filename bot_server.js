@@ -4757,6 +4757,93 @@ app.put('/api/doctor-applications/:id', requireRole('superadmin', 'admin'), asyn
 });
 
 // API: Team Management (Admins & Super Admin add/remove Doctors & Admins in Supabase)
+// Department CRUD API (Database-backed via CLINIC_DEPARTMENTS system store)
+app.get('/api/departments', async (req, res) => {
+  try {
+    const customDepts = await getSystemStore('CLINIC_DEPARTMENTS', null, false);
+    const departments = Array.isArray(customDepts) && customDepts.length > 0 ? customDepts : CLINIC_DEPARTMENTS;
+    return res.json({ departments });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/departments', requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    const b = req.body || {};
+    const name = String(b.name || '').trim();
+    const description = String(b.description || '').trim();
+    if (!name) return res.status(400).json({ error: 'Department name is required.' });
+
+    const existing = await getSystemStore('CLINIC_DEPARTMENTS', null, false);
+    const list = Array.isArray(existing) && existing.length > 0 ? [...existing] : [...CLINIC_DEPARTMENTS];
+    const slug = canonicalSlugFromName(name) || `dept_${Date.now()}`;
+    if (list.some(d => d.id === slug || String(d.name || '').toLowerCase() === name.toLowerCase())) {
+      return res.status(409).json({ error: 'A department with this name already exists.' });
+    }
+    const newDept = {
+      id: slug,
+      name,
+      shortName: name,
+      badge: name,
+      badgeTone: 'teal',
+      tagline: 'Specialized Clinical Department',
+      description: description || `${name} consultations and specialist care.`,
+      procedures: []
+    };
+    list.push(newDept);
+    await saveSystemStore('CLINIC_DEPARTMENTS', list);
+    await logAuditEvent(req.authUser, 'DEPARTMENT_CREATE', `Added department ${name}`);
+    return res.status(201).json({ success: true, department: newDept, departments: list });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/departments/:id', requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    const deptId = String(req.params.id || '').trim();
+    const b = req.body || {};
+    const name = String(b.name || '').trim();
+    const description = String(b.description || '').trim();
+    if (!name) return res.status(400).json({ error: 'Department name is required.' });
+
+    const existing = await getSystemStore('CLINIC_DEPARTMENTS', null, false);
+    const list = Array.isArray(existing) && existing.length > 0 ? [...existing] : [...CLINIC_DEPARTMENTS];
+    const idx = list.findIndex(d => d.id === deptId);
+    if (idx === -1) return res.status(404).json({ error: 'Department not found.' });
+
+    list[idx] = {
+      ...list[idx],
+      name,
+      shortName: name,
+      badge: name,
+      description: description || list[idx].description || ''
+    };
+    await saveSystemStore('CLINIC_DEPARTMENTS', list);
+    await logAuditEvent(req.authUser, 'DEPARTMENT_UPDATE', `Updated department ${name}`);
+    return res.json({ success: true, department: list[idx], departments: list });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/departments/:id', requireRole('superadmin', 'admin'), async (req, res) => {
+  try {
+    const deptId = String(req.params.id || '').trim();
+    const existing = await getSystemStore('CLINIC_DEPARTMENTS', null, false);
+    const list = Array.isArray(existing) && existing.length > 0 ? [...existing] : [...CLINIC_DEPARTMENTS];
+    const filtered = list.filter(d => d.id !== deptId);
+    if (filtered.length === list.length) return res.status(404).json({ error: 'Department not found.' });
+
+    await saveSystemStore('CLINIC_DEPARTMENTS', filtered);
+    await logAuditEvent(req.authUser, 'DEPARTMENT_DELETE', `Deleted department ${deptId}`);
+    return res.json({ success: true, departments: filtered });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/team/doctors', requireRole('superadmin', 'admin'), async (req, res) => {
   try {
     const { id, name, specialty, departmentId, department, hospital, qualifications, designation, phone, whatsappPhone, timings, fee, about, experienceYears, cardImage, posterImage } = req.body || {};
