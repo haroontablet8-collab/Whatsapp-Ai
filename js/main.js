@@ -1336,48 +1336,75 @@ async function syncPublicDoctorsDirectory() {
         if (alreadyRendered) return;
 
         const article = document.createElement('article');
-        article.className = 'dynamic-doctor-card flex h-full flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-lg';
-        const body = document.createElement('div');
-        body.className = 'flex flex-1 flex-col p-5 sm:p-6';
+        article.className = 'medical-card dynamic-doctor-card flex flex-col overflow-hidden';
+        const docImg = doc.cardImage || doc.image || 'assets/images/logo_circle.png';
+        const docPoster = doc.posterImage || docImg;
+        const docHospital = doc.hospital || 'Consultants Clinic Lahore';
+        const docSpecialty = doc.department || doc.specialty || 'Specialist Consultant';
+        const docQual = doc.qualifications || 'MBBS, FCPS';
+        const docDesig = doc.designation || docSpecialty;
+        const docTimings = doc.timings || 'Mon–Sat 7:00 PM – 9:00 PM';
+        const docPhoneRaw = doc.whatsappPhone || doc.phone || '03210420707';
+        const docPhoneClean = String(docPhoneRaw).replace(/^0+/, '').replace(/\D/g, '') || '3210420707';
+        const docAbout = doc.about || `${docSpecialty} consultations and specialized care.`;
+        const isLeave = Boolean(doc.isOnLeaveToday);
+        const isClosed = Boolean(doc.isClosedToday && !isLeave);
+        const badgeStatus = isLeave ? 'Off Today' : (isClosed ? 'Closed' : 'Available');
+        const dotClass = isLeave ? 'doc-status-dot pulse-leave' : (isClosed ? 'doc-status-dot w-2 h-2 rounded-full bg-slate-400' : 'doc-status-dot pulse-available');
+        const dropStatusText = isLeave ? 'On Leave Today' : (isClosed ? 'Closed Today' : 'Available Today');
 
-        const avatar = document.createElement('div');
-        avatar.className = 'mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-xl font-bold text-emerald-900';
-        avatar.setAttribute('aria-hidden', 'true');
-        avatar.textContent = String(doc.name).split(/[\s.]+/).filter(Boolean).slice(-2).map(part => part[0]).join('').toUpperCase();
-
-        const heading = document.createElement('h3');
-        heading.className = 'text-lg font-bold text-slate-900';
-        heading.textContent = doc.name;
-        const specialty = document.createElement('p');
-        specialty.className = 'mt-1 text-xs font-bold uppercase tracking-wide text-emerald-800';
-        specialty.textContent = doc.specialty || 'Consultant';
-        const hospital = document.createElement('p');
-        hospital.className = 'mt-2 text-xs text-slate-600';
-        hospital.textContent = doc.hospital || 'Consultants Clinic';
-        const about = document.createElement('p');
-        about.className = 'mt-3 text-sm leading-relaxed text-slate-600';
-        about.textContent = doc.about || doc.qualifications || 'Consultant profile and appointment information.';
-
-        const status = document.createElement('p');
-        status.className = 'mt-4 text-xs font-semibold text-slate-600';
-        status.textContent = doc.isOnLeaveToday ? 'On leave today' : (doc.isClosedToday ? 'Closed today' : 'Available today');
-
-        const actions = document.createElement('div');
-        actions.className = 'mt-auto flex flex-col gap-2 pt-5 sm:flex-row';
-        const schedule = document.createElement('button');
-        schedule.type = 'button';
-        schedule.className = 'btn btn-secondary w-full sm:flex-1';
-        schedule.textContent = 'Weekly schedule';
-        schedule.addEventListener('click', () => window.openDoctorWeeklySchedule(doc.name));
-        const book = document.createElement('a');
-        book.className = 'btn btn-primary w-full sm:flex-1';
-        book.href = `appointment.html?doctor=${encodeURIComponent(doc.name)}`;
-        book.textContent = 'Book appointment';
-
-        body.append(avatar, heading, specialty, hospital, about, status);
-        actions.append(schedule, book);
-        body.appendChild(actions);
-        article.appendChild(body);
+        article.innerHTML = `
+          <div class="aspect-[4/5] overflow-hidden relative bg-secondary/20">
+            <img src="${escHtml(docImg)}" alt="${escHtml(doc.name)}" loading="lazy" class="w-full h-full object-cover transition-transform duration-500 hover:scale-105" />
+            <div class="doctor-timing-dropdown absolute top-3 left-3 z-20">
+              <button type="button" data-action="toggle-timing-dropdown" data-doctor-name="${escHtml(doc.name)}" class="doctor-timing-badge bg-emerald-50/95 hover:bg-emerald-100/90 backdrop-blur-md px-2.5 py-1 rounded-full text-[11px] font-bold text-emerald-950 border border-emerald-300 shadow flex items-center gap-1.5 cursor-pointer hover:shadow-md transition-all active:scale-95 group z-10" title="Click to view live status &amp; schedule">
+                <span class="${dotClass}"></span>
+                <span class="doc-badge-status text-emerald-700 font-bold text-[11px]">${badgeStatus}</span>
+                <svg class="doc-chevron w-3 h-3 text-emerald-700 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7" /></svg>
+              </button>
+              <div class="doctor-dropdown-menu hidden absolute top-full left-0 mt-1.5 w-60 max-w-[calc(100%-1rem)] bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-100 p-3 text-xs z-30 transition-all select-none">
+                <div class="doc-dropdown-status-banner flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold mb-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="doc-dropdown-dot w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span class="doc-dropdown-status-text text-[11px]">${dropStatusText}</span>
+                  </div>
+                </div>
+                <div class="text-[11px] space-y-1 mb-2.5 text-slate-600 px-0.5">
+                  <div class="flex justify-between items-center py-0.5 border-b border-slate-100"><span class="font-medium text-slate-500">Days:</span><span class="font-bold text-slate-800">Monday – Saturday</span></div>
+                  <div class="flex justify-between items-center py-0.5 border-b border-slate-100"><span class="font-medium text-slate-500">Timings:</span><span class="font-bold text-primary">${escHtml(docTimings)}</span></div>
+                  <div class="flex justify-between items-center py-0.5"><span class="font-medium text-slate-500">Sunday:</span><span class="font-semibold text-rose-500">Closed</span></div>
+                </div>
+                <div class="flex flex-col gap-1.5 pt-1 border-t border-slate-100">
+                  <button type="button" data-action="open-weekly-schedule" data-doctor-name="${escHtml(doc.name)}" class="w-full text-center py-1.5 px-2 rounded-xl bg-secondary/15 hover:bg-secondary/25 text-primary font-bold text-[11px] transition flex items-center justify-center gap-1"><span>📅</span> View Weekly Schedule</button>
+                  <a href="appointment.html?doctor=${encodeURIComponent(doc.name)}" class="w-full text-center py-1.5 px-2 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-[11px] shadow-sm transition">Book Consultation</a>
+                </div>
+              </div>
+            </div>
+            <div class="absolute top-3 right-3 bg-primary text-white text-[11px] font-bold px-3 py-1 rounded-full shadow">${escHtml(docHospital)}</div>
+          </div>
+          <div class="p-6 flex flex-col flex-grow">
+            <div class="flex flex-wrap items-center gap-2 mb-2">
+              <span class="badge-specialty">${escHtml(docSpecialty)}</span>
+              <span class="badge-hospital">${escHtml(docHospital)}</span>
+            </div>
+            <h3 class="text-xl font-serif font-bold text-primary">${escHtml(doc.name)}</h3>
+            <p class="text-xs font-bold text-accent mt-0.5 mb-2">${escHtml(docQual)}</p>
+            <p class="text-xs font-semibold text-primary/70 mb-3">${escHtml(docDesig)}</p>
+            <p class="text-sm text-primary/75 mb-4 leading-relaxed line-clamp-3">${escHtml(docAbout)}</p>
+            <div class="mt-auto space-y-2 pt-2 border-t border-secondary/40">
+              <button type="button" data-action="open-poster" data-doctor-poster="${escHtml(docPoster)}" data-doctor-name="${escHtml(doc.name)}" data-doctor-title="${escHtml(docDesig)}" data-doctor-hospital="${escHtml(docHospital)}" data-doctor-details="${escHtml(docAbout + ' Timings: ' + docTimings)}" data-doctor-timings="${escHtml(docTimings)}" data-doctor-phone="${escHtml(docPhoneRaw)}" class="w-full py-2.5 px-4 rounded-xl bg-secondary/30 text-primary font-bold text-xs hover:bg-primary hover:text-white transition-colors border border-secondary/60 flex items-center justify-center gap-1.5">
+                <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                View Full Poster &amp; Credentials
+              </button>
+              <a href="https://wa.me/92${docPhoneClean}?text=${encodeURIComponent('Hello, I would like to get info regarding ' + doc.name + ' at Consultants Clinic.')}" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm">
+                Talk with ${escHtml(doc.name)}
+              </a>
+              <a href="appointment.html?doctor=${encodeURIComponent(doc.name)}" class="w-full py-2.5 px-4 rounded-xl bg-primary hover:bg-primary-light text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm">
+                Book Consultation Online
+              </a>
+            </div>
+          </div>
+        `;
         publicGrid.appendChild(article);
       });
     }
