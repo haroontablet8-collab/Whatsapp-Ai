@@ -157,6 +157,47 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
+    const shareBtn = event.target.closest('[data-action="share-slip"]');
+    if (shareBtn) {
+      const ref = document.getElementById('confirm-booking-ref')?.textContent?.trim() || '';
+      const patient = document.getElementById('confirm-patient-name')?.textContent?.trim() || '';
+      const doctor = document.getElementById('confirm-doctor-name')?.textContent?.trim() || '';
+      const date = document.getElementById('confirm-date')?.textContent?.trim() || '';
+      const time = document.getElementById('confirm-allocated-time')?.textContent?.trim() || '';
+
+      const shareText = `*Consultants Clinic - Confirmed Appointment Slip*\n\n` +
+        `*Booking Ref:* ${ref}\n` +
+        `*Patient:* ${patient}\n` +
+        `*Consultant:* ${doctor}\n` +
+        `*Date:* ${date}\n` +
+        `*Allocated Slot:* ${time}\n` +
+        `*Status:* Confirmed & Logged in Database\n\n` +
+        `Consultants Clinic (Main Canal Road, Union Living, Lahore)\n` +
+        `UAN: 0321 042 0707 • 0321-505-8-505\nhttps://www.consultantsclinic.pk`;
+
+      if (navigator.share) {
+        navigator.share({
+          title: `Appointment Slip ${ref}`,
+          text: shareText,
+          url: 'https://www.consultantsclinic.pk'
+        }).catch(() => {
+          window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener,noreferrer');
+        });
+      } else {
+        window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank', 'noopener,noreferrer');
+      }
+      return;
+    }
+
+    const closeSlipBtn = event.target.closest('[data-action="close-slip"]');
+    if (closeSlipBtn) {
+      const confirmDialog = document.getElementById('appointment-success-modal');
+      if (confirmDialog && typeof confirmDialog.close === 'function') {
+        confirmDialog.close();
+      }
+      return;
+    }
+
     const deptBtn = event.target.closest('[data-dept-tab]');
     if (deptBtn && typeof window.selectDept === 'function') {
       event.preventDefault();

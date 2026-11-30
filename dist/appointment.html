@@ -243,28 +243,28 @@
   </div>
 
     <!-- Appointment Success Modal: Official Thermal Receipt Slip (Native <dialog>) -->
-  <dialog id="appointment-success-modal" class="p-0 rounded-3xl overflow-hidden max-w-[390px] w-full backdrop:bg-slate-950/75 bg-transparent border-0 shadow-2xl m-auto" aria-labelledby="confirm-modal-title">
-    <div class="flex flex-col font-sans text-slate-900 p-2 sm:p-3">
+  <dialog id="appointment-success-modal" class="p-0 border-0 shadow-2xl m-auto" aria-labelledby="confirm-modal-title">
+    <div class="flex flex-col font-sans text-slate-900 w-full max-w-[400px] mx-auto">
       
       <!-- Thermal Paper Slip (White with Jagged Edges) -->
-      <div id="appointmentReceiptSlip" class="flex flex-col drop-shadow-2xl overflow-hidden bg-transparent">
+      <div id="appointmentReceiptSlip" class="receipt-card-wrapper flex flex-col bg-white">
         
         <!-- Top Jagged / Zigzag Torn Edge -->
-        <div class="w-full overflow-hidden leading-none select-none text-white -mb-[1px]">
-          <svg class="w-full h-3 fill-current block" viewBox="0 0 320 12" preserveAspectRatio="none">
+        <div class="receipt-torn-edge -mb-[1px]">
+          <svg viewBox="0 0 320 12" preserveAspectRatio="none">
             <polygon points="0,12 8,0 16,12 24,0 32,12 40,0 48,12 56,0 64,12 72,0 80,12 88,0 96,12 104,0 112,12 120,0 128,12 136,0 144,12 152,0 160,12 168,0 176,12 184,0 192,12 200,0 208,12 216,0 224,12 232,0 240,12 248,0 256,12 264,0 272,12 280,0 288,12 296,0 304,12 312,0 320,12" />
           </svg>
         </div>
 
         <!-- Main Thermal Paper Body -->
-        <div class="bg-white px-5 sm:px-6 py-5 font-mono text-slate-800 text-xs shadow-md border-x border-slate-200/60 relative">
+        <div class="bg-white px-5 sm:px-6 py-4 font-mono text-slate-800 text-xs relative">
           
           <!-- Clinic Branding & Header -->
-          <div class="text-center pb-3">
+          <div class="text-center pb-2.5">
             <div class="flex items-center justify-center gap-2 mb-1.5">
-              <img src="assets/images/logo_circle.png" alt="Consultants Clinic" class="h-10 w-10 rounded-full object-contain p-0.5 border border-slate-200" />
+              <img src="assets/images/logo_circle.png" alt="Consultants Clinic" class="h-11 w-11 rounded-full object-contain p-0.5 border border-slate-200" />
             </div>
-            <h2 class="text-base font-black tracking-tight text-slate-900 font-sans uppercase">CONSULTANTS CLINIC</h2>
+            <h2 id="confirm-modal-title" class="text-base font-black tracking-tight text-slate-900 font-sans uppercase">CONSULTANTS CLINIC</h2>
             <p class="text-[9.5px] font-bold text-emerald-800 tracking-wider uppercase font-sans">Specialized Medical Center &amp; Diagnostics</p>
             <p class="text-[9px] text-slate-500 font-sans mt-0.5">Main Canal Road, Union Living, Lahore</p>
             <p class="text-[9px] text-slate-500 font-mono">UAN: 0321 042 0707 &bull; 0321-505-8-505</p>
@@ -274,7 +274,7 @@
           </div>
 
           <!-- Dashed Divider -->
-          <div class="border-b border-dashed border-slate-400 my-2.5"></div>
+          <div class="border-b border-dashed border-slate-400 my-2"></div>
 
           <!-- Key Metadata Grid (Booking Ref, Date Issued, Consultation Date, Status) -->
           <div class="space-y-1 text-[11px] leading-tight">
@@ -297,7 +297,7 @@
           </div>
 
           <!-- Dashed Divider -->
-          <div class="border-b border-dashed border-slate-400 my-2.5"></div>
+          <div class="border-b border-dashed border-slate-400 my-2"></div>
 
           <!-- Patient & Attending Consultant Section -->
           <div class="space-y-1 text-[11px] leading-tight">
@@ -320,10 +320,10 @@
           </div>
 
           <!-- Dashed Divider -->
-          <div class="border-b border-dashed border-slate-400 my-2.5"></div>
+          <div class="border-b border-dashed border-slate-400 my-2"></div>
 
           <!-- Allocated Time Box -->
-          <div class="py-2.5 px-3 bg-emerald-50/80 border border-emerald-200 rounded-xl text-center my-2">
+          <div class="py-2 px-3 bg-emerald-50/90 border border-emerald-300 rounded-xl text-center my-2 shadow-sm">
             <span class="text-[9px] uppercase font-black text-emerald-900 tracking-widest block font-sans">CONFIRMED CONSULTATION SLOT</span>
             <div id="confirm-allocated-time" class="text-xl sm:text-2xl font-black text-emerald-900 mt-0.5 font-mono">07:00 PM</div>
             <p class="text-[9px] text-emerald-700 mt-0.5 font-sans font-medium">Please arrive 10 minutes prior to your allocated slot.</p>
@@ -345,51 +345,57 @@
             </div>
           </div>
 
-          <!-- Heavy Solid Bar -->
-          <div class="w-full h-1 bg-slate-800 my-2.5 rounded-full"></div>
+          <!-- Barcode Strip (Receipt Style) -->
+          <div class="receipt-barcode py-1 flex flex-col items-center justify-center my-1 text-slate-800">
+            <svg class="w-48 h-7" viewBox="0 0 190 30" fill="currentColor">
+              <rect x="0" y="0" width="2" height="28"/><rect x="4" y="0" width="1" height="28"/><rect x="7" y="0" width="3" height="28"/><rect x="12" y="0" width="2" height="28"/><rect x="16" y="0" width="1" height="28"/><rect x="19" y="0" width="4" height="28"/><rect x="25" y="0" width="1" height="28"/><rect x="28" y="0" width="2" height="28"/><rect x="32" y="0" width="3" height="28"/><rect x="37" y="0" width="1" height="28"/><rect x="40" y="0" width="2" height="28"/><rect x="44" y="0" width="4" height="28"/><rect x="50" y="0" width="1" height="28"/><rect x="53" y="0" width="3" height="28"/><rect x="58" y="0" width="2" height="28"/><rect x="62" y="0" width="1" height="28"/><rect x="65" y="0" width="3" height="28"/><rect x="70" y="0" width="2" height="28"/><rect x="74" y="0" width="4" height="28"/><rect x="80" y="0" width="1" height="28"/><rect x="83" y="0" width="2" height="28"/><rect x="87" y="0" width="3" height="28"/><rect x="92" y="0" width="1" height="28"/><rect x="95" y="0" width="4" height="28"/><rect x="101" y="0" width="2" height="28"/><rect x="105" y="0" width="1" height="28"/><rect x="108" y="0" width="3" height="28"/><rect x="113" y="0" width="2" height="28"/><rect x="117" y="0" width="1" height="28"/><rect x="120" y="0" width="4" height="28"/><rect x="126" y="0" width="2" height="28"/><rect x="130" y="0" width="1" height="28"/><rect x="133" y="0" width="3" height="28"/><rect x="138" y="0" width="2" height="28"/><rect x="142" y="0" width="4" height="28"/><rect x="148" y="0" width="1" height="28"/><rect x="151" y="0" width="2" height="28"/><rect x="155" y="0" width="3" height="28"/><rect x="160" y="0" width="1" height="28"/><rect x="163" y="0" width="4" height="28"/><rect x="169" y="0" width="2" height="28"/><rect x="173" y="0" width="1" height="28"/><rect x="176" y="0" width="3" height="28"/><rect x="181" y="0" width="2" height="28"/><rect x="185" y="0" width="4" height="28"/>
+            </svg>
+            <span class="text-[8px] font-mono tracking-widest text-slate-500 uppercase mt-0.5">AUTHENTICATED CLINIC VOUCHER</span>
+          </div>
+
+          <!-- Solid Divider Bar -->
+          <div class="w-full h-0.5 bg-slate-300 my-1 rounded-full"></div>
 
           <!-- EMR Verification Footer -->
-          <div class="text-center pt-1 space-y-1">
+          <div class="text-center pt-0.5 space-y-0.5">
             <p class="text-[9.5px] font-bold text-slate-700 font-sans flex items-center justify-center gap-1">
               <svg class="w-3.5 h-3.5 text-emerald-600 inline" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
               <span>Electronic Medical Record Verified</span>
             </p>
             <p class="text-[8.5px] text-slate-500 font-sans leading-tight">This official slip is electronically logged in Consultants Clinic EMR system.</p>
             <p class="text-[9px] font-mono text-slate-400 tracking-wider">Security Code: <span id="confirm-security-code" class="text-slate-600 font-bold">#SAQIB-001-18NOV-VERIFIED</span></p>
-            <p class="text-[8px] font-mono text-slate-400 uppercase pt-1">*** GET WELL SOON &bull; CONSULTANTS CLINIC ***</p>
+            <p class="text-[8px] font-mono text-slate-400 uppercase pt-0.5">*** GET WELL SOON &bull; CONSULTANTS CLINIC ***</p>
           </div>
 
         </div>
 
         <!-- Bottom Jagged / Zigzag Torn Edge -->
-        <div class="w-full overflow-hidden leading-none select-none text-white -mt-[1px]">
-          <svg class="w-full h-3 fill-current block" viewBox="0 0 320 12" preserveAspectRatio="none">
+        <div class="receipt-torn-edge -mt-[1px]">
+          <svg viewBox="0 0 320 12" preserveAspectRatio="none">
             <polygon points="0,0 8,12 16,0 24,12 32,0 40,12 48,0 56,12 64,0 72,12 80,0 88,12 96,0 104,12 112,0 120,12 128,0 136,12 144,0 152,12 160,0 168,12 176,0 184,12 192,0 200,12 208,0 216,12 224,0 232,12 240,0 248,12 256,0 264,12 272,0 280,12 288,0 296,12 304,0 312,12 320,0" />
           </svg>
         </div>
 
       </div>
 
-      <!-- Compact Action Buttons (Below thermal slip) -->
-      <div class="mt-3 flex items-center justify-between gap-2 px-1 print:hidden">
-        <a id="send-wa-confirm-btn" href="#" target="_blank" rel="noopener noreferrer" class="flex-1 py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
-          <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.664-.698c.969.584 1.961.949 3.018.949 3.203 0 5.768-2.587 5.768-5.767 0-3.18-2.565-5.767-5.768-5.767zm7.534 5.766c0 4.159-3.384 7.542-7.534 7.542-1.288 0-2.496-.327-3.568-.9l-4.463 1.171 1.191-4.354c-.66-1.127-1.042-2.439-1.042-3.834 0-4.159 3.384-7.542 7.534-7.542 4.15 0 7.534 3.383 7.534 7.542z"/></svg>
-          <span>WhatsApp</span>
-        </a>
-        <button type="button" data-action="print-slip" class="flex-1 py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-          <span>Print Slip</span>
+      <!-- Action Buttons Down Below: Print, Share, Close -->
+      <div class="receipt-modal-actions print:hidden">
+        <button type="button" data-action="print-slip" class="receipt-btn receipt-btn-print" aria-label="Print appointment slip">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4H7v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+          <span>Print</span>
         </button>
-        <button type="button" data-action="print-slip" class="flex-1 py-2 px-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-          <span>Save PDF</span>
+        <button type="button" data-action="share-slip" class="receipt-btn receipt-btn-share" aria-label="Share appointment slip">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+          <span>Share</span>
         </button>
-        <form method="dialog" class="shrink-0">
-          <button type="submit" class="py-2 px-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs transition cursor-pointer">
-            ✕ Close
-          </button>
-        </form>
+        <button type="button" data-action="close-slip" class="receipt-btn receipt-btn-close" aria-label="Close dialog">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          <span>Close</span>
+        </button>
       </div>
+
+    </div>
+  </dialog>
 
     </div>
   </dialog>
