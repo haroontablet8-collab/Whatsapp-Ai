@@ -4445,9 +4445,7 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
     async function renderDepartmentsSection() {
       const container = document.getElementById('departmentsListContainer');
       if (!container) return;
-      if (!STATE.departments || !STATE.departments.length) {
-        await loadClinicDepartments();
-      }
+      await loadClinicDepartments();
       const depts = STATE.departments || [];
       const countBadge = document.getElementById('departmentsCountBadge');
       if (countBadge) countBadge.textContent = String(depts.length);
