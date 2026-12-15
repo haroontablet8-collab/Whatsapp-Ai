@@ -606,3 +606,10 @@ textarea:focus-visible,
   max-width: calc(100vw - 3rem) !important;
 }
 
+.bg-teal-50 { background-color: #f0fdfa; }
+.text-teal-900 { color: #134e4a; }
+.border-teal-200 { border-color: #99f6e4; }
+.bg-emerald-200 { background-color: #a7f3d0; }
+.bg-slate-300 { background-color: #cbd5e1; }
+.bg-amber-600 { background-color: #d97706; }
+
