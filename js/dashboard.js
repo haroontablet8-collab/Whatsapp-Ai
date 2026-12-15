@@ -7023,6 +7023,7 @@ async function resolvePasswordResetRequest(reqId) {
     if (res.ok) {
       STATE.passwordResetRequests = (STATE.passwordResetRequests || []).map(r => r.id === reqId ? { ...r, status: 'resolved' } : r);
       renderPasswordResetNotifications();
+      document.getElementById('notifDropdownPanel')?.classList.add('hidden');
       showToast('Password reset notification marked handled', 'success');
     }
   } catch (e) {}
@@ -7032,12 +7033,14 @@ function openResetTargetCredentials(reqId, accountKeyOrUsername) {
   document.getElementById('notifDropdownPanel')?.classList.add('hidden');
   const navTeam = document.getElementById('nav-team');
   if (navTeam) navTeam.click();
-  if (typeof openEditMemberModal === 'function') {
-    const targetDoc = (STATE.doctors || []).find(d =>
-      String(d.username || '').toLowerCase() === String(accountKeyOrUsername || '').toLowerCase() ||
-      String(d.id || '').toLowerCase() === String(accountKeyOrUsername || '').toLowerCase()
-    );
-    if (targetDoc) openEditMemberModal('doctor', targetDoc.name || targetDoc.id);
+  const targetDoc = (STATE.doctors || []).find(d =>
+    String(d.username || '').toLowerCase() === String(accountKeyOrUsername || '').toLowerCase() ||
+    String(d.id || '').toLowerCase() === String(accountKeyOrUsername || '').toLowerCase()
+  );
+  if (targetDoc && typeof openAddDoctorModal === 'function') {
+    openAddDoctorModal(targetDoc.id || targetDoc.name);
+  } else if (targetDoc && typeof openEditMemberModal === 'function') {
+    openEditMemberModal('doctor', targetDoc.name || targetDoc.id);
   }
 }
 
@@ -7271,14 +7274,39 @@ function openResetTargetCredentials(reqId, accountKeyOrUsername) {
       if (!m) continue;
       const fn = ALLOWED_FNS[m[1]];
       if (typeof fn === 'function') {
+        const lockEl = el && el.tagName === 'FORM' ? (el.querySelector('button[type="submit"]') || el) : el;
+        if (lockEl && (lockEl.dataset.actionBusy === '1' || lockEl.disabled)) return;
         const parsedArgs = parseCallArgs(m[2], el, event);
-        fn.apply(el, parsedArgs);
+        const result = fn.apply(el, parsedArgs);
+        if (result && typeof result.then === 'function' && lockEl) {
+          lockEl.dataset.actionBusy = '1';
+          if ('disabled' in lockEl) lockEl.disabled = true;
+          lockEl.classList.add('opacity-60', 'pointer-events-none');
+          result.finally(() => {
+            delete lockEl.dataset.actionBusy;
+            if ('disabled' in lockEl) lockEl.disabled = false;
+            lockEl.classList.remove('opacity-60', 'pointer-events-none');
+          });
+        } else if (lockEl && lockEl.tagName === 'BUTTON' && !lockEl.id?.startsWith('nav-') && lockEl.id !== 'notifBellBtn') {
+          lockEl.dataset.actionBusy = '1';
+          setTimeout(() => { delete lockEl.dataset.actionBusy; }, 350);
+        }
       }
     }
   }
 
   ['click', 'change', 'input', 'submit'].forEach(evtName => {
     document.addEventListener(evtName, (event) => {
+      if (evtName === 'click') {
+        const notifPanel = document.getElementById('notifDropdownPanel');
+        const notifBell = document.getElementById('notifBellBtn');
+        if (notifPanel && !notifPanel.classList.contains('hidden')) {
+          const clickedInsideNotif = (notifBell && notifBell.contains(event.target)) || notifPanel.contains(event.target);
+          if (!clickedInsideNotif) {
+            notifPanel.classList.add('hidden');
+          }
+        }
+      }
       const attr = 'data-on' + evtName;
       const target = event.target && event.target.closest ? event.target.closest('[' + attr + ']') : null;
       if (!target) return;
@@ -7290,6 +7318,7 @@ function openResetTargetCredentials(reqId, accountKeyOrUsername) {
   // Keyboard Escape handler closes any visible modal cleanly
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
+    document.getElementById('notifDropdownPanel')?.classList.add('hidden');
     [
       ['bookingModal', closeBookingModal],
       ['addPatientModal', closeAddPatientModal],
@@ -7311,20 +7340,20 @@ function openResetTargetCredentials(reqId, accountKeyOrUsername) {
         closeFn();
       }
     });
-
-    const confirmPassword = document.getElementById('paModalPassword');
-    if (confirmPassword) {
-      confirmPassword.addEventListener('input', () => {
-        const val = confirmPassword.value.trim();
-        const errEl = document.getElementById('paModalPasswordError');
-        if (val.length > 0 && val.length < 8) {
-          if (errEl) errEl.classList.remove('hidden');
-          confirmPassword.classList.add('border-rose-500', 'ring-2', 'ring-rose-500/30');
-        } else {
-          if (errEl) errEl.classList.add('hidden');
-          confirmPassword.classList.remove('border-rose-500', 'ring-2', 'ring-rose-500/30');
-        }
-      });
-    }
   });
+
+  const confirmPassword = document.getElementById('paModalPassword');
+  if (confirmPassword) {
+    confirmPassword.addEventListener('input', () => {
+      const val = confirmPassword.value.trim();
+      const errEl = document.getElementById('paModalPasswordError');
+      if (val.length > 0 && val.length < 8) {
+        if (errEl) errEl.classList.remove('hidden');
+        confirmPassword.classList.add('border-rose-500', 'ring-2', 'ring-rose-500/30');
+      } else {
+        if (errEl) errEl.classList.add('hidden');
+        confirmPassword.classList.remove('border-rose-500', 'ring-2', 'ring-rose-500/30');
+      }
+    });
+  }
 })();
