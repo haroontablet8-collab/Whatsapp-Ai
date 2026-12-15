@@ -7306,7 +7306,11 @@ app.all(['/api/doctor-pa/:id/password', '/api/doctor/pas/:id/password', '/api/do
   }
 });
 
-app.all(['/api/doctor/pas/:id', '/api/doctor-pa/:id'], requireRole('doctor', 'superadmin', 'admin'), async (req, res) => {
+app.all(['/api/doctor/pas/:id', '/api/doctor-pa/:id'], requireRole('doctor', 'superadmin', 'admin'), async (req, res, next) => {
+  const reservedPaSubpaths = new Set(['status', 'qr', 'connect', 'disconnect', 'logout', 'chats', 'messages', 'send', 'settings', 'toggle', 'restart']);
+  if (req.path.startsWith('/api/doctor-pa/') && reservedPaSubpaths.has(String(req.params.id || '').toLowerCase())) {
+    return next();
+  }
   if (!['PUT', 'PATCH'].includes(req.method)) {
     return res.status(405).json({ error: 'Method not allowed' });
   }

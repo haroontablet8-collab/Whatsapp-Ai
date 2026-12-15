@@ -3,7 +3,7 @@
 /* Version: 5.0.0 (consultants-clinic-pwa-v5)        */
 /* ================================================= */
 
-const CACHE_NAME = 'consultants-clinic-pwa-v6';
+const CACHE_NAME = 'consultants-clinic-pwa-v7';
 const OFFLINE_URL = '/offline.html';
 
 // Precache ONLY non-clinical offline shell assets so stale clinical fees/schedules cannot linger offline

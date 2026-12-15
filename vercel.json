@@ -29,22 +29,6 @@
       "dest": "/robots.txt"
     },
     {
-      "src": "^/(?:login(?:\\.html)?)$",
-      "dest": "/login.html"
-    },
-    {
-      "src": "^/(?:preview(?:\\.html)?)$",
-      "dest": "/api/index.js"
-    },
-    {
-      "src": "^/api/(.*)$",
-      "dest": "/api/index.js"
-    },
-    {
-      "src": "^/(?!maintenance\\.html$|assets/|css/|js/).*$",
-      "dest": "/maintenance.html"
-    },
-    {
       "src": "^/(?:about(?:\\.html)?)$",
       "status": 301,
       "headers": { "Location": "/#about" }
@@ -88,7 +72,7 @@
       "dest": "/index.html"
     },
     {
-      "src": "^/(?:dashboard|simple-dashboard|portal)(?:\\.html)?$",
+      "src": "^/(?:dashboard|simple-dashboard|portal|preview)(?:\\.html)?$",
       "dest": "/api/index.js"
     },
     {
