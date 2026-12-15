@@ -37,7 +37,7 @@ svg {
   --color-accent: #e07a5f;
   --color-accent-crimson: #c5221f;
   --color-secondary: #d8e2dc;
-  --color-bg: #fdfbf7;
+  --color-bg: #ffffff;
   --color-surface: #ffffff;
   --color-border: #e2e8f0;
 }
@@ -612,4 +612,6 @@ textarea:focus-visible,
 .bg-emerald-200 { background-color: #a7f3d0; }
 .bg-slate-300 { background-color: #cbd5e1; }
 .bg-amber-600 { background-color: #d97706; }
+.bg-background { background-color: #ffffff !important; }
+.glow-orb-accent { display: none !important; }
 
