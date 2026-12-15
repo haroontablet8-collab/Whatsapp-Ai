@@ -81,13 +81,6 @@
 
 window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-origin' });
 
-// TEMPORARY_QA_TEST_BUG: Remove after verifying Incident & Error Logs
-if (window.location.search.includes('qa_test_error=1')) {
-  setTimeout(() => {
-    throw new Error('Intentional QA test frontend JS error');
-  }, 400);
-}
-
     /* Universal HTML Escaping to prevent Zero-Click Stored XSS */
     function escapeHtml(str) {
       return String(str ?? '')

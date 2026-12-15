@@ -991,16 +991,16 @@ const CSRF_EXEMPT_PATHS = new Set([
 app.use('/api', (req, res, next) => {
   if (req.path === '/client-errors' || req.path.startsWith('/admin/error-logs')) return next();
   const origJson = res.json.bind(res);
-  let logged500 = false;
   res.json = function(body) {
-    if (res.statusCode >= 500 && !logged500) {
-      logged500 = true;
+    if (res.statusCode >= 500 && !res.locals.__errorLogged) {
+      res.locals.__errorLogged = true;
+      const errPath = String(req.originalUrl || req.url || `/api${req.path}`).slice(0, 200);
       const errMsg = (body && (body.error || body.message)) ? String(body.error || body.message) : `HTTP ${res.statusCode}`;
       logSystemError(
         'BACKEND_500',
-        `API ${req.method} /api${req.path} failed (${res.statusCode})`,
+        `API ${req.method} ${errPath} failed (${res.statusCode})`,
         errMsg.slice(0, 500),
-        { method: req.method, path: `/api${req.path}`, status: res.statusCode, user: req.authUser?.username || 'anonymous' },
+        { method: req.method, path: errPath, status: res.statusCode, user: req.authUser?.username || 'anonymous' },
         'ERROR'
       ).catch(() => {});
     }
@@ -9573,11 +9573,6 @@ app.post('/api/client-errors', async (req, res) => {
   }
 });
 
-// TEMPORARY_QA_TEST_BUG: Remove after verifying Incident & Error Logs
-app.get('/api/debug/test-error', requireRole('superadmin'), (req, res, next) => {
-  next(new Error('Intentional QA test backend crash (500)'));
-});
-
 // ==================================================
 // AI GUARDRAILS & PROMPT INJECTION CONFIGURATION API
 // ==================================================
@@ -9749,7 +9744,8 @@ app.use(async (err, req, res, next) => {
   if (res.headersSent) return next(err);
   const status = Number(err && (err.status || err.statusCode)) || 500;
   const safeMsg = (err && err.message) ? String(err.message).slice(0, 500) : 'Unhandled server error';
-  if (status >= 500) {
+  if (status >= 500 && !res.locals.__errorLogged) {
+    res.locals.__errorLogged = true;
     await logSystemError(
       'BACKEND_500',
       `Unhandled ${req.method} ${req.originalUrl || req.url}`,
