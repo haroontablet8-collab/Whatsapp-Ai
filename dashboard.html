@@ -2459,6 +2459,28 @@
   <!-- ========================================== -->
   <!-- MODAL: APPOINTMENT STATUS / RESCHEDULE     -->
   <!-- ========================================== -->
+  <!-- MODAL: ALL DOCTORS TIME SLOT BREAKDOWN -->
+  <div id="allModeSlotModal" data-onclick="if (event.target === this) closeAllModeSlotModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
+    <div class="bg-white rounded-2xl max-w-md w-full my-4 sm:my-8 max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 shrink-0 bg-white sticky top-0 z-20">
+        <div>
+          <h3 id="allSlotModalTitle" class="font-bold text-slate-900 text-sm sm:text-base">Doctors at This Time</h3>
+          <p id="allSlotModalSubtitle" class="text-xs text-blue-600 font-semibold"></p>
+        </div>
+        <button type="button" data-onclick="closeAllModeSlotModal()" aria-label="Close" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition font-bold text-sm shrink-0">✕</button>
+      </div>
+      <div id="allSlotModalBody" class="p-4 overflow-y-auto flex-1 space-y-2.5 text-xs"></div>
+      <div class="px-4 py-3 border-t border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
+        <button type="button" id="allSlotModalBookBtn" data-onclick="bookFromAllModeSlotModal()" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition">
+          + Book Appointment
+        </button>
+        <button type="button" data-onclick="closeAllModeSlotModal()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-xs">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div id="appointmentActionModal" data-onclick="if (event.target === this) closeAppointmentActionModal()" style="background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); z-index: 9999;" class="fixed inset-0 flex items-start justify-center p-3 sm:p-6 overflow-y-auto hidden">
     <div class="bg-white rounded-2xl max-w-md w-full my-4 sm:my-8 max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden relative">
       <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 shrink-0 bg-white sticky top-0 z-20">

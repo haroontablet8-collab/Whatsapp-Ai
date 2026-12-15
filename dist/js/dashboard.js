@@ -334,15 +334,18 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
       const docs = uniqueDocs.length ? uniqueDocs : (STATE.currentDoctor ? [{ name: STATE.currentDoctor }] : []);
       const schedSel = document.getElementById('scheduleDoctorFilter');
       if (schedSel) {
+        const canFilterDocs = ['superadmin', 'admin'].includes(STATE.role);
         const prev = STATE.currentDoctor || (docs[0] && docs[0].name) || '';
-        schedSel.innerHTML = docs.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
-        if (docs.some(d => d.name === prev)) {
+        const allOpt = canFilterDocs ? '<option value="ALL">All</option>' : '';
+        schedSel.innerHTML = allOpt + docs.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
+        if (canFilterDocs && prev === 'ALL') {
+          schedSel.value = 'ALL';
+        } else if (docs.some(d => d.name === prev)) {
           schedSel.value = prev;
         } else if (docs.length > 0) {
           STATE.currentDoctor = docs[0].name;
           schedSel.value = docs[0].name;
         }
-        const canFilterDocs = ['superadmin', 'admin'].includes(STATE.role);
         schedSel.style.display = canFilterDocs ? 'inline-block' : 'none';
         schedSel.classList.toggle('hidden', !canFilterDocs);
       }
@@ -359,7 +362,9 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
     function onChangeScheduleDoctor(docName) {
       STATE.currentDoctor = docName;
       renderSlotsGrid();
-      renderSettingsClinicHours();
+      if (docName !== 'ALL') {
+        renderSettingsClinicHours();
+      }
     }
 
     function toggleMobileSidebar(forceOpen) {
@@ -1509,12 +1514,225 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
       `).join('');
     }
 
+    function renderAllDoctorsSlotsGrid(container, blockedList) {
+      const uniqueDocs = [];
+      const seenDoc = new Set();
+      (STATE.doctors || []).forEach(d => {
+        const n = (d && d.name ? d.name : '').trim();
+        if (n && !seenDoc.has(n.toLowerCase())) {
+          seenDoc.add(n.toLowerCase());
+          uniqueDocs.push(d);
+        }
+      });
+
+      const allDayApts = (appointments || []).filter(a =>
+        a && a.date === STATE.selectedDate && a.status !== 'cancelled'
+      );
+
+      const allSlotsMap = new Map();
+      let firstOpenConfig = null;
+      uniqueDocs.forEach(d => {
+        const isDocFullDayBlocked = blockedList.some(b =>
+          b.date === STATE.selectedDate &&
+          b.fullDay &&
+          (b.doctorName === 'ALL' || slotDoctorMatch(b.doctorName, d.name))
+        );
+        if (isDocFullDayBlocked) return;
+        const res = generateSlotTimes(STATE.selectedDate, d.name);
+        if (!res.isClosed) {
+          if (!firstOpenConfig) firstOpenConfig = res.dayConfig;
+          (res.slots || []).forEach(s => {
+            const norm = normalize12h(s.time);
+            if (!allSlotsMap.has(norm)) {
+              const mins = parseTimeToMinutes(s.time);
+              allSlotsMap.set(norm, {
+                time: s.time,
+                shift: s.shift,
+                mins: mins !== null ? mins : 9999
+              });
+            }
+          });
+        }
+      });
+
+      // Ensure every booked appointment on this date appears even if outside standard hours
+      allDayApts.forEach(a => {
+        const norm = normalize12h(a.time || '');
+        if (norm && !allSlotsMap.has(norm)) {
+          const mins = parseTimeToMinutes(a.time);
+          allSlotsMap.set(norm, {
+            time: a.time,
+            shift: (mins !== null && mins >= 17 * 60) ? 'evening' : 'day',
+            mins: mins !== null ? mins : 9999
+          });
+        }
+      });
+
+      const sortedSlots = Array.from(allSlotsMap.entries())
+        .sort((a, b) => a[1].mins - b[1].mins);
+
+      const bookedText = document.getElementById('bookedCountText');
+      if (sortedSlots.length === 0) {
+        updateShiftBadges(null, true);
+        if (bookedText) bookedText.textContent = '0 booked';
+        container.innerHTML = `
+          <div class="col-span-full py-12 px-6 bg-slate-50 border-2 border-dashed border-slate-200 rounded-3xl text-center space-y-3">
+            <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center mx-auto text-xl font-bold">📅</div>
+            <div>
+              <h4 class="text-base font-bold text-slate-800">No Slots Open on ${STATE.selectedDate}</h4>
+              <p class="text-xs text-slate-500 max-w-md mx-auto mt-1">No doctors have open consultation slots or appointments on this date.</p>
+            </div>
+            <div class="flex items-center justify-center gap-2 pt-1">
+              <button data-onclick="goToNextOpenDay()" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 transition">Jump to Next Open Day</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      updateShiftBadges(firstOpenConfig || { isOpen: true, start: '07:00 PM', end: '09:00 PM' }, false);
+
+      let bookedCount = 0;
+      container.innerHTML = sortedSlots.map(([slotNorm, slotObj], idx) => {
+        const slotApts = allDayApts.filter(a => normalize12h(a.time) === slotNorm);
+        bookedCount += slotApts.length;
+
+        const docSet = new Set();
+        slotApts.forEach(a => {
+          docSet.add((a.doctorName || 'Consultant').trim().toLowerCase());
+        });
+        const doctorCount = docSet.size;
+        const safeTimeAttr = escapeHtml(slotObj.time).replace(/'/g, '&#39;');
+
+        if (doctorCount > 0) {
+          const isMulti = doctorCount > 1;
+          const cardTheme = isMulti
+            ? 'bg-blue-50 border-blue-300 text-blue-950'
+            : 'bg-emerald-50 border-emerald-200 text-emerald-950';
+          const dotColor = isMulti ? 'bg-blue-600' : 'bg-emerald-500';
+          const docLabel = doctorCount === 1 ? '1 doctor' : `${doctorCount} doctors`;
+          return `
+            <div data-onclick="openAllModeSlotModal('${safeTimeAttr}')" class="slot-card ${cardTheme} rounded-2xl p-4 border shadow-xs cursor-pointer hover:shadow-md hover:-translate-y-0.5 transition min-h-[76px] flex flex-col justify-between">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-sm font-bold tnum">${escapeHtml(slotObj.time)}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/80 border border-slate-200 text-slate-700">${docLabel}</span>
+              </div>
+              <div class="flex items-center gap-1.5 mt-2">
+                <span class="w-2 h-2 rounded-full ${dotColor} shrink-0"></span>
+                <span class="text-[11px] font-bold uppercase tracking-wide opacity-80">Click to view</span>
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div data-onclick="openAllModeSlotModal('${safeTimeAttr}')" class="slot-card bg-white rounded-2xl p-4 border border-slate-200 hover:border-blue-500 hover:-translate-y-0.5 hover:shadow-md cursor-pointer group transition-fluid slot-stagger min-h-[76px] flex flex-col justify-between" style="--i: ${idx}; animation-delay: calc(var(--i, 0) * 16ms);">
+            <div class="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition-colors tnum">${escapeHtml(slotObj.time)}</div>
+            <div class="text-xs text-slate-400 mt-1 flex items-center justify-between">
+              <span class="font-medium text-slate-500">0 doctors</span>
+              ${slotObj.shift === 'evening' ? '<span class="text-[9px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-1.5 py-0.5 rounded tnum optical-center">7-9 PM</span>' : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (bookedText) bookedText.textContent = `${bookedCount} booked`;
+    }
+
+    function openAllModeSlotModal(timeStr) {
+      const modal = document.getElementById('allModeSlotModal');
+      const titleEl = document.getElementById('allSlotModalTitle');
+      const subEl = document.getElementById('allSlotModalSubtitle');
+      const bodyEl = document.getElementById('allSlotModalBody');
+      if (!modal || !bodyEl) return;
+
+      STATE._allModeActiveTime = timeStr;
+      const targetNorm = normalize12h(timeStr);
+      const slotApts = (appointments || []).filter(a =>
+        a && a.date === STATE.selectedDate &&
+        a.status !== 'cancelled' &&
+        normalize12h(a.time) === targetNorm
+      );
+
+      const groupedByDoc = new Map();
+      slotApts.forEach(apt => {
+        const docName = (apt.doctorName || 'Consultant').trim();
+        const key = docName.toLowerCase();
+        if (!groupedByDoc.has(key)) {
+          groupedByDoc.set(key, { doctorName: docName, items: [] });
+        }
+        groupedByDoc.get(key).items.push(apt);
+      });
+
+      const docCount = groupedByDoc.size;
+      if (titleEl) titleEl.textContent = `${timeStr} · ${STATE.selectedDate}`;
+      if (subEl) {
+        subEl.textContent = docCount === 0
+          ? 'No doctors have an appointment at this time'
+          : (docCount === 1
+            ? '1 doctor has an appointment at this time'
+            : `${docCount} doctors have appointments at this time`);
+      }
+
+      if (docCount === 0) {
+        bodyEl.innerHTML = `
+          <div class="py-6 text-center text-slate-500 space-y-2">
+            <p class="font-semibold text-slate-700">No appointments booked for ${escapeHtml(timeStr)}.</p>
+            <p class="text-[11px] text-slate-400">Click "+ Book Appointment" below to schedule a patient for any doctor.</p>
+          </div>
+        `;
+      } else {
+        bodyEl.innerHTML = Array.from(groupedByDoc.values()).map(group => `
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-900 text-sm">${escapeHtml(group.doctorName)}</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">${group.items.length} appt${group.items.length > 1 ? 's' : ''}</span>
+            </div>
+            <div class="space-y-1.5">
+              ${group.items.map(apt => `
+                <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-slate-200">
+                  <div class="min-w-0">
+                    <p class="font-semibold text-slate-800 truncate">${escapeHtml(apt.patientName || 'Patient')}</p>
+                    <p class="text-[10px] text-slate-500 uppercase font-bold">${escapeHtml((apt.status || 'confirmed').replace(/_/g, ' '))}${apt.queueToken ? ` · #${escapeHtml(apt.queueToken)}` : ''}</p>
+                  </div>
+                  <button type="button" data-onclick="openAppointmentFromAllModal('${escapeHtml(apt.id)}')" class="shrink-0 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-[11px] border border-blue-200">
+                    Manage
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeAllModeSlotModal() {
+      const modal = document.getElementById('allModeSlotModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function openAppointmentFromAllModal(aptId) {
+      closeAllModeSlotModal();
+      openAppointmentActionModal(aptId);
+    }
+
+    function bookFromAllModeSlotModal() {
+      const timeStr = STATE._allModeActiveTime || 'Custom Time';
+      closeAllModeSlotModal();
+      openSlotBooking(timeStr, timeStr === 'Custom Time');
+    }
+
     function renderSlotsGrid() {
       const container = document.getElementById('slotsContainer');
       if (!container) return;
 
       try {
         const blockedList = STATE.blockedSlots || [];
+        if (STATE.currentDoctor === 'ALL') {
+          return renderAllDoctorsSlotsGrid(container, blockedList);
+        }
         const dayOffBlock = blockedList.find(b =>
           b.date === STATE.selectedDate &&
           b.fullDay &&
@@ -1676,7 +1894,30 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
     }
 
     function goToNextOpenDay() {
-      const docHours = getDoctorClinicHours(STATE.currentDoctor);
+      if (STATE.currentDoctor === 'ALL') {
+        let cur = new Date(STATE.selectedDate + 'T12:00:00');
+        for (let i = 1; i <= 7; i++) {
+          cur.setDate(cur.getDate() + 1);
+          const dayName = DAYS_OF_WEEK[cur.getDay()];
+          const anyOpen = (STATE.doctors || []).some(d => {
+            const h = getDoctorClinicHours(d.name);
+            return h[dayName] && h[dayName].isOpen;
+          });
+          if (anyOpen) {
+            STATE.selectedDate = cur.toISOString().split('T')[0];
+            updateDateSubtitle();
+            renderSlotsGrid();
+            showToast(`Navigated to next open clinic day: ${FULL_DAY_NAMES[dayName]} (${STATE.selectedDate})`, '');
+            return;
+          }
+        }
+        showToast('No open consultation days found in schedule', '');
+        return;
+      }
+      const targetHoursDoc = STATE.currentDoctor === 'ALL'
+        ? ((STATE.doctors && STATE.doctors[0] && STATE.doctors[0].name) || 'Consultant')
+        : STATE.currentDoctor;
+      const docHours = getDoctorClinicHours(targetHoursDoc);
       let cur = new Date(STATE.selectedDate + 'T12:00:00');
       for (let i = 1; i <= 7; i++) {
         cur.setDate(cur.getDate() + 1);
@@ -1695,7 +1936,10 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
     async function enableEmergencyHoursToday() {
       const d = new Date(STATE.selectedDate + 'T12:00:00');
       const dayName = DAYS_OF_WEEK[d.getDay()];
-      const docHours = getDoctorClinicHours(STATE.currentDoctor);
+      const targetHoursDoc = STATE.currentDoctor === 'ALL'
+        ? ((STATE.doctors && STATE.doctors[0] && STATE.doctors[0].name) || 'Consultant')
+        : STATE.currentDoctor;
+      const docHours = getDoctorClinicHours(targetHoursDoc);
       docHours[dayName] = {
         isOpen: true,
         start: '10:00 AM',
@@ -1843,10 +2087,11 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
 
       populateModalAppointmentTypes();
 
-      const docs = STATE.doctors.length ? STATE.doctors : (STATE.currentDoctor ? [{ name: STATE.currentDoctor }] : []);
+      const docs = STATE.doctors.length ? STATE.doctors : (STATE.currentDoctor && STATE.currentDoctor !== 'ALL' ? [{ name: STATE.currentDoctor }] : []);
+      const defaultSelectedDoc = STATE.currentDoctor === 'ALL' ? (docs[0]?.name || '') : STATE.currentDoctor;
       const selectedDoc = (STATE.role === 'doctor')
-        ? (STATE.currentDoctor || STATE.userName)
-        : (overrideDoctor || STATE.currentDoctor || docs[0].name);
+        ? (defaultSelectedDoc || STATE.userName)
+        : (overrideDoctor || defaultSelectedDoc || docs[0]?.name || '');
 
       if (docSelect) {
         docSelect.innerHTML = docs.map(d => `<option value="${d.name}">${d.name}</option>`).join('');
@@ -3255,8 +3500,8 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
         const n = (d.name || '').trim();
         if (n && !seen.has(n)) { seen.add(n); uniqueDocs.push(d); }
       });
-      const docs = uniqueDocs.length ? uniqueDocs : (STATE.currentDoctor ? [{ name: STATE.currentDoctor }] : []);
-      const targetDoc = defaultDoc || STATE.currentDoctor || docs[0]?.name || 'Consultant';
+      const docs = uniqueDocs.length ? uniqueDocs : (STATE.currentDoctor && STATE.currentDoctor !== 'ALL' ? [{ name: STATE.currentDoctor }] : []);
+      const targetDoc = defaultDoc || (STATE.currentDoctor === 'ALL' ? docs[0]?.name : STATE.currentDoctor) || docs[0]?.name || 'Consultant';
 
       if (sel) {
         if (STATE.role === 'doctor') {
@@ -6053,7 +6298,10 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
       const container = document.getElementById('settingsClinicHoursContainer');
       if (!container) return;
 
-      const docHours = getDoctorClinicHours(STATE.currentDoctor);
+      const targetHoursDoc = STATE.currentDoctor === 'ALL'
+        ? ((STATE.doctors && STATE.doctors[0] && STATE.doctors[0].name) || 'Consultant')
+        : STATE.currentDoctor;
+      const docHours = getDoctorClinicHours(targetHoursDoc);
       const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
       container.innerHTML = days.map(day => {
@@ -7112,6 +7360,11 @@ function openResetTargetCredentials(reqId, accountKeyOrUsername) {
     onCustomDatePick,
     openScheduleDatePicker,
     onChangeScheduleDoctor,
+    openAllModeSlotModal,
+    closeAllModeSlotModal,
+    openAppointmentFromAllModal,
+    bookFromAllModeSlotModal,
+    openAppointmentActionModal,
     openSlotBooking,
     openSlotBookingWithOrigin,
     openBlockSlotModal,
