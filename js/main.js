@@ -1415,4 +1415,13 @@ async function syncPublicDoctorsDirectory() {
 
 document.addEventListener('DOMContentLoaded', () => {
   syncPublicDoctorsDirectory();
+  setTimeout(() => {
+    try {
+      let cleanPath = window.location.pathname.replace(/\.html$/i, '') || '/';
+      if (cleanPath === '/index') cleanPath = '/';
+      if (window.location.pathname !== cleanPath || window.location.search) {
+        window.history.replaceState(null, '', cleanPath + (window.location.hash || ''));
+      }
+    } catch (e) {}
+  }, 150);
 });
