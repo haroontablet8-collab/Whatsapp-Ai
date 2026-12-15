@@ -982,9 +982,32 @@ const CSRF_EXEMPT_PATHS = new Set([
   '/api/appointments',
   '/api/appointments/cancel',
   '/api/doctor-applications',
+  '/api/client-errors',
   '/api/webhook',
   '/api/meta-webhook'
 ]);
+
+// Automatic 5xx API response logger into Incident & Error Logs
+app.use('/api', (req, res, next) => {
+  if (req.path === '/client-errors' || req.path.startsWith('/admin/error-logs')) return next();
+  const origJson = res.json.bind(res);
+  let logged500 = false;
+  res.json = function(body) {
+    if (res.statusCode >= 500 && !logged500) {
+      logged500 = true;
+      const errMsg = (body && (body.error || body.message)) ? String(body.error || body.message) : `HTTP ${res.statusCode}`;
+      logSystemError(
+        'BACKEND_500',
+        `API ${req.method} /api${req.path} failed (${res.statusCode})`,
+        errMsg.slice(0, 500),
+        { method: req.method, path: `/api${req.path}`, status: res.statusCode, user: req.authUser?.username || 'anonymous' },
+        'ERROR'
+      ).catch(() => {});
+    }
+    return origJson(body);
+  };
+  next();
+});
 
 app.use('/api', (req, res, next) => {
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
@@ -9508,6 +9531,53 @@ app.post('/api/admin/error-logs/clear', requireRole('superadmin', 'admin'), asyn
   }
 });
 
+// Rate-limited frontend JS / API failure telemetry endpoint
+const CLIENT_ERROR_RATE_MAP = new Map();
+app.post('/api/client-errors', async (req, res) => {
+  try {
+    const ip = getClientIp(req);
+    const now = Date.now();
+    const entry = CLIENT_ERROR_RATE_MAP.get(ip) || { count: 0, resetAt: now + 60000 };
+    if (now > entry.resetAt) {
+      entry.count = 0;
+      entry.resetAt = now + 60000;
+    }
+    entry.count += 1;
+    CLIENT_ERROR_RATE_MAP.set(ip, entry);
+    if (CLIENT_ERROR_RATE_MAP.size > 500) {
+      for (const [k, v] of CLIENT_ERROR_RATE_MAP) {
+        if (now > v.resetAt) CLIENT_ERROR_RATE_MAP.delete(k);
+      }
+    }
+    if (entry.count > 15) {
+      return res.status(429).json({ error: 'Too many error reports' });
+    }
+
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const message = String(body.message || '').trim().slice(0, 400);
+    if (!message) return res.status(400).json({ error: 'Missing error message' });
+
+    const source = String(body.source || 'frontend').trim().slice(0, 40);
+    const url = String(body.url || '').trim().slice(0, 250);
+    const stack = String(body.stack || '').trim().slice(0, 800);
+    const status = Number(body.status) || 0;
+    const category = status >= 500 ? 'API_FAILURE' : 'FRONTEND_JS';
+    const title = status >= 500
+      ? `Client observed API ${status} (${source})`
+      : `Frontend JS Error (${source})`;
+
+    await logSystemError(category, title, message, { source, url, status, stack, ip }, 'ERROR');
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// TEMPORARY_QA_TEST_BUG: Remove after verifying Incident & Error Logs
+app.get('/api/debug/test-error', requireRole('superadmin'), (req, res, next) => {
+  next(new Error('Intentional QA test backend crash (500)'));
+});
+
 // ==================================================
 // AI GUARDRAILS & PROMPT INJECTION CONFIGURATION API
 // ==================================================
@@ -9673,6 +9743,28 @@ function get404HtmlContent() {
 </body>
 </html>`;
 }
+
+// Global Express unhandled error catcher (4-arg middleware)
+app.use(async (err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = Number(err && (err.status || err.statusCode)) || 500;
+  const safeMsg = (err && err.message) ? String(err.message).slice(0, 500) : 'Unhandled server error';
+  if (status >= 500) {
+    await logSystemError(
+      'BACKEND_500',
+      `Unhandled ${req.method} ${req.originalUrl || req.url}`,
+      safeMsg,
+      {
+        method: req.method,
+        path: String(req.originalUrl || req.url || '').slice(0, 200),
+        status,
+        stack: err && err.stack ? String(err.stack).slice(0, 800) : ''
+      },
+      'CRITICAL'
+    );
+  }
+  return res.status(status).json({ error: safeMsg });
+});
 
 app.use((req, res) => {
   if (req.accepts('html')) {

@@ -3,6 +3,72 @@
  * www.consultantsclinic.pk
  */
 
+(function initPublicErrorReporter() {
+  if (typeof window === 'undefined') return;
+  const origFetch = window.fetch ? window.fetch.bind(window) : null;
+  let lastKey = '';
+  let lastAt = 0;
+
+  function reportPublicError(payload) {
+    if (!origFetch) return;
+    try {
+      const msg = String(payload && payload.message || '').slice(0, 400);
+      if (!msg) return;
+      const key = `${payload.status || 0}:${msg}`;
+      const now = Date.now();
+      if (key === lastKey && now - lastAt < 5000) return;
+      lastKey = key;
+      lastAt = now;
+      origFetch('/api/client-errors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source: payload.source || 'public-site',
+          message: msg,
+          stack: String(payload.stack || '').slice(0, 800),
+          url: String(window.location.pathname || '/').slice(0, 250),
+          status: Number(payload.status) || 0
+        }),
+        keepalive: true
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  window.addEventListener('error', (event) => {
+    reportPublicError({
+      source: 'public-js',
+      message: event.message || 'Uncaught script error',
+      stack: event.error && event.error.stack ? event.error.stack : `${event.filename || ''}:${event.lineno || 0}:${event.colno || 0}`
+    });
+  });
+
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason;
+    reportPublicError({
+      source: 'public-promise',
+      message: reason && reason.message ? reason.message : String(reason || 'Unhandled promise rejection'),
+      stack: reason && reason.stack ? reason.stack : ''
+    });
+  });
+
+  if (origFetch) {
+    window.fetch = function(input, init) {
+      const urlStr = typeof input === 'string' ? input : (input && input.url) || '';
+      const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+      return origFetch(input, init).then((res) => {
+        if (res && res.status >= 500 && !urlStr.includes('/api/client-errors')) {
+          reportPublicError({
+            source: 'public-fetch',
+            message: `HTTP ${res.status} on ${method} ${urlStr}`,
+            status: res.status
+          });
+        }
+        return res;
+      });
+    };
+  }
+})();
+
 document.addEventListener('DOMContentLoaded', () => {
   // 1. Mobile Menu Toggle
   const menuToggle = document.querySelector('[data-menu-toggle]');

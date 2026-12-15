@@ -20,8 +20,9 @@ async function runDailyHealthCheck() {
   console.log(`==================================================\n`);
 
   // 1. Check Public Website
+  const baseUrl = process.env.HEALTHCHECK_BASE_URL || 'https://www.consultantsclinic.pk';
   try {
-    const res = await fetch('https://consultants-clinic.vercel.app/', { redirect: 'manual' });
+    const res = await fetch(`${baseUrl}/`, { redirect: 'manual' });
     if (res.status === 200) {
       report.checks.publicWebsite = { ok: true, status: 200 };
       console.log('✅ 1. Public Website: Online (HTTP 200)');
@@ -36,13 +37,13 @@ async function runDailyHealthCheck() {
 
   // 2. Check Doctor Portal & Auth
   try {
-    const resAuth = await fetch('https://consultants-clinic.vercel.app/auth');
-    const resDash = await fetch('https://consultants-clinic.vercel.app/dashboard', { redirect: 'manual' });
+    const resAuth = await fetch(`${baseUrl}/login`, { redirect: 'manual' });
+    const resDash = await fetch(`${baseUrl}/dashboard`, { redirect: 'manual' });
     if (resAuth.status === 200 && resDash.status === 302) {
       report.checks.doctorPortal = { ok: true, authStatus: 200, dashProtected: 302 };
-      console.log('✅ 2. Doctor Portal: Active & Protected (Auth HTTP 200, Gate 302)');
+      console.log('✅ 2. Doctor Portal: Active & Protected (Login HTTP 200, Gate 302)');
     } else {
-      throw new Error(`Auth returned ${resAuth.status}, Dashboard returned ${resDash.status}`);
+      throw new Error(`Login returned ${resAuth.status}, Dashboard returned ${resDash.status}`);
     }
   } catch (err) {
     report.checks.doctorPortal = { ok: false, error: err.message };

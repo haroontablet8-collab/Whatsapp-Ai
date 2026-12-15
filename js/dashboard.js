@@ -8,6 +8,49 @@
   }
 
   const origFetch = window.fetch.bind(window);
+  let lastReportedKey = '';
+  let lastReportedAt = 0;
+  function reportClientError(payload) {
+    try {
+      const msg = String(payload && payload.message || '').slice(0, 400);
+      if (!msg) return;
+      const key = `${payload.status || 0}:${msg}`;
+      const now = Date.now();
+      if (key === lastReportedKey && now - lastReportedAt < 5000) return;
+      lastReportedKey = key;
+      lastReportedAt = now;
+      origFetch('/api/client-errors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source: payload.source || 'dashboard',
+          message: msg,
+          stack: String(payload.stack || '').slice(0, 800),
+          url: String(payload.url || window.location.pathname).slice(0, 250),
+          status: Number(payload.status) || 0
+        }),
+        keepalive: true
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
+  window.addEventListener('error', (event) => {
+    reportClientError({
+      source: 'dashboard-js',
+      message: event.message || 'Uncaught script error',
+      stack: event.error && event.error.stack ? event.error.stack : `${event.filename || ''}:${event.lineno || 0}:${event.colno || 0}`
+    });
+  });
+
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason;
+    reportClientError({
+      source: 'dashboard-promise',
+      message: reason && reason.message ? reason.message : String(reason || 'Unhandled promise rejection'),
+      stack: reason && reason.stack ? reason.stack : ''
+    });
+  });
+
   window.fetch = function(input, init) {
     const reqInit = init ? { ...init } : {};
     const urlStr = typeof input === 'string' ? input : (input && input.url) || '';
@@ -23,11 +66,27 @@
       reqInit.headers = headers;
       if (!reqInit.credentials) reqInit.credentials = 'same-origin';
     }
-    return origFetch(input, reqInit);
+    return origFetch(input, reqInit).then((res) => {
+      if (res && res.status >= 500 && !urlStr.includes('/api/client-errors')) {
+        reportClientError({
+          source: 'dashboard-fetch',
+          message: `HTTP ${res.status} on ${method} ${urlStr}`,
+          status: res.status
+        });
+      }
+      return res;
+    });
   };
 })();
 
 window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-origin' });
+
+// TEMPORARY_QA_TEST_BUG: Remove after verifying Incident & Error Logs
+if (window.location.search.includes('qa_test_error=1')) {
+  setTimeout(() => {
+    throw new Error('Intentional QA test frontend JS error');
+  }, 400);
+}
 
     /* Universal HTML Escaping to prevent Zero-Click Stored XSS */
     function escapeHtml(str) {
