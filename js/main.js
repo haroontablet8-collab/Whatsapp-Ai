@@ -1318,6 +1318,49 @@ async function syncPublicDoctorsDirectory() {
               posterBtn.setAttribute('data-doctor-phone', phone);
             }
           }
+
+          // Sync updated doctor portfolio fields (photo, brochure, qualifications, hospital, timings, bio) to static card
+          if (doc.cardImage) {
+            const cardImg = art.querySelector('img');
+            if (cardImg && cardImg.getAttribute('src') !== doc.cardImage) {
+              cardImg.setAttribute('src', doc.cardImage);
+            }
+          }
+          if (h3 && doc.name) h3.textContent = doc.name;
+          const specBadge = art.querySelector('.badge-specialty');
+          if (specBadge && (doc.department || doc.specialty)) {
+            specBadge.textContent = doc.department || doc.specialty;
+          }
+          const hospBadge = art.querySelector('.badge-hospital');
+          if (hospBadge && doc.hospital) hospBadge.textContent = doc.hospital;
+          const topHospPill = art.querySelector('.aspect-\\[4\\/5\\] > .absolute.top-3.right-3');
+          if (topHospPill && doc.hospital) topHospPill.textContent = doc.hospital;
+          const qualEl = art.querySelector('p.text-accent');
+          if (qualEl && doc.qualifications) qualEl.textContent = doc.qualifications;
+          const desigEl = art.querySelector('p.text-xs.font-semibold');
+          if (desigEl && (doc.designation || doc.department || doc.specialty)) {
+            desigEl.textContent = doc.designation || doc.department || doc.specialty;
+          }
+          const bioEl = art.querySelector('p.line-clamp-3');
+          if (bioEl && doc.about) bioEl.textContent = doc.about;
+          if (doc.timings) {
+            const timingRows = art.querySelectorAll('.doctor-dropdown-menu .flex.justify-between');
+            timingRows.forEach(row => {
+              if (row.textContent.includes('Timings:')) {
+                const valEl = row.querySelector('.font-bold');
+                if (valEl) valEl.textContent = doc.timings;
+              }
+            });
+          }
+          const openPosterBtn = art.querySelector('[data-action="open-poster"]');
+          if (openPosterBtn) {
+            if (doc.posterImage) openPosterBtn.setAttribute('data-doctor-poster', doc.posterImage);
+            if (doc.name) openPosterBtn.setAttribute('data-doctor-name', doc.name);
+            if (doc.designation || doc.specialty) openPosterBtn.setAttribute('data-doctor-title', doc.designation || doc.specialty);
+            if (doc.hospital) openPosterBtn.setAttribute('data-doctor-hospital', doc.hospital);
+            if (doc.about) openPosterBtn.setAttribute('data-doctor-details', `${doc.about}${doc.timings ? ' Timings: ' + doc.timings : ''}`);
+            if (doc.timings) openPosterBtn.setAttribute('data-doctor-timings', doc.timings);
+          }
         }
       });
     });

@@ -808,13 +808,6 @@ const DOCTOR_ACCOUNTS = {
     paInstanceName: 'dr_saqib_pa',
     status: 'approved'
   },
-  'website_tester': {
-    username: 'Website',
-    passwordHash: hashPassword('website123'),
-    role: 'tester',
-    name: 'Website Tester',
-    doctorId: null
-  },
   'dr_ayub': {
     username: 'dr.ayub',
     doctorId: 'doc_ayub_naich',
@@ -4189,8 +4182,7 @@ app.get('/api/me', async (req, res) => {
       role: user.role,
       doctorId: user.doctorId || null,
       firstLoginPromptPending: Boolean(user.role === 'doctor' && user.firstLoginPromptHandled !== true)
-    },
-    redirectTo: user.role === 'tester' ? '/preview' : '/dashboard.html'
+    }
   });
 });
 
@@ -4249,35 +4241,12 @@ app.get(['/dashboard', '/dashboard.html'], async (req, res) => {
   if (!user) {
     return res.redirect('/login');
   }
-  if (user.role === 'tester') {
-    return res.redirect('/preview');
-  }
   const html = getDashboardHtml();
   if (html) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.send(html);
   }
   return res.redirect('/login');
-});
-
-app.get(['/preview', '/preview.html'], async (req, res) => {
-  const user = await getAuthUser(req);
-  if (!user) {
-    return res.redirect('/login');
-  }
-  const previewCandidates = [
-    path.join(__dirname, 'preview.html'),
-    path.join(__dirname, 'dist', 'preview.html'),
-    path.join(process.cwd(), 'preview.html'),
-    path.join(process.cwd(), 'dist', 'preview.html')
-  ];
-  for (const p of previewCandidates) {
-    if (fs.existsSync(p)) {
-      res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return res.send(fs.readFileSync(p, 'utf8'));
-    }
-  }
-  return res.status(404).send('Preview not found');
 });
 
 app.get('/portal', (req, res) => {
@@ -9208,13 +9177,22 @@ app.get('/api/doctor-pa/status', requireRole('superadmin', 'admin', 'doctor', 'p
     ];
 
     if (['clinic', 'clinic_ai', 'general'].includes(targetDocKey)) {
-      const [aiConfig, paSettings, paPausedMap] = await Promise.all([
+      const [aiConfig, paSettings, paPausedMap, cfg] = await Promise.all([
         getSystemStore('SYSTEM_AI_CONFIG', {}),
         getSystemStore('DOCTOR_PA_SETTINGS', {}),
-        getSystemStore('DOCTOR_PA_PAUSED', {})
+        getSystemStore('DOCTOR_PA_PAUSED', {}),
+        getRuntimeConfig(true)
       ]);
       const isAiPaused = Boolean(paPausedMap['clinic']);
       const activeInstructions = aiConfig.instructions || aiConfig.prompt || (paSettings.clinic && paSettings.clinic.instructions) || '';
+      const clinicInstance = (cfg && cfg.instanceName) || 'consultants_clinic_ai';
+      let clinicConnectionState = 'close';
+      try {
+        const probe = await callEvolution(`/instance/connectionState/${encodeURIComponent(clinicInstance)}`, 'GET', cfg);
+        if (probe && probe.ok) {
+          clinicConnectionState = probe.data?.instance?.state || probe.data?.state || 'close';
+        }
+      } catch (e) {}
 
       res.setHeader('Cache-Control', 'no-store');
       return res.json({
@@ -9226,8 +9204,8 @@ app.get('/api/doctor-pa/status', requireRole('superadmin', 'admin', 'doctor', 'p
           phone: '03210420707',
           username: 'clinic'
         },
-        instanceName: 'consultants_clinic_ai',
-        connectionState: 'open',
+        instanceName: clinicInstance,
+        connectionState: clinicConnectionState,
         isAiPaused,
         settings: { instructions: activeInstructions },
         chats: [],

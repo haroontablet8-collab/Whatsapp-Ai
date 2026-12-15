@@ -3578,10 +3578,17 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
         if (instLabel) instLabel.textContent = `Instance: ${data.instanceName}`;
 
         if (activeBadge) {
-          activeBadge.textContent = data.isAiPaused ? 'AI Paused' : 'AI Active';
-          activeBadge.className = data.isAiPaused
-            ? 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200'
-            : 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+          const isDisconnected = !data.isAiPaused && data.connectionState && data.connectionState !== 'open';
+          if (data.isAiPaused) {
+            activeBadge.textContent = 'AI Paused';
+            activeBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200';
+          } else if (isDisconnected) {
+            activeBadge.textContent = 'WhatsApp Disconnected';
+            activeBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200';
+          } else {
+            activeBadge.textContent = 'AI Active';
+            activeBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+          }
         }
 
         if (aiToggleBtn) {
@@ -4399,7 +4406,7 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
         if (!res.ok) throw new Error(data.error || 'Failed to save department');
         if (Array.isArray(data.departments)) STATE.departments = data.departments;
         closeDepartmentModal();
-        renderDepartmentsSection();
+        renderDepartmentsSection(true);
         populateDoctorDepartmentSelect();
         showToast('Saved', '✓');
       } catch (err) {
@@ -4416,7 +4423,7 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to toggle department');
         if (Array.isArray(data.departments)) STATE.departments = data.departments;
-        renderDepartmentsSection();
+        renderDepartmentsSection(true);
         populateDoctorDepartmentSelect();
         showToast(data.department?.is_active ? 'Department Activated' : 'Department Deactivated', '✓');
       } catch (err) {
@@ -4434,7 +4441,7 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to delete department');
         if (Array.isArray(data.departments)) STATE.departments = data.departments;
-        renderDepartmentsSection();
+        renderDepartmentsSection(true);
         populateDoctorDepartmentSelect();
         showToast('Deleted', '✓');
       } catch (err) {
@@ -4457,10 +4464,12 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
       renderDepartmentsSection();
     }
 
-    async function renderDepartmentsSection() {
+    async function renderDepartmentsSection(skipFetch = false) {
       const container = document.getElementById('departmentsListContainer');
       if (!container) return;
-      await loadClinicDepartments();
+      if (!skipFetch) {
+        await loadClinicDepartments();
+      }
       const allDepts = STATE.departments || [];
       const currentFilter = STATE.departmentFilter || 'active';
       const depts = allDepts.filter(d => currentFilter === 'deactive' ? d.is_active === false : d.is_active !== false);
@@ -4513,7 +4522,7 @@ window.__EARLY_DASH_FETCH = fetch('/api/dashboard-data', { credentials: 'same-or
 
     async function loadClinicDepartments() {
       try {
-        const res = await fetch('/api/departments', { credentials: 'same-origin' });
+        const res = await fetch(`/api/departments?_=${Date.now()}`, { credentials: 'same-origin', cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data.departments)) {

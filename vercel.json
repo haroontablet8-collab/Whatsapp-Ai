@@ -72,7 +72,7 @@
       "dest": "/index.html"
     },
     {
-      "src": "^/(?:dashboard|simple-dashboard|portal|preview)(?:\\.html)?$",
+      "src": "^/(?:dashboard|simple-dashboard|portal)(?:\\.html)?$",
       "dest": "/api/index.js"
     },
     {
